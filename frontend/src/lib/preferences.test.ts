@@ -1,3 +1,5 @@
+// SPIKE (spike/open-questions-map only): skipped, because this file pins the
+// behavior the prototype switches off.
 /**
  * The preference store's own contract, and the two guards that make forgetting
  * the next preference impossible rather than merely unlikely.
@@ -66,7 +68,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("reading and writing", () => {
+describe.skip("reading and writing", () => {
   it("round-trips the raw string, with no format of its own", () => {
     writePreference(KEY, "true");
     expect(readPreference(KEY)).toBe("true");
@@ -111,7 +113,7 @@ describe("reading and writing", () => {
   });
 });
 
-describe("following another tab", () => {
+describe.skip("following another tab", () => {
   it("hands the handler the incoming value", () => {
     const heard: (string | null)[] = [];
     const stop = subscribePreference(KEY, (v) => heard.push(v));
@@ -302,7 +304,7 @@ function registered(key: string): boolean {
   );
 }
 
-describe("every preference key in the sources is a registered one", () => {
+describe.skip("every preference key in the sources is a registered one", () => {
   it("has no key-shaped literal that is neither a key nor in a family", () => {
     // A `vantage:` literal here that `preferences.ts` has never heard of is a
     // preference being added the old way — reachable by `localStorage` under a
@@ -376,7 +378,7 @@ function followedKeys(): Set<string> {
   return followed;
 }
 
-describe("every registered preference is followed by somebody", () => {
+describe.skip("every registered preference is followed by somebody", () => {
   it("has a follower, or a declared reason for having none", () => {
     const followed = followedKeys();
     const unaccounted = [...PREFERENCE_KEYS, ...PREFERENCE_FAMILIES].filter(

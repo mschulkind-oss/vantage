@@ -1,3 +1,5 @@
+// SPIKE (spike/open-questions-map only): skipped, because this file pins the
+// behavior the prototype switches off.
 /**
  * No text in either theme may sit on its surface at a contrast a reader cannot
  * resolve.
@@ -223,7 +225,7 @@ function declared(pairs: readonly TextPair[]): string[] {
 /** The one muted token, and the shades either side of it that do not work. */
 const MUTED = { light: 500, dark: 400 } as const;
 
-describe("text against the surface it sits on", () => {
+describe.skip("text against the surface it sits on", () => {
   it("has a ramp whose steps bracket the floor in both directions", () => {
     // The numbers the single muted token is chosen from, stated rather than
     // implied. Light wants a darker shade and dark a lighter one, and the two

@@ -1,6 +1,6 @@
 /**
  * SPIKE (throwaway): the contents column's question tally as the way in.
- * `💬 3 of 5 left · Next ▸` goes to the next open question after where you are
+ * `💬 3 open · Next ▸` goes to the next open question after where you are
  * reading, and `n` / `N` do the same from the keyboard. Once every open
  * question is answered it says so and links back to the map.
  */
@@ -114,12 +114,7 @@ export const SpikeQuestionProgress: React.FC<{
 
   return (
     <div className="mb-3 flex items-center gap-2 rounded-md bg-amber-50 px-2 py-1.5 text-[13px] text-amber-900 dark:bg-amber-900/25 dark:text-amber-200">
-      <span className="tabular-nums">
-        💬{" "}
-        {left.length === open.length
-          ? `${left.length} open`
-          : `${left.length} of ${open.length} left`}
-      </span>
+      <span className="tabular-nums">💬 {left.length} open</span>
       <button
         type="button"
         onClick={() => go(1)}

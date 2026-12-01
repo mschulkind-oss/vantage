@@ -141,21 +141,23 @@ const DocLine: React.FC<{ doc: DocRow; href: (path: string) => string }> = ({
   doc,
   href,
 }) => {
-  const total = doc.open + doc.answered;
+  // Every open question answered: nothing left for you, only the agent's turn.
   const done = doc.open === 0;
   return (
-    <li className="flex items-center gap-3 py-1.5">
+    <li className="flex items-baseline gap-3 py-1.5">
       <a
         href={`${href(doc.path)}${doc.firstOpenId === null ? "" : `#${doc.firstOpenId}`}`}
-        title={doc.title}
+        title={doc.path}
         className={
           done
-            ? "min-w-0 flex-1 truncate text-emerald-700 hover:underline dark:text-emerald-400"
+            ? "min-w-0 flex-1 truncate text-slate-500 hover:underline dark:text-slate-400"
             : "min-w-0 flex-1 truncate text-blue-600 hover:underline dark:text-blue-400"
         }
       >
-        {done && "✓ "}
-        {doc.name}
+        {doc.title}
+        <span className="ml-2 font-mono text-[11px] text-slate-400">
+          {doc.name}
+        </span>
         {doc.stage !== null && (
           <span className="ml-2 text-[11px] uppercase tracking-wide text-slate-400">
             {doc.stage}
@@ -163,20 +165,13 @@ const DocLine: React.FC<{ doc: DocRow; href: (path: string) => string }> = ({
         )}
       </a>
       <span
-        aria-hidden="true"
-        className="flex h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+        className={
+          done
+            ? "shrink-0 text-right text-[13px] text-slate-500 dark:text-slate-400"
+            : "shrink-0 text-right text-[13px] tabular-nums text-slate-700 dark:text-slate-200"
+        }
       >
-        <span
-          className="bg-emerald-500"
-          style={{ width: `${(doc.answered / total) * 100}%` }}
-        />
-      </span>
-      <span className="w-28 shrink-0 text-right text-[13px] tabular-nums text-slate-600 dark:text-slate-300">
-        {done
-          ? `all ${total} answered`
-          : doc.answered > 0
-            ? `${doc.open} of ${total} left`
-            : `${doc.open} open`}
+        {done ? "answered, waiting on the agent" : `${doc.open} open`}
       </span>
     </li>
   );

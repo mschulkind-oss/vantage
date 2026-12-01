@@ -1459,7 +1459,8 @@ export const PlanningPage: React.FC = () => {
   // contents is; where it is not, the roadmap picker stays above the section
   // bar, so there is always exactly one.
   const wide = useMediaQuery(CONTENTS_COLUMN_QUERY, true);
-  const outlineShown = contentsOpen && wide && showSidebar;
+  // SPIKE: the map replaces the outline too.
+  const outlineShown = SPIKE_SHOW_CARDS && contentsOpen && wide && showSidebar;
 
   useEffect(() => {
     if (isMultiRepo && repoName && repoExists && repoName !== currentRepo) {
