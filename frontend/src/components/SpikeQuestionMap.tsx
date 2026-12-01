@@ -176,7 +176,7 @@ export const SpikeQuestionMap: React.FC<{
                 {g.open} open
               </span>
             </h3>
-            <ul>
+            <ul className="space-y-0.5">
               {g.docs.map((d) => (
                 <DocLine
                   key={d.path}
@@ -215,81 +215,94 @@ const DocLine: React.FC<{
   // Every open question answered: nothing left for you, only the agent's turn.
   const done = doc.open === 0;
   return (
-    <li className="py-1.5">
-      <div className="flex items-baseline gap-2">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          aria-label={open ? "Hide its questions" : "Show its questions"}
-          className="-ml-6 w-4 shrink-0 self-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-        >
+    <li
+      className={
+        open
+          ? "rounded-lg bg-slate-50 ring-1 ring-slate-200 dark:bg-slate-800/60 dark:ring-slate-700"
+          : "rounded-lg"
+      }
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="group flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
+      >
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600 group-hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-300">
           <ChevronRight
-            size={14}
+            size={15}
+            strokeWidth={2.5}
             className={
               open ? "rotate-90 transition-transform" : "transition-transform"
             }
           />
-        </button>
-        <a
-          href={`${href(doc.path)}${doc.firstOpenId === null ? "" : `#${doc.firstOpenId}`}`}
-          title={doc.path}
-          className={
-            done
-              ? "min-w-0 flex-1 truncate text-slate-500 hover:underline dark:text-slate-400"
-              : "min-w-0 flex-1 truncate text-blue-600 hover:underline dark:text-blue-400"
-          }
-        >
-          {doc.title}
-          <span className="ml-2 font-mono text-[11px] text-slate-400">
-            {doc.name}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span
+            className={
+              done
+                ? "block truncate text-[15px] text-slate-500 dark:text-slate-400"
+                : "block truncate text-[15px] font-medium text-slate-900 dark:text-slate-100"
+            }
+          >
+            {doc.title}
           </span>
-          {doc.stage !== null && (
-            <span className="ml-2 text-[11px] uppercase tracking-wide text-slate-400">
-              {doc.stage}
+          <span className="block truncate text-[12px] text-slate-500 dark:text-slate-400">
+            <span className="font-mono">{doc.name}</span>
+            {doc.stage !== null && <> · {doc.stage.toLowerCase()}</>}
+          </span>
+        </span>
+        {!open &&
+          (done ? (
+            <span className="shrink-0 text-[12px] text-slate-500 dark:text-slate-400">
+              answered, waiting on the agent
             </span>
-          )}
-        </a>
-        <button
-          type="button"
-          onClick={onToggle}
-          className={
-            done
-              ? "shrink-0 text-right text-[13px] text-slate-500 dark:text-slate-400"
-              : "shrink-0 text-right text-[13px] tabular-nums text-slate-700 hover:underline dark:text-slate-200"
-          }
-        >
-          {done ? "answered, waiting on the agent" : `${doc.open} open`}
-        </button>
-      </div>
+          ) : (
+            <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+              {doc.open}
+            </span>
+          ))}
+      </button>
       {open && (
-        <ol className="mt-1 mb-2 ml-1 space-y-1 border-l-2 border-slate-200 pl-4 dark:border-slate-700">
-          {doc.questions.map((q) => {
-            const { id, text } = splitTitle(q.title, q.id);
-            return (
-              <li key={q.key} className="text-[14px] leading-snug">
-                <a
-                  href={`${href(doc.path)}${q.id === null ? "" : `#${q.id}`}`}
-                  className={
-                    q.answered
-                      ? "text-slate-400 hover:underline dark:text-slate-500"
-                      : "text-slate-700 hover:text-blue-600 hover:underline dark:text-slate-200 dark:hover:text-blue-400"
-                  }
-                >
-                  {id !== null && (
-                    <span className="mr-2 font-mono text-[12px] text-slate-500 dark:text-slate-400">
-                      {id}
+        <div className="px-2 pb-3 pl-11">
+          <ol className="space-y-0.5">
+            {doc.questions.map((q) => {
+              const { id, text } = splitTitle(q.title, q.id);
+              return (
+                <li key={q.key}>
+                  <a
+                    href={`${href(doc.path)}${q.id === null ? "" : `#${q.id}`}`}
+                    className={
+                      q.answered
+                        ? "-mx-2 flex gap-2 rounded px-2 py-1 text-[14px] leading-snug text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-700"
+                        : "-mx-2 flex gap-2 rounded px-2 py-1 text-[14px] leading-snug text-slate-800 hover:bg-white hover:text-blue-700 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-blue-300"
+                    }
+                  >
+                    {id !== null && (
+                      <span className="mt-px h-fit shrink-0 rounded bg-white px-1.5 font-mono text-[11px] leading-5 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-600">
+                        {id}
+                      </span>
+                    )}
+                    <span>
+                      {text}
+                      {q.answered && (
+                        <span className="ml-2 text-[12px] italic">
+                          answered
+                        </span>
+                      )}
                     </span>
-                  )}
-                  {text}
-                  {q.answered && (
-                    <span className="ml-2 text-[12px]">· answered</span>
-                  )}
-                </a>
-              </li>
-            );
-          })}
-        </ol>
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+          <a
+            href={`${href(doc.path)}${doc.firstOpenId === null ? "" : `#${doc.firstOpenId}`}`}
+            className="mt-2 inline-block text-[13px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+          >
+            Open document →
+          </a>
+        </div>
       )}
     </li>
   );
