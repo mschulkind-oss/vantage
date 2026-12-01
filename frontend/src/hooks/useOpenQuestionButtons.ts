@@ -46,6 +46,7 @@ import {
   REVIEW_UI_SELECTOR,
 } from "../lib/reviewAnchor";
 import { isStaticMode } from "../lib/staticMode";
+import { publishQuestionStates } from "../lib/spikeQuestionStates";
 import { isPendingForAgent } from "../stores/useReviewStore";
 import type { CommentAnchor, ReviewComment } from "../types";
 // A cycle, and an inert one: the outline imports `documentQuestions` from
@@ -791,6 +792,13 @@ export function useOpenQuestionButtons(
     if (!enabled && onCount === undefined && entry === undefined) return;
 
     const { all, rows } = readQuestionRows(el, comments);
+    // SPIKE: let the contents column count what is left.
+    publishQuestionStates(
+      rows.flatMap(({ question, state }) => [
+        { question: question.block, kind: state.kind },
+        { question: question.stamped as unknown as Element, kind: state.kind },
+      ]),
+    );
     // The takes on offer: the Review toggle says how many questions here can
     // be answered in one click, and a question already answered is not one.
     //

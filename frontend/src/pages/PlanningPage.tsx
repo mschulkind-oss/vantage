@@ -167,6 +167,9 @@ const EMPTY_OWNERSHIP: OwnershipMap = {
 import { AnsweredRow, PlanningNeedsYou } from "../components/PlanningNeedsYou";
 import { PlanningGroups, type GroupId } from "../components/PlanningGroups";
 import { PlanningUpdates, UPDATE_BLOCKED } from "../components/PlanningUpdates";
+import { SpikeQuestionMap } from "../components/SpikeQuestionMap";
+/** SPIKE: the old card stack, off. */
+const SPIKE_SHOW_CARDS = false as boolean;
 import { PlanningCopyPanel } from "../components/PlanningCopyPanel";
 import { maintenancePayload } from "../lib/planningCopy";
 import {
@@ -3991,7 +3994,8 @@ export const PlanningPage: React.FC = () => {
       tools={
         <>
           <PlanningUpdates
-            count={updateCount}
+            // SPIKE: the map reads live data; nothing is held back.
+            count={0 * updateCount}
             title={updatesTitle(updates)}
             onRefresh={refresh}
             blockedReason={updateBlocked ? UPDATE_BLOCKED : null}
@@ -4340,30 +4344,42 @@ export const PlanningPage: React.FC = () => {
                             />
                           ) : (
                             <>
-                              {needsYouDrawn && needsYouView !== null && (
-                                <PlanningNeedsYou
-                                  explanation={
-                                    shown.inputs.layout.needsYouExplanation
-                                  }
-                                  needYou={
-                                    freshNeedsYou === null
-                                      ? 0
-                                      : freshNeedsYou.cards.length +
-                                        freshNeedsYou.more.length
-                                  }
-                                  view={needsYouView}
-                                  pageSize={shown.inputs.layout.pageSize}
-                                  pageSizes={planningLimits.pageSizes}
-                                  item={needsYouItem}
-                                  onShowAnswered={showAnswered}
-                                  onPageSize={choosePageSize}
-                                  headingExtra={
-                                    outlineShown
-                                      ? undefined
-                                      : (picker?.(false, true) ?? undefined)
-                                  }
+                              {/* SPIKE: the map replaces the card stack. */}
+                              {liveLayout !== null && index !== null && (
+                                <SpikeQuestionMap
+                                  index={index}
+                                  entries={liveLayout.needsYou}
+                                  answered={liveAnswered}
+                                  blocked={liveLayout.blocked.length}
+                                  href={buildPath}
                                 />
                               )}
+                              {needsYouDrawn &&
+                                needsYouView !== null &&
+                                SPIKE_SHOW_CARDS && (
+                                  <PlanningNeedsYou
+                                    explanation={
+                                      shown.inputs.layout.needsYouExplanation
+                                    }
+                                    needYou={
+                                      freshNeedsYou === null
+                                        ? 0
+                                        : freshNeedsYou.cards.length +
+                                          freshNeedsYou.more.length
+                                    }
+                                    view={needsYouView}
+                                    pageSize={shown.inputs.layout.pageSize}
+                                    pageSizes={planningLimits.pageSizes}
+                                    item={needsYouItem}
+                                    onShowAnswered={showAnswered}
+                                    onPageSize={choosePageSize}
+                                    headingExtra={
+                                      outlineShown
+                                        ? undefined
+                                        : (picker?.(false, true) ?? undefined)
+                                    }
+                                  />
+                                )}
                               <PlanningGroups
                                 layout={shown.inputs.layout}
                                 index={shown.inputs.index}

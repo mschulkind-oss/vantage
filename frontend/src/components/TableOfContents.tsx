@@ -1,6 +1,7 @@
 // Architecture and invariants: docs/reference/contents-open-questions.md
 import React, { type RefObject } from "react";
 import { cn } from "../lib/utils";
+import { SpikeQuestionProgress } from "./SpikeQuestionProgress";
 import { scrollToAnchorElement } from "../lib/anchorScroll";
 import { fragmentHref } from "../lib/staticMode";
 import {
@@ -21,6 +22,8 @@ interface TableOfContentsProps {
    * static export, where a bare `#id` would replace it (`fragmentHref`).
    */
   route: string;
+  /** SPIKE: the questions map, linked once every open question is answered. */
+  mapHref?: string | null;
 }
 
 /** Levels deeper than this share the deepest indent rather than marching off the edge. */
@@ -50,6 +53,7 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
   containerRef,
   open,
   route,
+  mapHref = null,
 }) => {
   const { entries, activeId } = useDocumentOutline(containerRef, open);
 
@@ -82,6 +86,11 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
         aria-label="Table of contents"
         className="sticky top-2 z-10 max-h-[calc(100vh-8rem)] overflow-y-auto pb-6"
       >
+        <SpikeQuestionProgress
+          entries={entries}
+          containerRef={containerRef}
+          mapHref={mapHref}
+        />
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Contents
@@ -92,7 +101,7 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
            * this document want anything from me? Absent at zero — a document with
            * nothing outstanding should say nothing, not say "0".
            */}
-          {tallies.length > 0 && (
+          {false && tallies.length > 0 && (
             <span
               data-testid="toc-question-count"
               className="flex shrink-0 gap-1.5 text-xs tabular-nums text-slate-500 dark:text-slate-400"

@@ -5,6 +5,8 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { SpikeLinkAssist } from "../components/SpikeLinkAssist";
+import { planningPath } from "../lib/planningRoute";
 import { useRepoStore } from "../stores/useRepoStore";
 import { useGitStore } from "../stores/useGitStore";
 import { StarButton } from "../components/StarButton";
@@ -1331,7 +1333,9 @@ export const ViewerPage: React.FC = () => {
               containerRef={contentRef}
               open={tocOpen && tocAvailable}
               route={location.pathname}
+              mapHref={planningPath(isMultiRepo, currentRepo)}
             />
+            <SpikeLinkAssist containerRef={contentRef} />
             <div
               className={cn(
                 "min-w-0 flex-1",

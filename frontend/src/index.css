@@ -2978,3 +2978,11 @@ th.review-block-hovered {
     color: #005cc5 !important;
   }
 }
+
+/* SPIKE: the question the reader just jumped to. */
+.spike-oq-flash {
+  outline: 2px solid rgb(245 158 11 / 0.7);
+  outline-offset: 4px;
+  border-radius: 4px;
+  transition: outline-color 1s;
+}
