@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import { SpikeLinkAssist } from "../components/SpikeLinkAssist";
+import { SpikeVariants } from "../components/SpikeVariants";
 import { SpikeRun, SpikeRunBar } from "../components/SpikeRun";
 import { planningPath } from "../lib/planningRoute";
 import { useRepoStore } from "../stores/useRepoStore";
@@ -1296,6 +1297,7 @@ export const ViewerPage: React.FC = () => {
       )}
 
       <SpikeRunBar mapHref={planningPath(isMultiRepo, currentRepo)} />
+      <SpikeVariants />
 
       {/* Viewer */}
       <div className="flex-1 flex min-h-0 relative">

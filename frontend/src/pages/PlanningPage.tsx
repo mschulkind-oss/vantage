@@ -168,6 +168,7 @@ import { AnsweredRow, PlanningNeedsYou } from "../components/PlanningNeedsYou";
 import { PlanningGroups, type GroupId } from "../components/PlanningGroups";
 import { PlanningUpdates, UPDATE_BLOCKED } from "../components/PlanningUpdates";
 import { SpikeQuestionMap } from "../components/SpikeQuestionMap";
+import { SpikeVariants } from "../components/SpikeVariants";
 import { SpikeRunBar } from "../components/SpikeRun";
 /** SPIKE: the old card stack, off. */
 const SPIKE_SHOW_CARDS = false as boolean;
@@ -4348,6 +4349,7 @@ export const PlanningPage: React.FC = () => {
                             <>
                               {/* SPIKE: the map replaces the card stack. */}
                               <SpikeRunBar />
+                              <SpikeVariants />
                               {liveLayout !== null && index !== null && (
                                 <SpikeQuestionMap
                                   key={frameFilterKey}

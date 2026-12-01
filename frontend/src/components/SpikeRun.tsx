@@ -39,6 +39,7 @@ import {
 } from "../lib/planningAnswers";
 import { copyTextOrWarn } from "../lib/clipboard";
 import { useSpikeQuestionFold } from "../hooks/useSpikeQuestionFold";
+import { getVariants, useVariants } from "../lib/spikeVariants";
 import type { ReviewComment } from "../types";
 
 const ROW = '[data-vantage-oq-button="row"]';
@@ -287,20 +288,6 @@ export const SpikeRunBar: React.FC<{ mapHref?: string | null }> = ({
             </button>
           ))}
         </span>
-        <button
-          type="button"
-          onClick={() => setRun({ ...run, panel: !run.panel })}
-          aria-pressed={run.panel}
-          title="Mock-up A: the question in a panel beside the document"
-          className={[
-            "rounded px-2 py-0.5",
-            run.panel
-              ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900"
-              : "hover:bg-amber-100 dark:hover:bg-amber-900/40",
-          ].join(" ")}
-        >
-          Panel
-        </button>
         {mapHref !== null && (
           <button
             type="button"
@@ -477,14 +464,31 @@ export const SpikeRun: React.FC<{
     return () => window.clearTimeout(timer);
   }, [item, onPage, containerRef]);
 
-  // Questions only: fold the document, then bring the question back into view.
-  const keepInView = useCallback(() => {
-    const r = getRun();
-    const id = r?.items[r.at]?.id;
-    const el = id === undefined ? null : document.getElementById(id);
-    if (el !== null) scrollToAnchorElement(unitOf(el), containerRef.current);
-  }, [containerRef]);
-  useSpikeQuestionFold(containerRef, run?.view === "questions", keepInView);
+  // Questions only: fold the document. The question is brought back into view
+  // below, a frame after the fold has landed.
+  const variants = useVariants();
+  const items = run?.items;
+  const runIds = useMemo(() => (items ?? []).map((i) => i.id), [items]);
+  const view = run?.view;
+  useSpikeQuestionFold(
+    containerRef,
+    view === "questions",
+    variants.fold,
+    runIds,
+  );
+  const fold = variants.fold;
+  useEffect(() => {
+    if (!onPage || item === undefined) return;
+    const bring = () => {
+      const el = document.getElementById(item.id);
+      if (el !== null) scrollToAnchorElement(unitOf(el), containerRef.current);
+    };
+    // Once the fold has landed, and again in case the document drew late.
+    const timers = [80, 400].map((ms) => window.setTimeout(bring, ms));
+    return () => {
+      for (const t of timers) window.clearTimeout(t);
+    };
+  }, [view, fold, item, onPage, containerRef, found]);
 
   // Once the current question is answered here, move on to the next open one.
   const curKey = item === undefined ? "" : questionKey(item.question);
@@ -497,6 +501,7 @@ export const SpikeRun: React.FC<{
       return;
     }
     if (seenOpen.current !== curKey) return;
+    if (!getVariants().advance) return;
     const t = window.setTimeout(() => {
       seenOpen.current = null;
       const r = getRun();

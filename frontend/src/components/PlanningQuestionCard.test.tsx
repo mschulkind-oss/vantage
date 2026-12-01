@@ -82,6 +82,11 @@ import type { CommentAnchor, ReviewComment } from "../types";
 vi.mock("axios");
 import { installReviewServer } from "../test/reviewServer";
 import { resetBoxesForTest, retargetBoxes } from "../lib/commentAutosave";
+
+// SPIKE (throwaway branch only): the whole suite in parallel starves this
+// file past the 5 s default (0.6 s alone); main times out the same way. The
+// real fix belongs on main, not here.
+vi.setConfig({ testTimeout: 20_000 });
 afterEach(() => resetBoxesForTest());
 // The viewer's diagram, drawn from the SVG cache when it holds the diagram
 // and empty until then; Mermaid itself stays out of the suite.

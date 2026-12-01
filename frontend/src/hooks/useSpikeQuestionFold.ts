@@ -2,7 +2,8 @@
  * SPIKE (throwaway): fold a document down to its questions.
  *
  * Keeps the title, every block holding a question (or its answer row), and
- * the headings above each one, so a question still says where it sits. Every
+ * the headings above each one, so a question still says where it sits; the
+ * `variant` keeps more or less around them (`spikeVariants.ts`). Every
  * stretch between is folded behind its first block, drawn as a faded line
  * with a "show" label; clicking it unfolds that stretch in place. Following a
  * link into a folded stretch unfolds it too.
@@ -11,6 +12,7 @@
  * keeps owning the markup, and the document's own answer rows go on working.
  */
 import { useEffect, type RefObject } from "react";
+import type { FoldVariant } from "../lib/spikeVariants";
 
 const HEAD = "spike-fold-head";
 const HIDDEN = "spike-fold-hidden";
@@ -25,17 +27,24 @@ const level = (el: Element): number => {
 export function useSpikeQuestionFold(
   containerRef: RefObject<HTMLElement | null>,
   on: boolean,
-  /** Called after each fold, so the caller can keep its question in view. */
-  onFolded?: () => void,
+  variant: FoldVariant,
+  /** The run's question ids, for the `run` variant. */
+  runIds: readonly string[],
 ): void {
   useEffect(() => {
     const root = containerRef.current;
     if (root === null) return;
     const opened = new WeakSet<Element>();
     let prose: HTMLElement | null = null;
-    let announced = false;
 
+    const inRun = (el: Element) =>
+      runIds.some(
+        (id) =>
+          el.id === id || el.querySelector(`[id="${CSS.escape(id)}"]`) !== null,
+      );
     const clear = (p: HTMLElement) => {
+      for (const el of p.querySelectorAll(":scope > ol > li, :scope > ul > li"))
+        el.classList.remove(HIDDEN);
       for (const el of p.children) {
         el.classList.remove(HEAD, HIDDEN);
         el.removeAttribute("data-spike-fold");
@@ -53,22 +62,88 @@ export function useSpikeQuestionFold(
         return;
       }
       const kids = [...p.children];
+      const holds = (el: Element) =>
+        variant === "run"
+          ? inRun(el)
+          : el.matches(KEEP) || el.querySelector(KEEP) !== null;
+      const question = kids.map(holds);
       const keep = kids.map(
-        (el) =>
+        (el, i) =>
+          question[i] ||
           level(el) === 1 ||
-          el.matches(KEEP) ||
-          el.querySelector(KEEP) !== null,
+          (variant === "outline" && level(el) !== 0),
       );
-      // The headings above each kept block: the nearest, then each shallower.
       kids.forEach((el, i) => {
-        if (!keep[i] || level(el) !== 0) return;
+        if (!question[i]) return;
+        // The headings above each question: the nearest, then each shallower.
         let above = 7;
+        let nearest = -1;
         for (let j = i - 1; j >= 0 && above > 2; j--) {
           const l = level(kids[j]);
           if (l !== 0 && l < above) {
             keep[j] = true;
+            if (nearest < 0) nearest = j;
             above = l;
           }
+        }
+        if (variant === "sections" && nearest >= 0) {
+          // Its whole section: from its heading to the next as deep or less.
+          const l = level(kids[nearest]);
+          for (let k = nearest; k < kids.length; k++) {
+            if (k > nearest && level(kids[k]) !== 0 && level(kids[k]) <= l)
+              break;
+            keep[k] = true;
+          }
+        }
+        if (variant === "linked") {
+          // What it points at in this document: its links here, and the
+          // headings naming an id it mentions (`D-EW4`, `OQ-EW2`, `§5.1`).
+          const targets: number[] = [];
+          for (const a of el.querySelectorAll<HTMLAnchorElement>(
+            "a[href*='#']",
+          )) {
+            if (decodeURI(a.pathname) !== decodeURI(window.location.pathname))
+              continue;
+            let block: Element | null = document.getElementById(
+              decodeURIComponent(a.hash.slice(1)),
+            );
+            while (block !== null && block.parentElement !== p)
+              block = block.parentElement;
+            if (block !== null) targets.push(kids.indexOf(block));
+          }
+          const text = el.textContent ?? "";
+          const ids = new Set(
+            text.match(/\b[A-Z]{1,3}-[A-Z]{1,4}\d+\b/g) ?? [],
+          );
+          const sections = new Set(
+            (text.match(/§\s?(\d+(?:\.\d+)*)/g) ?? []).map((m) =>
+              m.replace(/§\s?/, ""),
+            ),
+          );
+          kids.forEach((h, k) => {
+            if (level(h) === 0) return;
+            const t = h.textContent ?? "";
+            const num = /^#?\s*(\d+(?:\.\d+)*)\.?\s/.exec(t)?.[1];
+            if (
+              [...ids].some((id) => t.includes(id)) ||
+              (num !== undefined && sections.has(num))
+            )
+              targets.push(k);
+          });
+          for (const t of targets) {
+            if (t < 0 || question[t]) continue;
+            const l = level(kids[t]);
+            keep[t] = true;
+            if (l === 0) continue;
+            for (let k = t + 1; k < kids.length; k++) {
+              if (level(kids[k]) !== 0 && level(kids[k]) <= l) break;
+              keep[k] = true;
+            }
+          }
+        }
+        // Only the run's: a list of questions hides the items not in it.
+        if (variant === "run" && (el.tagName === "OL" || el.tagName === "UL")) {
+          for (const li of el.children) li.classList.toggle(HIDDEN, !inRun(li));
         }
       });
       let i = 0;
@@ -94,12 +169,6 @@ export function useSpikeQuestionFold(
           else el.removeAttribute("data-spike-fold");
         }
         i = j;
-      }
-      // Once per fold, not on every change under it: an answer box opening
-      // must not pull the page back to the question.
-      if (!announced) {
-        announced = true;
-        onFolded?.();
       }
     };
 
@@ -155,5 +224,5 @@ export function useSpikeQuestionFold(
       document.removeEventListener("click", onClick, true);
       if (prose !== null) clear(prose);
     };
-  }, [containerRef, on, onFolded]);
+  }, [containerRef, on, variant, runIds]);
 }
