@@ -6,7 +6,7 @@ import React, {
   useState,
 } from "react";
 import { SpikeLinkAssist } from "../components/SpikeLinkAssist";
-import { SpikeRun } from "../components/SpikeRun";
+import { SpikeRun, SpikeRunBar } from "../components/SpikeRun";
 import { planningPath } from "../lib/planningRoute";
 import { useRepoStore } from "../stores/useRepoStore";
 import { useGitStore } from "../stores/useGitStore";
@@ -1294,6 +1294,8 @@ export const ViewerPage: React.FC = () => {
       {isReviewMode && (
         <div className="h-1 bg-gradient-to-r from-purple-500 via-purple-400 to-purple-500 shrink-0" />
       )}
+
+      <SpikeRunBar mapHref={planningPath(isMultiRepo, currentRepo)} />
 
       {/* Viewer */}
       <div className="flex-1 flex min-h-0 relative">

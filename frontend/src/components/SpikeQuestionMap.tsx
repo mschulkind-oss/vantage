@@ -7,7 +7,7 @@
  */
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { setRun, type RunItem, type RunMode } from "../lib/spikeRun";
+import { setRun, type RunItem } from "../lib/spikeRun";
 import { ChevronDown, ChevronRight, FileText } from "lucide-react";
 import type { PlanningIndex } from "vantage-md/planning";
 import type { QuestionEntry } from "../lib/planningPages";
@@ -109,13 +109,15 @@ export const SpikeQuestionMap: React.FC<{
               id: entry.question.id,
               title: entry.question.title,
               href: href(d.path),
+              docTitle: d.title,
+              question: entry.question,
             },
           ],
     ),
   );
-  const start = (mode: RunMode) => {
+  const start = (panel: boolean) => {
     if (runItems.length === 0) return;
-    setRun({ mode, items: runItems, at: 0 });
+    setRun({ panel, items: runItems, at: 0, live: {} });
     navigate(`${runItems[0].href}#${runItems[0].id}`);
   };
   // Whether a document is unfolded: the default, which a narrow filter turns
@@ -175,18 +177,18 @@ export const SpikeQuestionMap: React.FC<{
         <button
           type="button"
           disabled={runItems.length === 0}
-          onClick={() => start("inline")}
+          onClick={() => start(false)}
           className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-medium shadow-sm hover:border-blue-400 hover:text-blue-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800"
         >
-          B · Start in the document ▸
+          Start ▸
         </button>
         <button
           type="button"
           disabled={runItems.length === 0}
-          onClick={() => start("split")}
+          onClick={() => start(true)}
           className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-medium shadow-sm hover:border-blue-400 hover:text-blue-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800"
         >
-          A · Start side by side ▸
+          Start with the side panel ▸
         </button>
         <span className="text-slate-500 dark:text-slate-400">
           The filter picks the set.
