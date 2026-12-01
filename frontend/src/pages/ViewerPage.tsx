@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import { SpikeLinkAssist } from "../components/SpikeLinkAssist";
+import { SpikeRun } from "../components/SpikeRun";
 import { planningPath } from "../lib/planningRoute";
 import { useRepoStore } from "../stores/useRepoStore";
 import { useGitStore } from "../stores/useGitStore";
@@ -1328,6 +1329,7 @@ export const ViewerPage: React.FC = () => {
               // h1's 2em that is 48px of box reaching towards it.
               "flex gap-12 py-4 px-4 sm:py-6 sm:px-8",
             )}
+            data-spike-pad
           >
             <TableOfContents
               containerRef={contentRef}
@@ -1336,6 +1338,7 @@ export const ViewerPage: React.FC = () => {
               mapHref={planningPath(isMultiRepo, currentRepo)}
             />
             <SpikeLinkAssist containerRef={contentRef} />
+            <SpikeRun containerRef={contentRef} />
             <div
               className={cn(
                 "min-w-0 flex-1",

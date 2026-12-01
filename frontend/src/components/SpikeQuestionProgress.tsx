@@ -6,6 +6,7 @@
  */
 import React, { useCallback, useEffect, useMemo, type RefObject } from "react";
 import { scrollToAnchorElement } from "../lib/anchorScroll";
+import { runActive } from "../lib/spikeRun";
 import {
   questionState,
   useQuestionStatesVersion,
@@ -78,6 +79,8 @@ export const SpikeQuestionProgress: React.FC<{
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "n" && e.key !== "N") return;
+      // A run's own n / N wins.
+      if (runActive()) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (

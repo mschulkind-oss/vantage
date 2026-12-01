@@ -2986,3 +2986,11 @@ th.review-block-hovered {
   border-radius: 4px;
   transition: outline-color 1s;
 }
+
+/* SPIKE: mock-up A's panel takes the right of the window. */
+body.spike-split [data-spike-pad] {
+  padding-right: 472px;
+}
+body.spike-split .spike-corner {
+  right: 472px;
+}

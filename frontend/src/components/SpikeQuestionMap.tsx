@@ -6,6 +6,8 @@
  * them all. Reads the page's live data, so it never needs Update.
  */
 import React, { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { setRun, type RunItem, type RunMode } from "../lib/spikeRun";
 import { ChevronDown, ChevronRight, FileText } from "lucide-react";
 import type { PlanningIndex } from "vantage-md/planning";
 import type { QuestionEntry } from "../lib/planningPages";
@@ -95,6 +97,27 @@ export const SpikeQuestionMap: React.FC<{
   }, [index, entries, answered]);
 
   const ready = docs.filter((d) => d.open === 0).length;
+  const navigate = useNavigate();
+  // SPIKE: start a run through every open question the map lists now.
+  const runItems: RunItem[] = docs.flatMap((d) =>
+    d.entries.flatMap(({ entry, answered: a }) =>
+      a || entry.question.id === null
+        ? []
+        : [
+            {
+              path: d.path,
+              id: entry.question.id,
+              title: entry.question.title,
+              href: href(d.path),
+            },
+          ],
+    ),
+  );
+  const start = (mode: RunMode) => {
+    if (runItems.length === 0) return;
+    setRun({ mode, items: runItems, at: 0 });
+    navigate(`${runItems[0].href}#${runItems[0].id}`);
+  };
   // Whether a document is unfolded: the default, which a narrow filter turns
   // on and Expand all or Collapse all sets, unless the reader flipped it since.
   const autoOpen = filtered && docs.length <= UNFOLD_UNDER_FILTER;
@@ -144,6 +167,29 @@ export const SpikeQuestionMap: React.FC<{
           >
             Collapse all
           </button>
+        </span>
+      </div>
+      <div className="mt-2 mb-2 flex flex-wrap items-center gap-2 rounded-md border border-dashed border-amber-400 bg-amber-50/60 px-3 py-2 text-[13px] text-slate-700 dark:bg-amber-900/10 dark:text-slate-200">
+        <span className="font-medium">Mock-up:</span> work through these{" "}
+        {runItems.length} questions
+        <button
+          type="button"
+          disabled={runItems.length === 0}
+          onClick={() => start("inline")}
+          className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-medium shadow-sm hover:border-blue-400 hover:text-blue-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800"
+        >
+          B · Start in the document ▸
+        </button>
+        <button
+          type="button"
+          disabled={runItems.length === 0}
+          onClick={() => start("split")}
+          className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-medium shadow-sm hover:border-blue-400 hover:text-blue-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800"
+        >
+          A · Start side by side ▸
+        </button>
+        <span className="text-slate-500 dark:text-slate-400">
+          The filter picks the set.
         </span>
       </div>
       <p className="mt-0.5 mb-3 text-[13px] text-slate-500 dark:text-slate-400">

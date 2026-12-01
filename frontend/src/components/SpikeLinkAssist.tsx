@@ -281,7 +281,7 @@ export const SpikeLinkAssist: React.FC<{
           />
         </div>
       )}
-      <div className="fixed right-6 bottom-6 z-40 flex items-center gap-2">
+      <div className="spike-corner fixed right-6 bottom-6 z-40 flex items-center gap-2">
         {origin !== null && (
           <span className="flex items-center overflow-hidden rounded-full bg-slate-900 text-[13px] text-white shadow-lg dark:bg-slate-100 dark:text-slate-900">
             <button
