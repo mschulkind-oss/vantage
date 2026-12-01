@@ -1,14 +1,12 @@
 /**
  * SPIKE (throwaway): the questions page as a map of documents. Every document
  * with questions that need you, in roadmap order, grouped by folder. A
- * document's title opens it; its chevron or count unfolds its questions here,
- * as the page's own full cards, so they can be answered in place. Under a
- * filter that leaves only a few documents, every one comes unfolded: filter to
- * the documents you want to finish, then work down the cards. Reads the page's
- * live data, so it never needs Update.
+ * document's row unfolds its question titles, each a link to that question;
+ * Open goes to the document. A filter leaving only a few documents unfolds
+ * them all. Reads the page's live data, so it never needs Update.
  */
 import React, { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText } from "lucide-react";
 import type { PlanningIndex } from "vantage-md/planning";
 import type { QuestionEntry } from "../lib/planningPages";
 import { questionKey } from "../lib/planningAnswers";
@@ -46,17 +44,7 @@ export const SpikeQuestionMap: React.FC<{
   /** A filter is applied. */
   filtered: boolean;
   href: (path: string) => string;
-  /** The page's own card, or answered row, for one question. */
-  renderQuestion: (entry: QuestionEntry, answered: boolean) => React.ReactNode;
-}> = ({
-  index,
-  entries,
-  answered,
-  blocked,
-  filtered,
-  href,
-  renderQuestion,
-}) => {
+}> = ({ index, entries, answered, blocked, filtered, href }) => {
   const { groups, open, answeredTotal, docs } = useMemo(() => {
     const byPath = new Map<string, DocRow>();
     const meta = new Map(index.documents.map((d) => [d.path, d] as const));
@@ -159,8 +147,7 @@ export const SpikeQuestionMap: React.FC<{
         </span>
       </div>
       <p className="mt-0.5 mb-3 text-[13px] text-slate-500 dark:text-slate-400">
-        Unfold a document to answer its questions here, or filter to a few
-        documents to answer them one after another.
+        Click a document to see its questions; Open takes you to it.
       </p>
       <div className="space-y-4">
         {groups.map((g) => (
@@ -179,7 +166,6 @@ export const SpikeQuestionMap: React.FC<{
                   href={href}
                   open={isOpen(d.path)}
                   onToggle={() => toggle(d.path)}
-                  renderQuestion={renderQuestion}
                 />
               ))}
             </ul>
@@ -190,58 +176,95 @@ export const SpikeQuestionMap: React.FC<{
   );
 };
 
+/** `OQ-LC1: When …` split into its id and the question itself. */
+function splitTitle(
+  title: string,
+  id: string | null,
+): { id: string | null; text: string } {
+  if (id !== null && title.startsWith(id)) {
+    return { id, text: title.slice(id.length).replace(/^[\s:—–-]+/, "") };
+  }
+  const m = /^([A-Z][A-Z0-9]*-[A-Z0-9]+)[\s:—–-]+(.*)$/s.exec(title);
+  return m === null ? { id, text: title } : { id: m[1], text: m[2] };
+}
+
 const DocLine: React.FC<{
   doc: DocRow;
   href: (path: string) => string;
   open: boolean;
   onToggle: () => void;
-  renderQuestion: (entry: QuestionEntry, answered: boolean) => React.ReactNode;
-}> = ({ doc, href, open, onToggle, renderQuestion }) => {
+}> = ({ doc, href, open, onToggle }) => {
   const done = doc.open === 0;
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <li>
-      <div className="flex min-w-0 items-baseline gap-x-2 py-0.5 text-sm whitespace-nowrap">
+      <div className="group flex min-w-0 items-baseline gap-x-2 py-0.5 text-sm whitespace-nowrap">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          aria-label={open ? `Fold ${doc.name}` : `Unfold ${doc.name}`}
-          className="-ml-1 shrink-0 self-center rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+          title={doc.path}
+          className="flex min-w-0 flex-1 items-baseline gap-x-2 text-left"
         >
-          <Chevron size={16} aria-hidden="true" />
+          <Chevron
+            size={16}
+            aria-hidden="true"
+            className="shrink-0 self-center text-slate-500 dark:text-slate-400"
+          />
+          <span
+            className={
+              done
+                ? "min-w-0 truncate text-slate-500 hover:underline dark:text-slate-400"
+                : "min-w-0 truncate font-medium text-blue-600 hover:underline dark:text-blue-400"
+            }
+          >
+            {doc.title}
+          </span>
+          <span className="min-w-0 truncate text-[13px] text-slate-500 dark:text-slate-400">
+            {doc.name}
+          </span>
+          <span className="ml-auto shrink-0 pl-2 text-[13px] tabular-nums text-slate-600 dark:text-slate-300">
+            {done ? "answered" : open ? "" : `${doc.open} open`}
+          </span>
         </button>
         <a
           href={`${href(doc.path)}${doc.firstOpenId === null ? "" : `#${doc.firstOpenId}`}`}
-          title={doc.path}
-          className={
-            done
-              ? "min-w-0 truncate text-slate-500 no-underline hover:underline dark:text-slate-400"
-              : "min-w-0 truncate font-medium text-blue-600 no-underline hover:underline dark:text-blue-400"
-          }
+          title={`Open ${doc.path}`}
+          className="inline-flex shrink-0 items-center gap-1 self-center rounded px-1.5 py-0.5 text-[12px] text-slate-500 no-underline hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-blue-400"
         >
-          {doc.title}
+          <FileText size={13} aria-hidden="true" />
+          Open
         </a>
-        <span className="min-w-0 truncate text-[13px] text-slate-500 dark:text-slate-400">
-          {doc.name}
-        </span>
-        <button
-          type="button"
-          onClick={onToggle}
-          tabIndex={-1}
-          className="ml-auto shrink-0 pl-2 text-[13px] tabular-nums text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
-        >
-          {done ? "answered" : open ? "" : `${doc.open} open`}
-        </button>
       </div>
       {open && (
-        <div className="mt-2 mb-5 space-y-3 pl-6">
-          {doc.entries.map(({ entry, answered }) => (
-            <React.Fragment key={questionKey(entry.question)}>
-              {renderQuestion(entry, answered)}
-            </React.Fragment>
-          ))}
-        </div>
+        <ol className="mt-0.5 mb-2 ml-[7px] space-y-0.5 border-l border-slate-200 pl-4 dark:border-slate-700">
+          {doc.entries.map(({ entry, answered }) => {
+            const q = entry.question;
+            const { id, text } = splitTitle(q.title, q.id);
+            return (
+              <li key={questionKey(q)} className="text-sm leading-snug">
+                <a
+                  href={`${href(doc.path)}${q.id === null ? "" : `#${q.id}`}`}
+                  className={
+                    answered
+                      ? "text-slate-400 no-underline hover:underline dark:text-slate-500"
+                      : "text-slate-700 no-underline hover:text-blue-600 hover:underline dark:text-slate-200 dark:hover:text-blue-400"
+                  }
+                >
+                  {id !== null && (
+                    <span className="mr-1.5 text-[12px] text-slate-500 dark:text-slate-400">
+                      {id}
+                    </span>
+                  )}
+                  {text}
+                  {answered && (
+                    <span className="ml-1.5 text-[12px]">· answered</span>
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </li>
   );

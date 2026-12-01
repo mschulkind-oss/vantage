@@ -1609,11 +1609,7 @@ export const PlanningPage: React.FC = () => {
 
   // The page size: the one this browser remembers, read again at each
   // layout the reader makes, and set by a choice on the end line (§6.4).
-  // SPIKE: every question's block is fetched, so any document the map
-  // unfolds draws its full cards.
-  const [pageSize, setPageSize] = useState(() =>
-    SPIKE_SHOW_CARDS ? readPageSize() : 1000,
-  );
+  const [pageSize, setPageSize] = useState(readPageSize);
   // Refresh's count: each press is a new layout from the data in hand (§6.4).
   const [generation, setGeneration] = useState(0);
 
@@ -3489,8 +3485,7 @@ export const PlanningPage: React.FC = () => {
         onUndo={undoComment}
         cardKey={key}
         onScoped={reportScoped}
-        // SPIKE: cards always show the whole question.
-        unfoldedByDefault={SPIKE_SHOW_CARDS ? cardsExpanded : true}
+        unfoldedByDefault={cardsExpanded}
         folds={folds}
         marks={cardMarks}
         newReply={newReply}
@@ -4360,14 +4355,6 @@ export const PlanningPage: React.FC = () => {
                                   blocked={liveLayout.blocked.length}
                                   filtered={shownLayout?.filter !== ""}
                                   href={buildPath}
-                                  renderQuestion={(entry, isAnswered) =>
-                                    needsYouItem({
-                                      key: itemKey(entry.question),
-                                      entry,
-                                      as: isAnswered ? "row" : "card",
-                                      from: isAnswered ? "answered" : "card",
-                                    })
-                                  }
                                 />
                               )}
                               {needsYouDrawn &&
