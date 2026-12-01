@@ -39,6 +39,8 @@ export const PREFERENCE_KEYS = [
   "vantage:colorTheme",
   "vantage:tocOpen",
   "vantage:fullWidth",
+  /** SPIKE: peek at a linked section on hover. */
+  "vantage:spikePeek",
   /**
    * Whether the planning page's question cards open unfolded: the page's
    * Expand all / Collapse all, which every card rendered later opens with

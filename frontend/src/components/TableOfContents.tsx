@@ -6,8 +6,6 @@ import { scrollToAnchorElement } from "../lib/anchorScroll";
 import { fragmentHref } from "../lib/staticMode";
 import {
   entryAccessibleName,
-  tallyQuestions,
-  tallySentence,
   useDocumentOutline,
   type OutlineEntry,
 } from "../hooks/useDocumentOutline";
@@ -62,7 +60,6 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
   // Indent relative to the document's own shallowest entry: a document whose
   // body starts at h2 should not be indented one step throughout.
   const topLevel = entries.reduce((min, e) => Math.min(min, e.level), 6);
-  const tallies = tallyQuestions(entries);
 
   return (
     <aside
@@ -95,26 +92,6 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Contents
           </p>
-          {/*
-           * The tally, here rather than beside the questions themselves because
-           * it answers something asked before the column is read at all: does
-           * this document want anything from me? Absent at zero — a document with
-           * nothing outstanding should say nothing, not say "0".
-           */}
-          {false && tallies.length > 0 && (
-            <span
-              data-testid="toc-question-count"
-              className="flex shrink-0 gap-1.5 text-xs tabular-nums text-slate-500 dark:text-slate-400"
-              title={tallySentence(tallies)}
-              aria-label={tallySentence(tallies)}
-            >
-              {tallies.map((t) => (
-                <span key={t.status ?? "unmarked"}>
-                  <span aria-hidden="true">{t.glyph}</span> {t.count}
-                </span>
-              ))}
-            </span>
-          )}
         </div>
         {entries.length === 0 ? (
           <p className="text-[13px] text-slate-500 dark:text-slate-400">

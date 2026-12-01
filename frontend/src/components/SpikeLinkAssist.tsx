@@ -21,8 +21,9 @@ import React, {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { readPreference, writePreference } from "../lib/preferences";
 
-const PEEK_KEY = "vantage:spikePeek";
+const PEEK_KEY = "vantage:spikePeek" as const;
 const QUESTION = "[data-vantage-oq], [data-vantage-question]";
 const HEADING = /^H([1-6])$/;
 /** How many blocks a peek copies after a heading, at most. */
@@ -133,7 +134,7 @@ export const SpikeLinkAssist: React.FC<{
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [peek, setPeek] = useState<Peek | null>(null);
   const [peekOn, setPeekOn] = useState(
-    () => localStorage.getItem(PEEK_KEY) !== "off",
+    () => readPreference(PEEK_KEY) !== "off",
   );
   const showTimer = useRef<number | undefined>(undefined);
   const hideTimer = useRef<number | undefined>(undefined);
@@ -229,7 +230,7 @@ export const SpikeLinkAssist: React.FC<{
 
   const togglePeek = () => {
     const next = !peekOn;
-    localStorage.setItem(PEEK_KEY, next ? "on" : "off");
+    writePreference(PEEK_KEY, next ? "on" : "off");
     setPeekOn(next);
     setPeek(null);
   };
