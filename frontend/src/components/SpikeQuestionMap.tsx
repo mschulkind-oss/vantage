@@ -147,7 +147,7 @@ export const SpikeQuestionMap: React.FC<{
         </span>
       </div>
       <p className="mt-0.5 mb-3 text-[13px] text-slate-500 dark:text-slate-400">
-        Click a document to see its questions; Open takes you to it.
+        Click a document to see its questions here; Open goes to the document.
       </p>
       <div className="space-y-4">
         {groups.map((g) => (
@@ -198,24 +198,25 @@ const DocLine: React.FC<{
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <li>
-      <div className="group flex min-w-0 items-baseline gap-x-2 py-0.5 text-sm whitespace-nowrap">
+      <div className="group -mx-2 flex min-w-0 items-center gap-x-2 rounded-md px-2 py-1 text-sm whitespace-nowrap hover:bg-slate-100 dark:hover:bg-slate-800">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          title={doc.path}
-          className="flex min-w-0 flex-1 items-baseline gap-x-2 text-left"
+          title={open ? "Hide its questions" : "Show its questions"}
+          className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-x-2 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
         >
           <Chevron
             size={16}
+            strokeWidth={2.5}
             aria-hidden="true"
-            className="shrink-0 self-center text-slate-500 dark:text-slate-400"
+            className="shrink-0 self-center text-slate-500 group-hover:text-slate-800 dark:text-slate-400 dark:group-hover:text-slate-100"
           />
           <span
             className={
               done
-                ? "min-w-0 truncate text-slate-500 hover:underline dark:text-slate-400"
-                : "min-w-0 truncate font-medium text-blue-600 hover:underline dark:text-blue-400"
+                ? "min-w-0 truncate text-slate-500 dark:text-slate-400"
+                : "min-w-0 truncate font-medium text-slate-900 dark:text-slate-100"
             }
           >
             {doc.title}
@@ -230,7 +231,7 @@ const DocLine: React.FC<{
         <a
           href={`${href(doc.path)}${doc.firstOpenId === null ? "" : `#${doc.firstOpenId}`}`}
           title={`Open ${doc.path}`}
-          className="inline-flex shrink-0 items-center gap-1 self-center rounded px-1.5 py-0.5 text-[12px] text-slate-500 no-underline hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-blue-400"
+          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[12px] font-medium text-slate-700 no-underline shadow-sm hover:border-blue-400 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-blue-300"
         >
           <FileText size={13} aria-hidden="true" />
           Open
