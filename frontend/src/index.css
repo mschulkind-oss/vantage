@@ -2994,3 +2994,43 @@ body.spike-split [data-spike-pad] {
 body.spike-split .spike-corner {
   right: 472px;
 }
+/* SPIKE: questions only. A folded stretch shows as its first block, faded. */
+.spike-fold-hidden {
+  display: none !important;
+}
+.spike-fold-head {
+  position: relative;
+  max-height: 2.6em;
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 0.5;
+  border-top: 1px dashed rgb(203 213 225);
+  padding-top: 0.25em;
+}
+.spike-fold-head:hover {
+  opacity: 0.85;
+}
+.spike-fold-head::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 20%, white);
+  pointer-events: none;
+}
+.dark .spike-fold-head::after {
+  background: linear-gradient(to bottom, transparent 20%, rgb(15 23 42));
+}
+.spike-fold-head::before {
+  content: "▾ " attr(data-spike-fold);
+  position: absolute;
+  top: 0.3em;
+  right: 0;
+  z-index: 1;
+  padding: 0 0.5em;
+  border-radius: 0.25rem;
+  background: rgb(254 243 199);
+  color: rgb(120 53 15);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+}

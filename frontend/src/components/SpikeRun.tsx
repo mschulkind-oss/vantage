@@ -38,6 +38,7 @@ import {
   type PendingGroup,
 } from "../lib/planningAnswers";
 import { copyTextOrWarn } from "../lib/clipboard";
+import { useSpikeQuestionFold } from "../hooks/useSpikeQuestionFold";
 import type { ReviewComment } from "../types";
 
 const ROW = '[data-vantage-oq-button="row"]';
@@ -264,6 +265,28 @@ export const SpikeRunBar: React.FC<{ mapHref?: string | null }> = ({
         >
           {copied ? "Copied" : `Copy answers ${done}`}
         </button>
+        <span className="flex overflow-hidden rounded border border-slate-300 dark:border-slate-600">
+          {(["document", "questions"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setRun({ ...run, view: v })}
+              aria-pressed={run.view === v}
+              title={
+                v === "questions"
+                  ? "Fold each document down to its questions; click a fold to show what is in it"
+                  : "The whole document"
+              }
+              className={
+                run.view === v
+                  ? "bg-slate-800 px-2 py-0.5 text-white dark:bg-slate-200 dark:text-slate-900"
+                  : "bg-white px-2 py-0.5 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-amber-900/40"
+              }
+            >
+              {v === "questions" ? "Questions" : "Document"}
+            </button>
+          ))}
+        </span>
         <button
           type="button"
           onClick={() => setRun({ ...run, panel: !run.panel })}
@@ -453,6 +476,15 @@ export const SpikeRun: React.FC<{
     find();
     return () => window.clearTimeout(timer);
   }, [item, onPage, containerRef]);
+
+  // Questions only: fold the document, then bring the question back into view.
+  const keepInView = useCallback(() => {
+    const r = getRun();
+    const id = r?.items[r.at]?.id;
+    const el = id === undefined ? null : document.getElementById(id);
+    if (el !== null) scrollToAnchorElement(unitOf(el), containerRef.current);
+  }, [containerRef]);
+  useSpikeQuestionFold(containerRef, run?.view === "questions", keepInView);
 
   // Once the current question is answered here, move on to the next open one.
   const curKey = item === undefined ? "" : questionKey(item.question);

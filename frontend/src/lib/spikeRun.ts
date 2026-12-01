@@ -26,6 +26,8 @@ export interface RunItem {
 export interface Run {
   /** Mock-up A: the current question also in a panel beside the document. */
   panel: boolean;
+  /** The document whole, or folded down to its questions. */
+  view: "document" | "questions";
   items: RunItem[];
   at: number;
   live: Readonly<Record<string, readonly ReviewComment[]>>;

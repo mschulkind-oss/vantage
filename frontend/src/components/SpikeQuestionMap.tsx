@@ -115,9 +115,12 @@ export const SpikeQuestionMap: React.FC<{
           ],
     ),
   );
-  const start = (panel: boolean) => {
+  const start = (
+    panel: boolean,
+    view: "document" | "questions" = "document",
+  ) => {
     if (runItems.length === 0) return;
-    setRun({ panel, items: runItems, at: 0, live: {} });
+    setRun({ panel, view, items: runItems, at: 0, live: {} });
     navigate(`${runItems[0].href}#${runItems[0].id}`);
   };
   // Whether a document is unfolded: the default, which a narrow filter turns
@@ -189,6 +192,14 @@ export const SpikeQuestionMap: React.FC<{
           className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-medium shadow-sm hover:border-blue-400 hover:text-blue-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800"
         >
           Start with the side panel ▸
+        </button>
+        <button
+          type="button"
+          disabled={runItems.length === 0}
+          onClick={() => start(false, "questions")}
+          className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-medium shadow-sm hover:border-blue-400 hover:text-blue-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800"
+        >
+          Start with questions only ▸
         </button>
         <span className="text-slate-500 dark:text-slate-400">
           The filter picks the set.
