@@ -1415,11 +1415,14 @@ export function checkQuestionNames(collector: Collector): void {
     at: FilePosition;
     /** The title just above the directive, outside the block it lands on. */
     above: TitleAbove | undefined;
+    /** Whether the directive sits outside a list item or footnote definition. */
+    outsideList: boolean;
   }[] = [];
   visit(doc.mdast, "html", (node: Html, index, parent) => {
     if (!node.value.includes(VANTAGE_SENTINEL)) return;
     let targetLine: number | undefined;
     let above: TitleAbove | undefined;
+    let outsideList = false;
     let placed = false;
     for (const segment of scanComments(node.value)) {
       if (segment.kind !== "comment" || segment.terminator !== "-->") continue;
@@ -1450,6 +1453,7 @@ export function checkQuestionNames(collector: Collector): void {
               ? parent
               : target;
           if (unit === target && parent !== undefined && index !== undefined) {
+            outsideList = true;
             above = titleAbove(collector, parent, index);
           }
         }
@@ -1460,6 +1464,7 @@ export function checkQuestionNames(collector: Collector): void {
         targetLine,
         at: positionOf(collector, node, segment.offset),
         above,
+        outsideList,
       });
     }
   });
@@ -1489,7 +1494,14 @@ export function checkQuestionNames(collector: Collector): void {
   /** Runs already reported for their placement: one finding for the run. */
   const misplaced = new Set<number>();
 
-  for (const { name, directive, targetLine, at, above } of written) {
+  for (const {
+    name,
+    directive,
+    targetLine,
+    at,
+    above,
+    outsideList,
+  } of written) {
     const question =
       targetLine === undefined ? undefined : questionAt.get(targetLine);
 
@@ -1542,6 +1554,19 @@ export function checkQuestionNames(collector: Collector): void {
         );
         continue;
       }
+      // Outside a list item, a directive landing directly on a `_Leaning:_`
+      // paragraph makes `Leaning: …` the question's title in Planning Mode
+      // instead of the heading or question above it.
+      if (outsideList && LEANING_MARKER.test(question.title)) {
+        if (misplaced.has(targetLine)) continue;
+        misplaced.add(targetLine);
+        collector.report(
+          "vantage/question-name",
+          at,
+          `This directive lands on the \`_Leaning:_\` paragraph on line ${targetLine} outside a list item, so the planning index reads \`${question.title}\` as the question's title instead of the heading or question above it. Directives attach forward to a single block outside a list item: put the directive above the question's heading or title, or write the question as a list item with the directive indented inside it.`,
+        );
+        continue;
+      }
 
       if (name === "oq" && question.state !== "open") {
         collector.report(
@@ -1586,27 +1611,10 @@ function titleQuestionId(title: string): string | undefined {
   return token !== undefined && VANTAGE_OQ_ID.test(token) ? token : undefined;
 }
 
-/**
- * The title in the block just above the directive at `index`, past any other
- * comments of its run, read as the scan reads a title: the first `strong`
- * whose text opens with an `OQ-` id, its marker the text before it in its
- * paragraph or heading. A heading with no `strong` is its own title.
- */
-function titleAbove(
+function titleFromBlock(
   collector: Collector,
-  parent: Parents | Root,
-  index: number,
+  block: RootContent,
 ): TitleAbove | undefined {
-  let i = index - 1;
-  for (; i >= 0; i--) {
-    const sibling = parent.children[i];
-    if (sibling === undefined) return undefined;
-    if (sibling.type === "definition") continue;
-    if (sibling.type === "html" && isCommentOnly(sibling.value)) continue;
-    break;
-  }
-  const block = parent.children[i];
-  if (block === undefined) return undefined;
   if (block.type !== "paragraph" && block.type !== "heading") return undefined;
 
   let marker = "";
@@ -1638,6 +1646,66 @@ function titleAbove(
           : "open",
     line: fileLine(collector.doc, block.position?.start.line ?? 1),
   };
+}
+
+/** Whether an HTML node carries a question directive (`question` or `oq`). */
+function hasQuestionDirective(node: Html): boolean {
+  if (!node.value.includes(VANTAGE_SENTINEL)) return false;
+  for (const segment of scanComments(node.value)) {
+    if (segment.kind !== "comment" || segment.terminator !== "-->") continue;
+    const parsed = parseVantageDirective(segment.value);
+    if (parsed?.kind === "directive" && isQuestionDirective(parsed.name)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The title in the block just above the directive at `index`, past any other
+ * comments of its run, read as the scan reads a title: the first `strong`
+ * whose text opens with an `OQ-` id, its marker the text before it in its
+ * paragraph or heading. A heading with no `strong` is its own title.
+ *
+ * When the immediately preceding block is ordinary prose rather than a title,
+ * also look back past body blocks to the enclosing heading (stopping at the
+ * first heading, thematic break, or prior question directive) so a directive
+ * placed below context paragraphs under `### OQ-…` still identifies the heading
+ * it belongs to.
+ */
+function titleAbove(
+  collector: Collector,
+  parent: Parents | Root,
+  index: number,
+): TitleAbove | undefined {
+  let i = index - 1;
+  for (; i >= 0; i--) {
+    const sibling = parent.children[i];
+    if (sibling === undefined) return undefined;
+    if (sibling.type === "definition") continue;
+    if (sibling.type === "html" && isCommentOnly(sibling.value)) continue;
+    break;
+  }
+  const block = parent.children[i];
+  if (block === undefined) return undefined;
+  const direct = titleFromBlock(collector, block);
+  if (direct !== undefined) return direct;
+  if (block.type === "heading" || block.type === "thematicBreak") {
+    return undefined;
+  }
+
+  for (let j = i - 1; j >= 0; j--) {
+    const sibling = parent.children[j];
+    if (sibling === undefined) return undefined;
+    if (sibling.type === "thematicBreak") return undefined;
+    if (sibling.type === "html" && hasQuestionDirective(sibling)) {
+      return undefined;
+    }
+    if (sibling.type === "heading") {
+      return titleFromBlock(collector, sibling);
+    }
+  }
+  return undefined;
 }
 
 /**

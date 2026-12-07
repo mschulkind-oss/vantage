@@ -1471,7 +1471,7 @@ describe("vantage/oq-missing", () => {
 /** One question in a loose list item, declared by `directive`. */
 const declared = (marker: string, directive: string) =>
   [
-    `1. ${marker} **OQ-1: Should the gate run on push?**`,
+    `1. ${marker ? `${marker} ` : ""}**OQ-1: Should the gate run on push?**`,
     "",
     `   <!-- vantage: ${directive} -->`,
     "",
@@ -1769,6 +1769,47 @@ describe("vantage/question-name", () => {
         ].join("\n"),
       ),
     ).toEqual([]);
+  });
+
+  it("reports a question directive placed below prose under its own ### heading and above _Leaning:_", async () => {
+    const report = await one(
+      [
+        "### 💬 **OQ-S4: Should we keep the fallback?**",
+        "",
+        "Context paragraph explaining the trade-off.",
+        "",
+        '<!-- vantage: question id=OQ-S4 leaning="(2)" -->',
+        "",
+        "_Leaning:_ (2), because it avoids drift.",
+        "",
+      ].join("\n"),
+    );
+    const naming = report.findings.filter(
+      (finding) => finding.rule === "vantage/question-name",
+    );
+    expect(naming).toHaveLength(1);
+    expect(naming[0]?.message).toContain("line 1");
+    expect(naming[0]?.message).toContain("`OQ-S4`");
+  });
+
+  it("reports a question directive outside a list item that lands directly on a _Leaning:_ paragraph", async () => {
+    const report = await one(
+      [
+        "### Should we keep the fallback?",
+        "",
+        "Context paragraph explaining the trade-off.",
+        "",
+        '<!-- vantage: question id=OQ-E4 leaning="(2)" -->',
+        "",
+        "_Leaning:_ (2), because it avoids drift.",
+        "",
+      ].join("\n"),
+    );
+    const naming = report.findings.filter(
+      (finding) => finding.rule === "vantage/question-name",
+    );
+    expect(naming).toHaveLength(1);
+    expect(naming[0]?.message).toContain("`_Leaning:_`");
   });
 
   it("finds its question under frontmatter, which shifts every line", async () => {

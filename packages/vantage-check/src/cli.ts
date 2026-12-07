@@ -46,6 +46,9 @@ export function parseArgs(argv: string[]): Invocation {
   }
   if (first === "style-guide") {
     const rest = argv.slice(1);
+    if (rest.includes("-h") || rest.includes("--help")) {
+      return { kind: "help" };
+    }
     if (rest.length > 0) {
       return {
         kind: "usage-error",
@@ -56,9 +59,7 @@ export function parseArgs(argv: string[]): Invocation {
   }
   if (first === "check") return parseCheck(argv.slice(1));
   if (first === "index") return parseIndex(argv.slice(1));
-  if (!first.startsWith("-")) return parseCheck(argv);
-
-  return { kind: "usage-error", message: `unknown option: ${first}` };
+  return parseCheck(argv);
 }
 
 function parseCheck(argv: string[]): Invocation {
@@ -98,6 +99,9 @@ function parseCheck(argv: string[]): Invocation {
     };
 
     switch (name) {
+      case "-h":
+      case "--help":
+        return { kind: "help" };
       case "--format": {
         const value = takeValue();
         if (value !== "text" && value !== "json") {
@@ -223,6 +227,9 @@ function parseIndex(argv: string[]): Invocation {
     };
 
     switch (name) {
+      case "-h":
+      case "--help":
+        return { kind: "help" };
       case "--format": {
         const value = takeValue();
         if (value !== "text" && value !== "json") {

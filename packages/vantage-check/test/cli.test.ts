@@ -60,6 +60,28 @@ describe("parseArgs", () => {
     });
   });
 
+  it("forwards check flags on the default command alias", () => {
+    expect(parseArgs(["--strict", "docs/"])).toEqual({
+      kind: "check",
+      options: {
+        paths: ["docs/"],
+        format: "text",
+        strict: true,
+        quiet: false,
+      },
+    });
+  });
+
+  it.each([
+    [["check", "--help"]],
+    [["check", "-h"]],
+    [["index", "--help"]],
+    [["index", "-h"]],
+    [["style-guide", "--help"]],
+  ])("treats %j as help", (argv) => {
+    expect(parseArgs(argv)).toEqual({ kind: "help" });
+  });
+
   it("rejects an unknown option", () => {
     expect(parseArgs(["--frobnicate"])).toMatchObject({ kind: "usage-error" });
   });
