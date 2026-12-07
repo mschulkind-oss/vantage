@@ -33,8 +33,8 @@ const OQ_REFERENCE = /OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+/g;
 /** The same, anchored — for asking whether a whole cell *is* an id. */
 const OQ_EXACT = /^OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+$/;
 
-/** `§` then a dotted section number: `§4`, `§4.1`, `§10.2.3`. */
-const SECTION_REFERENCE = /§[0-9]+(?:\.[0-9]+)*/g;
+/** `§` then a dotted section number, with an optional letter suffix: `§4`, `§4a`, `§4.1`, `§2.2a`, `§10.2.3`. */
+const SECTION_REFERENCE = /§[0-9]+(?:\.[0-9]+)*[A-Za-z]?(?![A-Za-z0-9])/g;
 
 /**
  * Path-shaped: no whitespace, at least one dot, a short extension.
@@ -302,7 +302,7 @@ export function checkSectionReferences(collector: Collector): void {
     // Nothing to resolve against, or the target could not be read.
     if (!headings || headings.size === 0) continue;
 
-    const expected = headings.get(number);
+    const expected = headings.get(number.toLowerCase());
     if (expected === undefined || expected === fragment) continue;
 
     collector.report(

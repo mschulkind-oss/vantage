@@ -52,7 +52,9 @@ export function indexDocument(mdast: Root): DocumentIndex {
     const slug = slugger.slug(text);
     slugs.push(slug);
 
-    const number = /^([0-9]+(?:\.[0-9]+)*)[.)\s]/.exec(text.trim())?.[1];
+    const number = /^([0-9]+(?:\.[0-9]+)*[A-Za-z]?)[.)\s]/
+      .exec(text.trim())?.[1]
+      ?.toLowerCase();
     // First one wins: a repeated number is already a document bug, and the
     // reference should resolve to the section that claimed it first.
     if (number !== undefined && !numbered.has(number))

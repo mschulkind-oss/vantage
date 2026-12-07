@@ -113,6 +113,25 @@ describe("check command", () => {
     expect(code).toBe(EXIT_OK);
     expect(io.stdout).toContain("3 files checked");
   });
+
+  it("walks dot-prefixed subdirectories under --include-hidden while still skipping .git, .vantage, and node_modules", async () => {
+    const root = makeTree({
+      "index.md": "# A\n",
+      ".agents/guide.md": "# Guide\n\n[Gone](./nowhere.md)\n",
+      ".tillr/notes.md": "# Notes\n",
+      ".git/hooks/readme.md": "[Gone](./nowhere.md)\n",
+      ".vantage/inbox/stale.md": "[Gone](./nowhere.md)\n",
+      "node_modules/pkg/readme.md": "[Gone](./nowhere.md)\n",
+    });
+    const io = bufferIo(root);
+
+    const code = await run(["check", "--include-hidden", "."], io);
+
+    expect(code).toBe(EXIT_FINDINGS);
+    expect(io.stdout).toContain(".agents/guide.md");
+    expect(io.stdout).toContain("link/missing-target");
+    expect(io.stdout).toContain("1 error in 3 files checked");
+  });
 });
 
 describe("exit codes", () => {

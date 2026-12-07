@@ -47,6 +47,19 @@ describe("parseArgs", () => {
     });
   });
 
+  it("parses --include-hidden for check", () => {
+    expect(parseArgs(["check", "--include-hidden", "."])).toEqual({
+      kind: "check",
+      options: {
+        paths: ["."],
+        format: "text",
+        strict: false,
+        quiet: false,
+        includeHidden: true,
+      },
+    });
+  });
+
   it("rejects an unknown option", () => {
     expect(parseArgs(["--frobnicate"])).toMatchObject({ kind: "usage-error" });
   });

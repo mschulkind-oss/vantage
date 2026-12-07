@@ -80,7 +80,3 @@ The order is the one thing this file holds that no other document can. Each entr
    - [`toc.spec.ts`](frontend/e2e/toc.spec.ts) _recalculates the active heading when full width changes the layout_ failed twice in the full parallel suite that day, and passes run alone, serially.
 
    An intermittent failure is a defect: each needs its cause found, not a retry.
-
-5. `vantage-check` directory walk silently skipping dot-prefixed subdirectories (`VANTAGE-1-vantage-check-hidden-dir-walk`): [`discover.ts`](packages/vantage-check/src/core/discover.ts) skips every entry starting with `.`, so directory checks exit green even when Markdown files under hidden subdirectories (such as `.agents/` or `.tillr/`) contain violations. Add an opt-in flag/config option (or narrow default exclusions to `.git`/`.vantage`) or emit a clear diagnostic when hidden subdirectories holding Markdown are skipped.
-
-6. `vantage-check` truncating letter-suffixed section references (`VANTAGE-2-vantage-check-letter-section-ref`): [`references.ts`](packages/vantage-check/src/rules/references.ts) matches `§` references with `/§[0-9]+(?:\.[0-9]+)*/g`, so `§4a` is read as `§4` and fails whenever a plain `## 4.` heading also exists. Parse full alphanumeric section identifiers (such as `4a`, `2.2a`) and match them against the corresponding heading anchor.

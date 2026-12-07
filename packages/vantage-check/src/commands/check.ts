@@ -51,6 +51,8 @@ export interface CheckOptions {
   configPath?: string;
   /** Ignore any `.vantage.toml` and use the built-in defaults. */
   noConfig?: boolean;
+  /** Descend into dot-prefixed subdirectories (except `.git` and `.vantage`). */
+  includeHidden?: boolean;
   /** Threads to check with. Undefined means "ask the environment, then auto". */
   jobs?: JobsRequest;
 }
@@ -66,7 +68,11 @@ export async function checkCommand(
 ): Promise<number> {
   const color = options.color ?? io.isTty;
   const paths = options.paths.length > 0 ? options.paths : ["."];
-  const { files, errors } = discover(paths, io.cwd);
+  const { files, errors } = discover(paths, io.cwd, {
+    ...(options.includeHidden === undefined
+      ? {}
+      : { includeHidden: options.includeHidden }),
+  });
 
   if (errors.length > 0) {
     for (const error of errors) io.err(`vantage-check: ${error}\n`);

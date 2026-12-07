@@ -282,6 +282,68 @@ describe("ref/unlinked-section", () => {
 
     expect(ruleIds(report)).toEqual(["ref/unlinked-section"]);
   });
+
+  it("parses letter-suffixed section references alongside plain numbered headings", async () => {
+    const doc = [
+      "# Doc",
+      "",
+      "## 4. The plain section",
+      "",
+      "## 4a. The letter-suffixed section",
+      "",
+      "## 2.2. Plain sub",
+      "",
+      "## 2.2a. Letter sub",
+      "",
+      "See [§4](#4-the-plain-section), [§4a](#4a-the-letter-suffixed-section), and [§2.2a](#22a-letter-sub).",
+      "",
+    ].join("\n");
+    const root = makeTree({ "docs/index.md": doc });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([]);
+  });
+
+  it("reports a bare letter-suffixed section reference with its full identifier", async () => {
+    const doc = [
+      "# Doc",
+      "",
+      "## 4. The plain section",
+      "",
+      "## 4a. The letter-suffixed section",
+      "",
+      "See §4a for details.",
+      "",
+    ].join("\n");
+    const root = makeTree({ "docs/index.md": doc });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual(["ref/unlinked-section"]);
+    expect(report.findings[0]?.message).toContain("`§4a`");
+  });
+
+  it("fires when a letter-suffixed section link points at the plain heading instead", async () => {
+    const doc = [
+      "# Doc",
+      "",
+      "## 4. The plain section",
+      "",
+      "## 4a. The letter-suffixed section",
+      "",
+      "See [§4a](#4-the-plain-section) for details.",
+      "",
+    ].join("\n");
+    const root = makeTree({ "docs/index.md": doc });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual(["ref/unlinked-section"]);
+    expect(report.findings[0]?.message).toContain(
+      "#4a-the-letter-suffixed-section",
+    );
+  });
 });
 
 describe("ref/unlinked-file", () => {

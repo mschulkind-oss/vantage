@@ -5,11 +5,16 @@ import { extname, join, resolve } from "node:path";
 export const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
 
 /**
- * Directories a documentation walk should never descend into. Dot-directories
- * are skipped wholesale, which also covers `.vantage/` (transient review state)
- * and `.git/`.
+ * Directories a documentation walk should never descend into, even when
+ * `--include-hidden` is set. `.vantage/` holds transient review state and
+ * `.git/` holds repository internals.
  */
-const SKIP_DIRECTORIES = new Set(["node_modules"]);
+const SKIP_DIRECTORIES = new Set(["node_modules", ".git", ".vantage"]);
+
+export interface DiscoverOptions {
+  /** Descend into dot-prefixed subdirectories (except `.git` and `.vantage`). */
+  includeHidden?: boolean;
+}
 
 export interface Discovery {
   /** Absolute paths, deduplicated and sorted. */
@@ -24,9 +29,14 @@ export interface Discovery {
  * A named file is checked whatever its extension — naming it is the intent. A
  * named directory is walked for Markdown only.
  */
-export function discover(paths: string[], cwd: string): Discovery {
+export function discover(
+  paths: string[],
+  cwd: string,
+  options: DiscoverOptions = {},
+): Discovery {
   const files = new Set<string>();
   const errors: string[] = [];
+  const includeHidden = options.includeHidden === true;
 
   for (const path of paths) {
     const absolute = resolve(cwd, path);
@@ -39,7 +49,7 @@ export function discover(paths: string[], cwd: string): Discovery {
     }
 
     if (stats.isDirectory()) {
-      walk(absolute, files, errors);
+      walk(absolute, files, errors, includeHidden);
     } else {
       files.add(absolute);
     }
@@ -48,7 +58,12 @@ export function discover(paths: string[], cwd: string): Discovery {
   return { files: [...files].sort(), errors };
 }
 
-function walk(directory: string, files: Set<string>, errors: string[]): void {
+function walk(
+  directory: string,
+  files: Set<string>,
+  errors: string[],
+  includeHidden: boolean,
+): void {
   let entries;
   try {
     entries = readdirSync(directory, { withFileTypes: true });
@@ -58,11 +73,11 @@ function walk(directory: string, files: Set<string>, errors: string[]): void {
   }
 
   for (const entry of entries) {
-    if (entry.name.startsWith(".")) continue;
+    if (!includeHidden && entry.name.startsWith(".")) continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
       if (SKIP_DIRECTORIES.has(entry.name)) continue;
-      walk(path, files, errors);
+      walk(path, files, errors, includeHidden);
     } else if (entry.isFile() && MARKDOWN_EXTENSIONS.has(extname(entry.name))) {
       files.add(path);
     }

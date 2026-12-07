@@ -49,6 +49,9 @@ Options for check:
   --color / --no-color               force color on or off
   --config <path>                    use this .vantage.toml
   --no-config                        ignore .vantage.toml entirely
+  --include-hidden                   walk dot-prefixed subdirectories too
+                                     (.git, .vantage and node_modules are
+                                     still skipped)
   -j, --jobs <n>|auto                threads to check with (default: auto — one
                                      per 12 files, at most 6). --jobs 1 checks
                                      in this thread alone. VANTAGE_CHECK_JOBS

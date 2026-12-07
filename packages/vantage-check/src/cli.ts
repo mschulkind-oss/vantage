@@ -133,6 +133,9 @@ function parseCheck(argv: string[]): Invocation {
       case "--no-config":
         options.noConfig = true;
         break;
+      case "--include-hidden":
+        options.includeHidden = true;
+        break;
       case "-j":
       case "--jobs": {
         const value = takeValue();
