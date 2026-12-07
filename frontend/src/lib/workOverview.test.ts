@@ -11,6 +11,7 @@ const configured = {
     DESIGN: "open",
     DECIDED: "ready",
     BUILT: "built",
+    CURRENT: "evergreen",
     SUPERSEDED: "done",
   } as const,
 };
@@ -24,6 +25,7 @@ describe("deriveWorkBoard", () => {
         "sketch.md": staged("SKETCH"),
         "built.md": staged("BUILT"),
         "ready.md": staged("DECIDED"),
+        "ref.md": staged("CURRENT"),
         "terminal.md": staged("SUPERSEDED"),
         "missing.md": staged(),
         "unknown.md": staged("MYSTERY"),
@@ -35,6 +37,7 @@ describe("deriveWorkBoard", () => {
       "open",
       "ready",
       "built",
+      "evergreen",
     ]);
     expect(board.roles[0]?.stages.map(({ stage }) => stage)).toEqual([
       "DESIGN",
@@ -47,6 +50,9 @@ describe("deriveWorkBoard", () => {
       "DECIDED",
     ]);
     expect(board.roles[2]?.stages.map(({ stage }) => stage)).toEqual(["BUILT"]);
+    expect(board.roles[3]?.stages.map(({ stage }) => stage)).toEqual([
+      "CURRENT",
+    ]);
     expect(board.terminal.map(({ path }) => path)).toEqual(["terminal.md"]);
     expect(board.missingStage.map(({ path }) => path)).toEqual(["missing.md"]);
     expect(board.unmapped).toMatchObject([

@@ -40,7 +40,12 @@ export function deriveWorkBoard(index: PlanningIndex): WorkBoard {
       terminal.push(document);
       continue;
     }
-    if (role === "open" || role === "ready" || role === "built") {
+    if (
+      role === "open" ||
+      role === "ready" ||
+      role === "built" ||
+      role === "evergreen"
+    ) {
       let byStage = roles.get(role);
       if (byStage === undefined) {
         byStage = new Map();
@@ -64,7 +69,9 @@ export function deriveWorkBoard(index: PlanningIndex): WorkBoard {
         documents: documents.sort((a, b) => compare(a.path, b.path)),
       }));
 
-  const roleGroups: WorkRoleGroup[] = (["open", "ready", "built"] as const)
+  const roleGroups: WorkRoleGroup[] = (
+    ["open", "ready", "built", "evergreen"] as const
+  )
     .filter((role) => roles.has(role))
     .map((role) => ({ role, stages: groups(roles.get(role)!) }));
 

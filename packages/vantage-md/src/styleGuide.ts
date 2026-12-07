@@ -118,13 +118,13 @@ depends-on:
 # roadmap = ["roadmap.md", "docs/plans/roadmap.md"]  # absent: every roadmap.md
 exclude = ["docs/gallery/**"]   # gitignore syntax; every .md is included by default
 
-[planning.stages]               # each word maps to open | ready | built | done
+[planning.stages]               # each word maps to open | ready | built | evergreen | done
 DESIGN = "open"
 DECIDED = "ready"
 BUILT = "built"
 SUPERSEDED = "done"
 \`\`\`
-- **Each stage word maps to one of four roles**, which is what the word means to Vantage: \`open\` is still being decided, \`ready\` is decided and not built, \`built\` is built, and \`done\` is no longer a live proposal, so its questions leave every list of what needs a ruling. \`vantage-check index\` prints those lists.
+- **Each stage word maps to one of five roles**, which is what the word means to Vantage: \`open\` is still being decided, \`ready\` is decided and not built, \`built\` is built, \`evergreen\` is a living reference or roadmap whose open questions stay visible without queueing the document for graduation, and \`done\` is no longer a live proposal, so its questions leave every list of what needs a ruling. \`vantage-check index\` prints those lists.
 - **To ask a human for rulings, follow this handoff contract and hand them a filtered planning page.** Six steps:
   1. **File before handing over.** Every decision the human must make is a list-item question with a unique \`OQ-\` id and a \`question\` directive in the saved document. A table of candidate decisions is converted or omitted, never handed over: a table declares no question (\`vantage/question-candidate\` warns about one with a Leaning or Answer column). Do not ask the human to confirm a settled ledger row; a genuinely new choice is a new question that links the row.
   2. **Save in the checkout their Vantage serves.** A brief or a chat message changes nothing there.

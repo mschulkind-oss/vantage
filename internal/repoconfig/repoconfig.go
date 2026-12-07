@@ -135,7 +135,7 @@ type PlanningSettings struct {
 	// whole scan past it. Both are at least 1.
 	MaxFileBytes  *int64 `toml:"max-file-bytes"`
 	MaxCandidates *int   `toml:"max-candidates"`
-	// Stages maps a repository's stage words to one of the four [StageRoles].
+	// Stages maps a repository's stage words to one of the five [StageRoles].
 	// Nil or empty means no vocabulary is declared.
 	Stages map[string]string `toml:"stages"`
 }
@@ -242,7 +242,7 @@ const RoadmapFileName = "roadmap.md"
 // StageRoles is the closed set of stage roles, in the order the reference lists
 // them. A role is what a stage word means to the planning page; a repository
 // maps its own words onto these, and a role outside them rejects the file.
-var StageRoles = []string{"open", "ready", "built", "done"}
+var StageRoles = []string{"open", "ready", "built", "evergreen", "done"}
 
 // Planning is a resolved `[planning]` table: every key present, defaults
 // applied. It is also the "config" object of the planning endpoint, which is why

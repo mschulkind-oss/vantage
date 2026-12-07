@@ -516,7 +516,10 @@ describe("[planning], as planning-config.json pins it for both readers", () => {
   });
 
   it.each([
-    ['[planning.stages]\nX = "shipped"\n', '"open", "ready", "built", "done"'],
+    [
+      '[planning.stages]\nX = "shipped"\n',
+      '"open", "ready", "built", "evergreen", "done"',
+    ],
     ["[planning]\nmax-candidates = 0\n", "whole number of 1 or more"],
     ['[planning]\nroadmap = "../r.md"\n', "inside the repository"],
     ['[planning]\ninclude = "**/*.md"\n', "list of gitignore-style patterns"],

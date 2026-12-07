@@ -123,7 +123,7 @@
     },
     {
       "name": "stage words are taken as written",
-      "toml": "[planning.stages]\nDECIDED = \"ready\"\nDecided = \"open\"\n\"Not decided\" = \"open\"\n",
+      "toml": "[planning.stages]\nDECIDED = \"ready\"\nDecided = \"open\"\n\"Not decided\" = \"open\"\nCURRENT = \"evergreen\"\n",
       "ok": true,
       "planning": {
         "roadmaps": null,
@@ -136,7 +136,8 @@
         "stages": {
           "DECIDED": "ready",
           "Decided": "open",
-          "Not decided": "open"
+          "Not decided": "open",
+          "CURRENT": "evergreen"
         }
       }
     },

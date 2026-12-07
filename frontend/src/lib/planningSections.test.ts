@@ -1239,3 +1239,37 @@ describe("the Referenced by summary with several roadmaps (§7)", () => {
     expect(referenceSummary.length).toBe(2);
   });
 });
+
+describe("evergreen stage role", () => {
+  it("keeps open questions visible and roadmaps routing without queueing docs for graduation or stage conflicts", () => {
+    const index = indexOf(
+      {
+        "roadmap.md": doc(
+          "stage: CURRENT",
+          "- [Reference](docs/ref.md)\n- [Built](docs/built.md)\n",
+        ),
+        "docs/ref.md": doc("stage: CURRENT", questions("R", OPEN)),
+        "docs/ref-clean.md": doc("stage: CURRENT", "No open questions.\n"),
+        "docs/built.md": doc("stage: BUILT", "No open questions.\n"),
+      },
+      {
+        stages: {
+          DESIGN: "open",
+          DECIDED: "ready",
+          BUILT: "built",
+          CURRENT: "evergreen",
+          GRADUATED: "done",
+        },
+      },
+    );
+
+    const sections = derivePlanningSections(index);
+    expect(sections.chosenRoadmap).toBe("roadmap.md");
+    expect(sections.needsYou).toEqual([
+      { ...ref(index, "OQ-R1"), heading: "Title" },
+    ]);
+    expect(sections.ready).toEqual([]);
+    expect(sections.graduate).toEqual(["docs/built.md"]);
+    expect(sections.disagrees).toEqual([]);
+  });
+});

@@ -18,13 +18,14 @@ import { compileIgnorePatterns } from "./patterns.js";
  * `[planning.stages]`, and a role outside them is a config error in both
  * readers.
  */
-export type StageRole = "open" | "ready" | "built" | "done";
+export type StageRole = "open" | "ready" | "built" | "evergreen" | "done";
 
-/** The four roles, in the order the reference lists them. */
+/** The five roles, in the order the reference lists them. */
 export const STAGE_ROLES: readonly StageRole[] = [
   "open",
   "ready",
   "built",
+  "evergreen",
   "done",
 ];
 
@@ -62,7 +63,7 @@ export const DEFAULT_PLANNING_CONFIG: Readonly<PlanningConfig> = Object.freeze({
   stages: null,
 });
 
-/** Whether `value` is one of the four roles. */
+/** Whether `value` is one of the five roles. */
 export function isStageRole(value: unknown): value is StageRole {
   return (
     typeof value === "string" &&
