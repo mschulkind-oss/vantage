@@ -213,3 +213,7 @@ Since v0.5.4 (2026-09-01) all three registries carry that version: PyPI has
 and npm has `vantage-md`. npm sat at `0.1.7` from April until then — not from
 repeated failures but because `36a75506` moved it onto a `vantage-md@*` tag that
 was never pushed. See [`docs/reference/pypi-distribution.md`](docs/reference/pypi-distribution.md).
+
+## Flapboard
+
+- Project: `vantage` — run the `flapboard` skill to check in and absorb accepted tickets into [`roadmap.md`](roadmap.md).
