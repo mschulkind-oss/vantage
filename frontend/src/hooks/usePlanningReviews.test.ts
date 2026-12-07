@@ -98,6 +98,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetPlanningReviews();
   delete window.__VANTAGE_STATIC__;
 });
 
