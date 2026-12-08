@@ -69,7 +69,7 @@ The order is the one thing this file holds that no other document can. Each entr
 
 ## Candidate work
 
-1. [Large-collection Overview default](docs/brainstorm/overview-at-scale.md#OQ-OAS1) — choose whether a large board starts summary-first or with every active group expanded before proposing a browsing change.
+1. [Large-collection Overview default and roadmap milestones](docs/brainstorm/overview-at-scale.md) — choose whether a large board starts summary-first ([`OQ-OAS1`](docs/brainstorm/overview-at-scale.md#OQ-OAS1)) and how Overview and Planning should surface flat `##` release milestones from `roadmap.md` ([`OQ-OAS2`](docs/brainstorm/overview-at-scale.md#OQ-OAS2)) before proposing a browsing change.
 
 2. [Remaining planning reader-state handling](docs/design/planning-question-state.md) — make the remaining source-state and freshness distinctions visible before broader refresh changes, because a reader must know whether the answer and the text on screen concern the same decision.
 
