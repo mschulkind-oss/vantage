@@ -6,3 +6,6 @@ express = 2
 
 [gate]
 checks_dir = "tools/gate/checks"
+
+[sync]
+roadmaps = ["roadmap.md"]
