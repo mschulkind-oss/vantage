@@ -175,6 +175,8 @@ expect_checks "a vantage-md release check" "M packages/vantage-md/scripts/check-
     "docs eslint:vantage-md published"
 expect_checks "the published-types consumer" "M packages/vantage-md/typetest/consumer.ts" \
     "docs eslint:vantage-md published"
+expect_checks "the vantage-md build configuration" "M packages/vantage-md/tsdown.config.ts" \
+    "docs prettier eslint:vantage-md published"
 expect_checks "a vantage-md README" "M packages/vantage-md/README.md" "docs vitest:vantage-check"
 
 expect_checks "one vantage-check module" "M packages/vantage-check/src/main.ts" \
@@ -195,7 +197,7 @@ expect_checks "a script the gate never runs" "M scripts/build-site.sh" "docs"
 for _p in package.json package-lock.json Justfile mise.toml .prettierrc.json .vantage.toml \
     frontend/package.json frontend/tsconfig.app.json frontend/vite.config.ts \
     frontend/vitest.config.ts frontend/eslint.config.js frontend/public/icon.svg \
-    packages/vantage-md/package.json packages/vantage-md/tsdown.config.ts \
+    packages/vantage-md/package.json \
     packages/vantage-check/vitest.config.ts packages/vantage-check/bin/new \
     newdir/thing.txt Makefile; do
     expect_checks "whole gate for $_p" "M $_p" "docs full"

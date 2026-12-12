@@ -223,6 +223,12 @@ select_path() {
     frontend/*) emit full ;;
 
     packages/vantage-md/src/*) vantage_md_src ;;
+    # The build configuration: only `just _published-package` runs it, and
+    # eslint and prettier read it. tsc's include is src alone.
+    packages/vantage-md/tsdown.config.ts)
+        lint vantage-md
+        emit published
+        ;;
     packages/vantage-md/scripts/* | packages/vantage-md/typetest/*)
         lint vantage-md
         emit published
