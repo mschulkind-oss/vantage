@@ -642,7 +642,10 @@ export const PLANNING_NOTICES: {
 };
 
 /** A document's stage role, or `null` without a stage or declared stages. */
-function roleOf(index: PlanningIndex, doc: PlanningDocument): StageRole | null {
+export function roleOf(
+  index: PlanningIndex,
+  doc: PlanningDocument,
+): StageRole | null {
   const stages = index.config.stages;
   if (stages === null || doc.stage === null) return null;
   return Object.hasOwn(stages, doc.stage) ? (stages[doc.stage] ?? null) : null;

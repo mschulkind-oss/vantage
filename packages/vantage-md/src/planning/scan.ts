@@ -226,6 +226,20 @@ export interface HeaderProblem {
   message: string;
 }
 
+/**
+ * One flat `##` section of a document (`docs/design/roadmap-milestones-and-overview.md`
+ * §2.1). Deeper headings do not split it. `heading: null` is the implicit
+ * preface before the first `##`, emitted only when a link sits there.
+ */
+export interface PlanningSection {
+  /** Flattened plain text of the `##` heading; `null` for the preface. */
+  heading: string | null;
+  /** File line of the heading; 1 for the preface. */
+  line: number;
+  /** Plain text of the paragraphs right after the heading; `null` when none. */
+  scope: string | null;
+}
+
 /** A planning document: what one file contributes to the index. */
 export interface PlanningDocument {
   path: string;
@@ -258,6 +272,8 @@ export interface PlanningDocument {
   questions: PlanningQuestion[];
   /** Document order; every repo-relative link, links to itself included. */
   links: PlanningLink[];
+  /** Flat `##` sections in document order, preface first when it has links. */
+  sections: PlanningSection[];
   /** Unique `OQ-…`-shaped tokens anywhere in the text, first-seen order. */
   ids: string[];
   /**
@@ -1077,6 +1093,42 @@ function linksOf(
 }
 
 /**
+ * The flat `##` sections of a document (§2.1 of the roadmap design): each
+ * top-level `##` opens one, and its scope is the paragraphs straight after it.
+ * A preface (`heading: null`) stands for links before the first `##`.
+ */
+function sectionsOf(
+  root: Root,
+  bodyLineOffset: number,
+  links: readonly PlanningLink[],
+): PlanningSection[] {
+  const sections: PlanningSection[] = [];
+  const children = root.children as Nodes[];
+  children.forEach((node, index) => {
+    if (node.type !== "heading" || node.depth !== 2) return;
+    if (node.position === undefined) return;
+    const paragraphs: string[] = [];
+    for (const next of children.slice(index + 1)) {
+      if (next.type !== "paragraph") break;
+      const text = flatten(textOf(next));
+      if (text !== "") paragraphs.push(text);
+    }
+    sections.push({
+      heading: flatten(textOf(node)),
+      line: node.position.start.line + bodyLineOffset,
+      scope: paragraphs.length === 0 ? null : paragraphs.join(" "),
+    });
+  });
+  const first = sections[0];
+  const preface =
+    first === undefined ? links : links.filter((l) => l.line < first.line);
+  if (preface.length > 0) {
+    sections.unshift({ heading: null, line: 1, scope: null });
+  }
+  return sections;
+}
+
+/**
  * Every `OQ-…`-shaped token in `source`, unique, in first-seen order: what a
  * planning document's `ids` holds. Exported for the checker's
  * `planning/depends-on-missing`, which asks whether an id appears anywhere in
@@ -1621,6 +1673,13 @@ export function scanPlanningDocument(
 
   const status = fm["status"];
   const bodyOffset = source.length - parsed.body.length;
+  const links = linksOf(
+    root,
+    path,
+    parsed.bodyLineOffset,
+    bodyOffset,
+    state.withheld,
+  );
   return {
     kind: "planning",
     document: {
@@ -1629,13 +1688,8 @@ export function scanPlanningDocument(
       status: isDocStatus(status) ? status : null,
       ...readHeader(path, source, parsed, isRoadmap),
       questions,
-      links: linksOf(
-        root,
-        path,
-        parsed.bodyLineOffset,
-        bodyOffset,
-        state.withheld,
-      ),
+      links,
+      sections: sectionsOf(root, parsed.bodyLineOffset, links),
       ids: idsOf(source),
       directiveIds: [...first.keys()],
       ledgerIds: ledgerIds(root, textOf),

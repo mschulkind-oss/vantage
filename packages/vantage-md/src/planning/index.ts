@@ -41,6 +41,7 @@ export type {
   DependsOn,
   HeaderProblem,
   PlanningDocument,
+  PlanningSection,
   PlanningLink,
   PlanningQuestion,
   QuestionState,
@@ -134,8 +135,22 @@ export type {
   PlanningSectionKey,
 } from "./guide.js";
 export { cardBlockFor } from "./cardSource.js";
-export { deriveWorkBoard, filterWorkDocuments } from "./work.js";
-export type { WorkBoard, WorkRoleGroup, WorkStageGroup } from "./work.js";
+export {
+  deriveRoadmapBoard,
+  deriveWorkBoard,
+  filterWorkDocuments,
+} from "./work.js";
+export type {
+  RoadmapBoard,
+  RoadmapBoardAvailable,
+  RoadmapBoardUnavailable,
+  RoadmapItem,
+  RoadmapMilestone,
+  RoadmapStageCount,
+  WorkBoard,
+  WorkRoleGroup,
+  WorkStageGroup,
+} from "./work.js";
 export {
   PLANNING_FILTER_KEYS,
   PLANNING_FILTER_LIMITS,
