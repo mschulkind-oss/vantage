@@ -16,7 +16,7 @@ import {
 /**
  * `vantage/question-candidate` — a parsed structure with the shape of a
  * question and no directive, in the two cases `vantage/oq-missing` does not
- * cover (docs/design/agent-planning-handoff.md §5.2). Read from the shared
+ * cover (docs/reference/planning-index.md §13.5). Read from the shared
  * mdast, never from the prose.
  *
  * - A list item that opens with a 💬 or 🔒 marker and then an `OQ-` id, with no

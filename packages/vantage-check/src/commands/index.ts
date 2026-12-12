@@ -506,7 +506,7 @@ const PENDING_REVIEW_NOTE =
 
 /**
  * What an exit 2 for unmatched `path:` terms adds to the notice's own lines
- * (agent-planning-handoff.md §5.1): what was checked, that several `path:`
+ * (docs/reference/planning-index.md §13.5): what was checked, that several `path:`
  * terms combine in one filter, and, for a root-anchored literal path only,
  * whether a file is there. A pattern is an unmatched pattern, never a missing
  * file. Why an existing file went unlisted is not determined, and it says so.

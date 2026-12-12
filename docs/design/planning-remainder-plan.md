@@ -219,7 +219,7 @@ Source-grounded against the code at 274ec047, not against the stage reports.
 
 - **Added** [planning-ownership.md](../reference/planning-ownership.md): evidence, scanner bridge, binding and the `bind-comment-question` statuses, ownership groups, lifecycle labels, session endpoints, `deleted_ids`, Apply updates versus Reload, selection anchors, an explicit "Not built" table and the pinning tests.
 - **Corrected** [planning-index.md](../reference/planning-index.md): [§9.3](../reference/planning-index.md#93-reviews-in-one-request) links the evidence; the Refresh paragraph no longer says Refresh saves open boxes (it is refused while a box holds changes); [§13.5](../reference/planning-index.md#135-handing-the-human-a-filtered-page) gained the graduated agent-handoff behavior.
-- **Status lines** rewritten in [planning-question-state.md](./planning-question-state.md), [planning-review-actions.md](./planning-review-actions.md) and [agent-planning-handoff.md](./agent-planning-handoff.md); the unbuilt protocols stay in them under honest labels.
+- **Status lines** rewritten in [planning-question-state.md](./planning-question-state.md), [planning-review-actions.md](./planning-review-actions.md) and `agent-planning-handoff.md` (since graduated into [planning-index.md §13.5](../reference/planning-index.md#135-handing-the-human-a-filtered-page) and retired); the unbuilt protocols stay in them under honest labels.
 - **User guide**: [planning.md](../../userguide/guides/planning.md) describes the page as it is (Refresh and its guard, Reload from server, answer sessions and Escape, the unresolved groups, lifecycle labels).
 - Not touched by decision: the roadmap and the changelog.
 

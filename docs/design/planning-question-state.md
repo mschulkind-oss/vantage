@@ -1,6 +1,6 @@
 ---
 title: Planning question state — identity, comment ownership, live vs applied, session restore
-status: in-review
+status: accepted
 stage: DECIDED
 next: Finish the remaining technical display and coverage gaps in the Status table; OQ-AP1 alone governs reply outcomes
 ---
@@ -38,7 +38,7 @@ Replies carry no outcome state: [OQ-AP1](./answer-publication.md#OQ-AP1) stays o
 
 - [planning-review-actions.md](./planning-review-actions.md) — selection → comment, explicit deletion intents, durable deletion record, Save/Keep/Restore confirmation. Its "session-baseline restoration" item is specified **here** ([§7](#7-restoring-an-editing-session)); it should link here rather than restate.
 - [answer-publication.md](./answer-publication.md) — reply outcomes ([OQ-AP1](./answer-publication.md#OQ-AP1)) stay routed there. This doc describes only the *lifecycle and wording* of pending/recorded/compacted; it does not choose an outcome schema and is not blocked on it.
-- [agent-planning-handoff.md](./agent-planning-handoff.md) — accepted; default-on question-candidate warning untouched.
+- [planning-index.md §13.5](../reference/planning-index.md#135-handing-the-human-a-filtered-page) — graduated agent-handoff contract and default-on `vantage/question-candidate` warning untouched.
 - [planning-index.md](../reference/planning-index.md): [§6.4 Needs you](../reference/planning-index.md#64-needs-you-as-a-to-do-list), [§6.7 Answering and Copy answers](../reference/planning-index.md#67-answering-and-copy-answers), [§12 Late data never moves painted content](../reference/planning-index.md#12-late-data-never-moves-painted-content). The owner's standing rule (2026-09-29) is kept: late data never reflows what is on screen.
 - [userguide/guides/planning.md](../../userguide/guides/planning.md); [comment-autosave.md](../reference/comment-autosave.md) (shipped keep-every-close controller; [§7](#7-restoring-an-editing-session) supersedes only the cancel flavor); [review-state-architecture.md, the commands-in/state-out section](./review-state-architecture.md#6-the-right-shape-commands-in-state-out-delivery-is-an-event) for the implemented command endpoints and `review_changed` delivery (the earlier sections of that document are historical, not shipped).
 

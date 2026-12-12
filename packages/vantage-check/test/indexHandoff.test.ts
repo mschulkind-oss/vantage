@@ -8,7 +8,7 @@ import { fullTree } from "./planningTree.js";
 
 /**
  * The words `index --filter` adds for an agent handing a filter over
- * (docs/design/agent-planning-handoff.md §5.1): what its count is, and what an
+ * (docs/reference/planning-index.md §13.5): what its count is, and what an
  * unmatched `path:` term did and did not check. Exit code, JSON and the
  * notice text the viewer shares are pinned in index.test.ts.
  */

@@ -8,7 +8,7 @@ import { checkTree, makeTree, ruleIds } from "./helpers.js";
 /**
  * `vantage/question-candidate`: the structural shapes of a question that carry
  * no directive and that `vantage/oq-missing` does not already report
- * (docs/design/agent-planning-handoff.md §5.2).
+ * (docs/reference/planning-index.md §13.5).
  */
 
 const one = async (markdown: string) =>
