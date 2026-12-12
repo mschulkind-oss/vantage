@@ -467,11 +467,23 @@ job_gofmt() {
     fi
 }
 
+# `go test`, except in a tillr lane run ($TILLR_SHIM_DIR is set there), where the
+# lane's `go` shim refuses an unsharded whole-module run. The lane only
+# compile-checks (`-exec true` builds every test binary and runs none of them);
+# the loop's gate runs the tests once at landing.
+go_test() {
+    if [ -n "${TILLR_SHIM_DIR:-}" ]; then
+        go test -exec true "$@"
+    else
+        go test "$@"
+    fi
+}
+
 # The gate's Go steps, over every package: see the header for why.
 job_go() {
     go vet ./cmd/... ./internal/... ./web/... &&
         staticcheck ./cmd/... ./internal/... ./web/... &&
-        go test ./cmd/... ./internal/... ./web/...
+        go_test ./cmd/... ./internal/... ./web/...
 }
 
 job_prettier() {
