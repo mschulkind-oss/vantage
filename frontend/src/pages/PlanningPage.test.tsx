@@ -3427,15 +3427,17 @@ describe("page inputs, and one commit (planning-index.md §6.5)", () => {
 
   it("shows a spinner once the wait passes spinnerMs, and not before", async () => {
     // Long enough for the page and the app shell around it to render and
-    // settle first, on a loaded machine too.
-    setPlanningLimitsForTests({ spinnerMs: 150 });
+    // settle first: the commit hook runs this beside other checks, and a
+    // render slower than a short spinnerMs showed the spinner before the
+    // "not before" assertion.
+    setPlanningLimitsForTests({ spinnerMs: 2000 });
     serveTree(TREE, "/api", () => ({
       cards: () => new Promise<CardAnswer[]>(() => {}),
     }));
     await renderPage();
     expect(screen.queryByLabelText("Loading this page's cards")).toBeNull();
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 2200));
     });
     expect(screen.getByLabelText("Loading this page's cards")).toBeTruthy();
   });

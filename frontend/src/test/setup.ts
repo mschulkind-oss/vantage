@@ -1,7 +1,12 @@
 import "@testing-library/jest-dom";
 import { format } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterAll, afterEach, beforeEach } from "vitest";
+import { afterAll, afterEach, beforeEach, vi } from "vitest";
+
+// The 5000 ms default is a load limit, not a correctness one: the commit hook
+// runs this suite beside eight other checks, and under that load a different
+// jsdom test crossed it on every attempt. A real hang still fails, 30 s late.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 // jsdom does no layout, so Element.scrollIntoView does not exist at all — a
 // component that keeps its selection visible (both pickers, the contents panel)
