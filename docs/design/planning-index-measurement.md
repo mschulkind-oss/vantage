@@ -1,84 +1,149 @@
 ---
 title: "Measuring the planning index at scale"
 date: 2026-09-30
-status: accepted
+status: in-review
 stage: DESIGN
-next: "Rule OQ-PM1 and OQ-PM2, then close each miss as ruled and measure it again"
+next: "Rule OQ-PM2, then run the idle-machine verification pass and close each miss as ruled"
 tags: [planning, performance, measurement]
-summary: "Every scale target of the planning index was run against the build on 2026-10-01. The scale fixture meets them all but D6 as the harness counts it and D3's cold slope, which the runs cannot resolve, and this repository misses D2, D4's cards and D9. Two questions ask how those misses are closed. The hold stays."
+summary: "Every scale target of the planning index was run against 46c4091 on 2026-10-01. Held document first renders are excluded from D6 (designer decision, subject to owner overturn), leaving one policy ruling (OQ-PM2) on this repository's D2/D4/D9 column and an idle-machine run for D3's cold slope, D6's post-p tasks, and T2 at page size 50."
+design-audit:
+  content-sha256: "54af0b3dfef104124a089bdbbc7c726143a3d4381b72b001a78a858416ccaa46"
+  open-oqs:
+    - OQ-PM2
 ---
 
 # Measuring the planning index at scale
 
-**Status:** Written 2026-09-30, when the planning index graduated into
-[its reference](../reference/planning-index.md). Every target it owed was run on
-2026-10-01. The reference's
-[§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
-records the results, and its [§12.3](../reference/planning-index.md#123-the-hold)
-records the hold's. The stage went back to `DESIGN` that day, because two results
-need a ruling, and one run is still owed, before this work can close. This document
-owns only what remains: those rulings, that run, and what each result changes.
+**Status:** 2026-12-12. Audited against `086be5e6` ([OQ-PM1](#decision-ledger)
+settled as a designer decision, subject to owner overturn; [OQ-PM2](#OQ-PM2)
+open). Measurements on record were taken 2026-10-01 against `46c4091` in
+[§18 of the planning reference](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured).
+
+> **In short.** The scale fixture meets every measured target once held document
+> first renders are attributed to the viewer rather than planning code, leaving
+> one policy decision — how to handle this repository's D2, D4, and D9 misses —
+> and one idle-machine measurement pass before this document can close.
+
+**Why it matters.** Unresolved misses and noisy runs leave
+[§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)'s
+scale table ambiguous about which gaps are real build regressions and which are
+stale repository-column baselines.
+
+**Start at:** [What is left](#what-is-left) and [OQ-PM2](#OQ-PM2).
+
+**Needs your ruling:** [OQ-PM2](#OQ-PM2).
+
+**Reads with:**
+[Planning index reference §18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
+(scale targets and recorded runs),
+[§12.3 The hold](../reference/planning-index.md#123-the-hold) (hold measurement),
+and [`frontend/perf/planning/README.md`](../../frontend/perf/planning/README.md)
+(harness and scale fixture).
+
+---
 
 ## What was run
 
-All of it on 2026-10-01, with `just planning-perf`
-([`frontend/perf/planning/`](../../frontend/perf/planning/README.md)), on
-`46c4091`'s code. D8, D11, D12 and D13 are held by tests, so they were not owed.
+All initial scale targets were run on 2026-10-01 with `just planning-perf`
+([`frontend/perf/planning/README.md`](../../frontend/perf/planning/README.md)) on
+`46c4091`'s code. D8, D11, D12, and D13 are held by tests, so they were not owed.
 
-- **The fixture's averages were checked first:** 19.61, 20.51, 20.12 and 20.38 KB,
-  and 3.67, 3.83, 3.87 and 3.75 cards a document, at 15, 30, 45 and 60 documents,
-  against a mix of 20.4 KB and 3.75 cards.
-- **Met:** D1, D5, D7 and D10 everywhere; D2, D4 and D9 on the scale fixture, D9
-  in MiB; D3 for revisit and warm; and this repository's first build, in 561 ms
-  against under a second.
-- **Missed:** D6 as the harness counts it ([OQ-PM1](#OQ-PM1)), and on this
-  repository D2 cold and revisit, D4's cards and D9 ([OQ-PM2](#OQ-PM2)).
+- **The fixture's averages were checked first:** 19.61, 20.51, 20.12, and
+  20.38 KB, and 3.67, 3.83, 3.87, and 3.75 cards a document, at 15, 30, 45, and
+  60 documents, against a mix of 20.4 KB and 3.75 cards.
+- **Met:** D1, D5, D7, and D10 everywhere; D2, D4, and D9 on the scale fixture
+  (D9 in MiB); D3 for revisit and warm; and this repository's first build, in
+  561 ms against under a second.
+- **Missed:** D6 as the harness originally counted it (resolved as a designer
+  decision in [OQ-PM1](#decision-ledger)), and on this repository D2 cold and
+  revisit, D4's cards, and D9 ([OQ-PM2](#OQ-PM2)).
 - **Not resolved:** D3's cold slope. Cold D2 has two modes about 40 ms apart, and
   the share of runs in each moved the slope more than the documents did, in 21
   runs a size and in 40.
 - **D1 and D2 come from runs without D9's heap step,** which ran in the same flow
   in two batches and slowed every later `g p` there
   ([§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)).
-  The harness now reads D9 and D10 in a flow of their own, and alternates the
+  The harness now reads D9 and D10 in a flow of their own and alternates the
   sizes run by run, which is how the 40-run D3 was measured.
 - **The hold stays.** On no warm load of the fixture were the index and the git
   data all in hand when the content arrived.
 
-### D6's counted tasks
+### D6 attribution (held renders vs. planning page)
 
-During a build, the harness counts every long task that handles the scan worker's
-messages, and it counted 33 on the fixture. Profiles of three warm loads on the
-Vite dev server, not the production bundle, show that task to be the document's
-first render, run there because [the hold](../reference/planning-index.md#123-the-hold)
-ends there, with planning code's share under 3 ms
+D6 in
+[§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
+covers main-thread long tasks **from planning code** (scan, index assembly,
+section commit). During a build, the harness counts every long task that handles
+the scan worker's `Worker.onmessage`, and it counted 33 on the fixture. Dev-server
+profiles of three warm loads show those tasks are the document's own first render
+(`react-markdown` and Mermaid, 42 to 57 ms even without the hold), running in
+that task only because [the hold](../reference/planning-index.md#123-the-hold)
+ends there, with planning code's share under 3 ms.
+
+**Decision (designer, subject to owner overturn — [OQ-PM1](#decision-ledger)):**
+A held document's first render is not one of D6's long tasks. The alternative —
+counting the held render as a D6 miss until the viewer's Markdown and Mermaid
+first render is redesigned to stay under 50 ms — is rejected because that render
+is a long task with or without the planning index, belongs to viewer rendering
+rather than planning code, and requires a viewer-rendering design of its own. A
+production-bundle profile with source maps is still required to confirm that
+planning code's share stays negligible in production, and the harness's D6
+attribution should separate planning work from the document's first render.
+
+By contrast, the four long tasks of 51 to 68 ms that ran after a `p` in the
+40-run D3 (in React's scheduler) are the planning page's own render and remain
+in scope for D6.
+
+### This repository's misses and tree drift since 2026-10-01
+
+On 2026-10-01 (`46c4091`), this repository held **19 planning documents of 47
+candidates**:
+
+- D2 measured 132 / 111 / 109 ms against 130 / 90 / 110 (cold and revisit miss);
+- D4's cards measured about 300 ms against 250;
+- D9 measured 12.2 MiB against 12.
+
+The reference's own build, `9507cac`, misses D2's revisit and D9 here too. Run in
+alternation with it, `46c4091` added 0.17 MiB to D9 (12.21 against 12.04, three
+runs each, non-overlapping ranges), while its D2 gap (122 / 110 / 106 against
+117 / 105 / 104, six runs each) was inside the runs' spread
 ([§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)).
-A production profile, with source maps, would confirm it for the build D6 holds.
-The four long tasks that ran after a `p` in the 40-run D3 are another kind: the
-planning page's own render, which D6 counts however [OQ-PM1](#OQ-PM1) is ruled.
 
-### This repository's misses
+Since 2026-10-01, two things have moved on `main`:
 
-D2 is 132 / 111 / 109 ms against 130 / 90 / 110, so cold and revisit miss; D4's
-cards are about 300 against 250; and D9 is 12.2 MiB against 12. The reference's
-own build, `9507cac`, misses D2's revisit and D9 here too. Run in alternation with
-it, this build adds 0.17 MiB to D9 (12.21 against 12.04, three runs each, the
-ranges apart), while its D2 gap (122 / 110 / 106 against 117 / 105 / 104, six runs
-each) is inside the runs' spread
-([§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)).
+1. **This repository has grown:** running
+   `bun packages/vantage-check/src/main.ts index --format json` on 2026-12-12 at
+   `086be5e6` reported **33 planning documents** (`.index.documents | length`)
+   and **60 candidates** (`.index.candidateCount`), up from 19 planning
+   documents and 47 candidates on 2026-10-01 — illustrating that "this
+   repository" is a moving input whose size increases over time, unlike the
+   pinned scale fixture.
+2. **The planning page layout changed** to the to-do list design (`f9bbf14b`,
+   2026-10-09), replacing pages and the character budget with a configurable
+   page size (10–50) and folded groups, and adding typing targets T1–T4 to
+   [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
+   (leaving page size 50 on a quiet machine unmeasured for T2 at 60 documents).
 
 ## What is left
 
-1. Rule [OQ-PM1](#OQ-PM1) and [OQ-PM2](#OQ-PM2).
-2. On an idle machine, run the fixture's cold `g p` again, alternating sizes, to
-   tell whether the four long tasks the 40-run D3 saw after the `p` (51 to 68 ms,
-   two of them while another agent loaded the machine) are the machine's or the
-   planning page's; the second would be a D6 defect under either answer to
-   [OQ-PM1](#OQ-PM1). In the same runs, find what splits cold D2 into two modes,
-   and read D3's cold slope once the split is accounted for.
-3. Close each miss as ruled: a fix with a regression test, a design when the fix
-   would change one of the reference's principles, or a target set again in
-   [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)'s table.
-4. Measure each closed miss again with `just planning-perf`, and record it in
+1. **Rule [OQ-PM2](#OQ-PM2)** on how this repository's D2, D4, and D9 targets
+   are handled.
+2. **Confirm D6 on the production build** (with source maps) so the
+   held-document exclusion in [OQ-PM1](#decision-ledger) is verified against the
+   production bundle, not only the dev server.
+3. **Run the idle-machine verification pass** against the current build:
+   - Alternate fixture sizes (45 and 60) on cold `g p` to tell whether the four
+     post-`p` long tasks from the 40-run D3 were machine load or a genuine D6
+     defect in the planning page's render, and identify what splits cold D2 into
+     two modes so D3's cold slope can be read.
+   - Run `just planning-perf --targets typing --page-size 50` on an idle machine
+     to close the unmeasured T2-at-60-documents risk noted in
+     [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured).
+4. **Close each miss as ruled:** a fix with a regression test, a design when the
+   fix would change one of the reference's principles, or an updated table in
+   [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured).
+5. **Re-measure each closed miss** with `just planning-perf`, and record the
+   results in
    [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
    beside the 2026-10-01 run.
 
@@ -91,53 +156,41 @@ each) is inside the runs' spread
 - **A target missed** is a defect in the build. Write it up where it can be ruled:
   a fix, or a design when the fix would change one of the reference's principles.
   This document's roadmap entry stays until it is.
-- **The hold** is removed if the data is nearly always in hand, as
-  [§12.3](../reference/planning-index.md#123-the-hold) says; otherwise the
-  reference records there why it stays. It now does.
-- **When every miss is closed and every target resolved,** the reference holds the record, and this document
-  is deleted, with its roadmap entry and the reference's two links to it.
+- **The hold** stays, and
+  [§12.3](../reference/planning-index.md#123-the-hold) records why.
+- **When every miss is closed and every target resolved,** the reference holds
+  the record, and this document is deleted, with its roadmap entry and the
+  reference's two links to it.
+
+## Decision Ledger
+
+| ID     | Ruling / Decision                                                                                                                                                                                                                                                                                                                                            | Date       | Settled in                                                      | Built |
+| :----- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- | :-------------------------------------------------------------- | :---- |
+| OQ-PM1 | Designer decision (owner may overturn): exclude a held document's first render from D6 because D6 covers planning code only; rejected counting the render as a D6 miss needing a viewer-rendering redesign because it is a long task with or without the index. Confirm negligible planning share on the production bundle and keep post-`p` tasks in scope. | 2026-12-12 | [D6 attribution](#d6-attribution-held-renders-vs-planning-page) | —     |
 
 ## Open Questions
 
-1. 💬 **OQ-PM1: Is a held document's first render one of D6's long tasks?**
+1. 💬 **OQ-PM2: Should we re-baseline, fix, or drop this repository's D2, D4, and D9 targets?**
 
-   The harness counted 33 long tasks during builds, each, as dev-server profiles
-   show, the document's first render, run in the task where
-   [the hold](../reference/planning-index.md#123-the-hold) ends
-   ([D6's counted tasks](#d6s-counted-tasks)). The question is about those alone.
+   On 2026-10-01, this repository missed D2 (cold and revisit), D4's cards, and
+   D9 — and the reference build `9507cac` missed D2's revisit and D9 too, while
+   `46c4091` added 0.17 MiB to D9. Since then, this repository grew from 19 to
+   33 planning documents (47 to 60 candidates), so its column tracks a growing
+   tree rather than a fixed benchmark.
 
-   - **A — No; those tasks are not D6's.** The profiles say they are the
-     document's own.
-   - **B — Yes; D6 is missed** until a document's first render is no longer one
-     long task. That is the viewer's rendering, not the index's, and needs a
-     design of its own.
+   - **A — Re-baseline the column** from an idle-machine alternating run against
+     `9507cac` (with room), and fix any regression the current build adds over it.
+   - **B — Keep the original numbers** and profile and optimize the build until
+     this repository meets them.
+   - **C — Drop this repository's D2, D4, and D9 targets** and hold only the
+     fixed-mix scale fixture's column.
 
-   <!-- vantage: question id=OQ-PM1 leaning="A — those tasks are not D6's: a document's first render is a long task with the planning index or without it, and the hold decides only which task it runs in." -->
+   <!-- vantage: question id=OQ-PM2 leaning="A (Re-baseline the column) — D4 and D9 had never been run before and 9507cac misses too, though C is stronger now that this repository has grown from 19 to 33 planning documents." -->
 
-   _Leaning:_ A. The render is a long task with the planning index or without it,
-   and the hold decides only which task it runs in.
-
-   **Answer:**
-   > _(empty — fill in when decided)_
-
-2. 💬 **OQ-PM2: This repository misses D2, D4's cards and D9: fix the build, or set its column again?**
-
-   The reference's own build, `9507cac`, misses D2's revisit and D9 here too, and
-   this build adds 0.17 MiB to D9 over it, a gap option A would fix as a defect
-   ([This repository's misses](#this-repositorys-misses)).
-
-   - **A — Set the column again** from a run that alternates this build and
-     `9507cac`'s on an idle machine: what `9507cac` measures, with room. A gap this
-     build adds over it is a defect to fix.
-   - **B — Keep the column,** and profile and fix each miss as a defect of the
-     build.
-   - **C — Drop this repository's D2, D4 and D9,** and hold only the fixture's.
-
-   <!-- vantage: question id=OQ-PM2 leaning="A — set this repository's D2, D4 and D9 again from a run that alternates this build and 9507cac's on an idle machine, and fix any gap this build adds over 9507cac as a defect." -->
-
-   _Leaning:_ A. D4 and D9 had never been run before, and the reference's own build
-   misses too, so these say more about the column than about any change since. A
-   run that alternates the two builds tells those apart.
+   _Leaning:_ A (Re-baseline the column) — D4 and D9 had never been run before
+   and `9507cac` misses too, though C is stronger now that this repository has
+   grown from 19 to 33 planning documents.
 
    **Answer:**
+
    > _(empty — fill in when decided)_
