@@ -203,7 +203,7 @@ for _p in package.json package-lock.json Justfile mise.toml .prettierrc.json .va
     expect_checks "whole gate for $_p" "M $_p" "docs full"
 done
 
-for _p in LICENSE NOTICE Procfile .air.toml .gitignore .github/workflows/ci.yml docs-worker.js; do
+for _p in LICENSE NOTICE Procfile .air.toml .tillr.toml .gitignore .github/workflows/ci.yml docs-worker.js; do
     expect_checks "only the document check reads $_p" "M $_p" "docs"
 done
 expect_checks "a Markdown file under .github/" "M .github/pull_request_template.md" "docs vitest:vantage-check"

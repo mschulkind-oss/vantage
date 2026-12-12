@@ -244,7 +244,7 @@ select_path() {
     # Read by nothing else in the gate: by the document check alone, which
     # every path already calls for.
     docs/* | userguide/* | *.md) ;;
-    .github/* | .air.toml | .gitignore | LICENSE | NOTICE | Procfile) ;;
+    .github/* | .air.toml | .tillr.toml | .gitignore | LICENSE | NOTICE | Procfile) ;;
     docs-worker.js | docs-wrangler.toml | yolo-jail.jsonc) ;;
     scripts/build-site.sh | scripts/build-wheel.py | scripts/e2e-fixture.sh | scripts/update-brew-tap.sh) ;;
 
