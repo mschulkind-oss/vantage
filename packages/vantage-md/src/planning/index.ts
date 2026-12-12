@@ -6,7 +6,7 @@
  * one without a matching hash (`docs/reference/planning-index.md` §11.1).
  *
  * Published as `vantage-md/planning` since 2026-11-13, and semver API from
- * here on (`docs/design/vantage-md-consumer-requests.md`, OQ-VM1): the
+ * here on (`docs/reference/vantage-md-consumer-surface.md`, OQ-VM1): the
  * planning model is the package's now, so a consumer can draw a question
  * card, a planning board, or a lint rule against the same documents the viewer
  * renders. The old "internal, and deliberately so" ruling (P4, Plan Q19) is

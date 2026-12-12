@@ -23,7 +23,7 @@ import { defineConfig } from "tsdown";
  * a CommonJS bundle can only reach them through `require()`, whose interop
  * hands `.use()` the namespace instead of the plugin (the "empty preset"
  * throw). The old CJS build never imported, so nothing working is lost; see
- * docs/design/vantage-md-consumer-requests.md §2.
+ * docs/reference/vantage-md-consumer-surface.md §1.
  */
 const shared = {
   format: ["esm"] as const,

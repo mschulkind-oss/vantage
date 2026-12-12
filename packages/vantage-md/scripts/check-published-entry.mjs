@@ -10,7 +10,7 @@
  * only the artifact a consumer installs was broken.
  *
  * This runs the artifact. It also pins the 2026-11-13 decision to ship ESM only
- * (`docs/design/vantage-md-consumer-requests.md` §2): a `main` field, a
+ * (`docs/reference/vantage-md-consumer-surface.md` §1): a `main` field, a
  * `require` condition, or a leftover `.cjs` file is how that regression would
  * come back.
  */
