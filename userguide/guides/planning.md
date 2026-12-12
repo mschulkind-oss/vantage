@@ -1131,8 +1131,9 @@ leaves out what it matches:
 | :--- | :--- |
 | A word, such as `generator`, or a phrase, such as `"command surface"` | Entries that hold it, in any case. A question is matched by its id, its title, its leaning and its document's path; a row under *Ready to build*, *Ready to graduate* or *Stage conflict* by its path, its `stage` and its `next`; a *Too large* or *Unreadable* entry by its path. A phrase is matched whole, spaces included |
 | `path:<pattern>` | Entries whose path holds the pattern, in any case: for a question, its document's path; for a row under *Ready to build* or any other section that lists documents, the row's own path |
+| `section:<value>` | Questions a roadmap routes under a `##` heading that holds the value, in any case: `section:"v0.9"` keeps what the *v0.9* milestone routes. Never a question no roadmap routes, never a row |
 | `is:open` | Questions the referent leaves open: 💬, 💬 🤷 or no marker, and a 🔒 nothing live waits on. Never a blocked question, whatever its marker, and never a ✅ one, and never a document's row |
-| `-` and a term, such as `-payload`, `-path:docs/archive` or `-is:open` | Everything but what that term keeps. `-is:open` leaves out open questions and keeps every row |
+| `-` and a term, such as `-payload`, `-path:docs/archive`, `-section:later` or `-is:open` | Everything but what that term keeps. `-is:open` leaves out open questions and keeps every row, and `-section:later` keeps every question no roadmap routes and every row |
 
 - **Every word must match, and `path:` terms keep any of their matches.** So
   `generator is:open` keeps the open questions that hold *generator*, and
@@ -1147,12 +1148,13 @@ leaves out what it matches:
 - **Only those fields are searched:** never a question's body or its
   comments, the rest of a document's frontmatter, or a file that is not a
   planning document.
-- **Only `path` and `is` are keys.** Any other term with a colon in it is a
+- **Only `path`, `section` and `is` are keys.** Any other term with a colon in it is a
   word: `Note:` and `http://x` are searched as text. When the part before the
   colon is a lowercase word, as in `stage:ready`, the counts' tooltip says
   *`stage:` is not a filter key*, so you know a key you meant was read as a
   word. The keys
   are lowercase: `Path:docs` is a word too.
+- **`section:` terms keep any of their matches too.** `section:v0.9 section:v1.0` keeps what either milestone routes. A value with a space is quoted, as `section:"Rule these first"`.
 - **`path:` searches the path and nothing else.** `path:design` keeps every
   entry whose path holds *design*, while the word `design` also keeps a
   question whose title holds it.
@@ -1221,7 +1223,7 @@ the terms it reads could hide entries the filter asked for:
 - **Press Enter on it, or open a link that holds one,** and the page shows
   every entry, the box gets an amber ring, and a notice under the box names
   what it could not read, as in *Not filtered: this Vantage cannot read `is:closed`. It
-  reads words, "quoted phrases", path: and is:open terms, and a - before any of
+  reads words, "quoted phrases", path:, section: and is:open terms, and a - before any of
   them to leave out what it matches, such as
   `generator path:docs/design/*.md is:open`. Every entry is shown.*
 
@@ -1248,7 +1250,7 @@ with them:
   path the index lists.* The rest of the filter still applies, and that term
   keeps nothing, or with a `-` in front leaves nothing out.
 - **A word before a `:` that is not a key:** *`stage:` is not a filter key, so
-  `stage:ready` is searched as text. The keys are `path:` and `is:`.*
+  `stage:ready` is searched as text. The keys are `path:`, `section:` and `is:`.*
 - **Questions on other roadmaps:** *2 more questions it keeps are on other
   roadmaps: `docs/a/roadmap.md` (1), `docs/b/roadmap.md` (1). Choose one to
   see them; the filter stays.* A question only another roadmap routes is in

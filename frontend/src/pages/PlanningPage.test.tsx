@@ -6594,7 +6594,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       expect(listedIn("Not on a roadmap")).toHaveLength(2);
       expect(querySection("Blocked")).not.toBeNull();
       expect(noticeLines()).toEqual([
-        `Not filtered: this Vantage cannot read is:closed. It reads words, "quoted phrases", path: and is:open terms, and a - before any of them to leave out what it matches, such as generator path:docs/design/*.md is:open. Every entry is shown.`,
+        `Not filtered: this Vantage cannot read is:closed. It reads words, "quoted phrases", path:, section: and is:open terms, and a - before any of them to leave out what it matches, such as generator path:docs/design/*.md is:open. Every entry is shown.`,
       ]);
       expect(notice()!.querySelector("code")).toHaveTextContent(/^is:closed$/);
       expect(box()).toHaveAttribute("aria-invalid", "true");
@@ -6605,7 +6605,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
     it("gives the reason where there is no term to name", async () => {
       await renderPage('/.vantage/planning?filter=path:"plans');
       expect(noticeLines()).toEqual([
-        `Not filtered: this Vantage cannot read an unclosed quote. It reads words, "quoted phrases", path: and is:open terms, and a - before any of them to leave out what it matches, such as generator path:docs/design/*.md is:open. Every entry is shown.`,
+        `Not filtered: this Vantage cannot read an unclosed quote. It reads words, "quoted phrases", path:, section: and is:open terms, and a - before any of them to leave out what it matches, such as generator path:docs/design/*.md is:open. Every entry is shown.`,
       ]);
       expect(box()).toHaveAttribute("aria-invalid", "true");
     });
@@ -6623,7 +6623,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       cleanup();
       await renderPage("/.vantage/planning?filter=stage:decided");
       expect(clauses()).toContain(
-        "stage: is not a filter key, so stage:decided is searched as text. The keys are path: and is:.",
+        "stage: is not a filter key, so stage:decided is searched as text. The keys are path:, section: and is:.",
       );
       expect(box()).not.toHaveAttribute("aria-invalid");
     });

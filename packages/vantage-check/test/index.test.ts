@@ -1163,7 +1163,7 @@ function understood(text: string): UnderstoodPlanningFilter {
 
 /** Exit 2's message for a filter it cannot read (§13.4). */
 const notUnderstood = (named: string) =>
-  `vantage-check: --filter: this checker cannot read ${named}; it reads words, "quoted phrases", path: and is:open terms, and a - before any of them to leave out what it matches\n`;
+  `vantage-check: --filter: this checker cannot read ${named}; it reads words, "quoted phrases", path:, section: and is:open terms, and a - before any of them to leave out what it matches\n`;
 
 /**
  * Exit 2's message for a term that matches no path the index lists: the
@@ -1344,6 +1344,54 @@ describe("index --filter, with words, phrases and exclusions", () => {
     ]);
   });
 
+  // `section:` reads a routed question's roadmap `##` heading: roadmap.md puts
+  // OQ-A1 under "Rule these first" and docs/b.md's questions under it too.
+  it("reads section: through the planning module, like the page", async () => {
+    const root = fullTree();
+    const built = buildPlanningIndex(fullSources());
+    const sections = derivePlanningSections(built);
+    for (const text of [
+      "section:rule",
+      "section:RULE",
+      'section:"rule these first"',
+      "section:later",
+      "section:later section:rule",
+      "-section:rule",
+      "-section:later",
+      "section:rule -section:rule",
+      "section:rule is:open",
+    ]) {
+      const { code, payload } = await indexJson(root, "--filter", text);
+      const applied = applyPlanningFilter(built, sections, understood(text));
+
+      expect(code, text).toBe(EXIT_OK);
+      expect(payload.filter.sections, text).toEqual(applied.sections);
+      expect(payload.filter.entries, text).toEqual(applied.summary.entries);
+    }
+    const routed = await indexJson(root, "--filter", "section:rule");
+    const keys = entryKeys(routed.payload.filter.sections);
+    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.some((key) => key.startsWith("unrouted "))).toBe(false);
+    const all = entryKeys(derivePlanningSections(built));
+    const rest = await indexJson(root, "--filter", "-section:rule");
+    expect(entryKeys(rest.payload.filter.sections)).toEqual(
+      all.filter((key) => !keys.includes(key)),
+    );
+  });
+
+  it("reads section: through the fixture of forms, as the page does", async () => {
+    const root = fullTree();
+    const { code, payload } = await indexJson(
+      root,
+      "--filter",
+      'section:"Rule these first" -section:Later',
+    );
+    expect(code).toBe(EXIT_OK);
+    expect(payload.filter.canonical).toBe(
+      'section:"Rule these first" -section:Later',
+    );
+  });
+
   it("exits 0 for a word that matches nothing, keeping no entry, in all three outputs", async () => {
     const root = fullTree();
     const text = await index(root, "--filter", "nothing-holds-this");
@@ -1387,7 +1435,7 @@ describe("index --filter, with words, phrases and exclusions", () => {
     expect(stderr).toBe("");
     expect(stdout.split("\n").slice(0, 3)).toEqual([
       "Filtered by `stage:ready`: 0 of 11 entries, none of them open questions.",
-      "`stage:` is not a filter key, so `stage:ready` is searched as text. The keys are `path:` and `is:`.",
+      "`stage:` is not a filter key, so `stage:ready` is searched as text. The keys are `path:`, `section:` and `is:`.",
       "Run without --filter to see the other 11.",
     ]);
   });

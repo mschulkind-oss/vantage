@@ -209,7 +209,7 @@ const FILTER_EXAMPLE = "generator path:docs/design/*.md is:open";
  * checker's exit-2 message both say it after the term they cannot read.
  */
 const FILTER_LANGUAGE =
-  'words, "quoted phrases", path: and is:open terms, and a - before any of them to leave out what it matches';
+  'words, "quoted phrases", path:, section: and is:open terms, and a - before any of them to leave out what it matches';
 
 /** The filter notice's lines for an applied filter (§6.18), first to last. */
 function filteredNotice(
@@ -259,6 +259,8 @@ function filteredNotice(
       terms.length === 1 ? " is searched as text." : " are searched as text.",
       " The keys are ",
       { code: "path:" },
+      ", ",
+      { code: "section:" },
       " and ",
       { code: "is:" },
       ".",
@@ -462,6 +464,14 @@ function nothingMatchesReason(
         "Without ",
         { code: why.terms.join(" ") },
         ` it would keep ${text}${which}`,
+      ];
+    }
+    case "sections": {
+      const { text } = wouldKeep(why);
+      return [
+        "Without ",
+        { code: why.terms.join(" ") },
+        ` it would keep ${text}.`,
       ];
     }
     case "excluded": {

@@ -1894,7 +1894,7 @@ filter    = [sp] [ term *( sp term ) ] [sp]
 sp        = 1*( SP / HTAB / CR / LF )
 term      = [ "-" ] ( qualifier / text )   ; a leading "-" is always an exclusion's
 qualifier = key ":" value                  ; when the part before the first ":" is a key
-key       = "path" / "is"                  ; lowercase only
+key       = "path" / "section" / "is"      ; lowercase only
 value     = pattern / quoted               ; after "is:", only a bare "open"
 text      = word / quoted
 word      = 1*wchar
@@ -1905,7 +1905,7 @@ qchar     = any code point except DQUOTE, "\" and the excluded code points
 ```
 
 - **The colon rule.** A term is a qualifier exactly when the part before its first
-  `:` is `path` or `is`, and it must then read as one, or it is not understood.
+  `:` is `path`, `section` or `is`, and it must then read as one, or it is not understood.
   Every other term is a text term, colon or not: `stage:ready`, `Note:`, `http://x`
   and `Path:docs` are all searched as text.
 - **A `"` opens a quote anywhere in a term,** and white space inside quotes does not
@@ -1923,20 +1923,26 @@ double quotes, and an unclosed quote runs to the end of the text.
 | :-------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- | :------------------ |
 | A text term: `generator`, `"command surface"` | An entry one of whose searched fields holds it as a substring, compared after `toLowerCase` on both sides                                  | Every kind          |
 | `path:<pattern>` or `path:"<literal>"`        | The entry's path ([§6.13](#613-path-patterns)): for a question, its document's; for a row, a _Too large_ or an _Unreadable_ entry, its own | Every kind          |
+| `section:<value>` or `section:"<phrase>"`     | A question a roadmap routes, when the `##` heading its link sits under (`heading`) holds the value as a case-insensitive substring. An entry no roadmap routes has no heading and matches no `section:` term: _Not on a roadmap_, a Blocked question the chosen roadmap does not route, and every row | Every kind          |
 | `is:open`                                     | A question the index reads as open: its marker holds neither 🔒 nor ✅, so 💬, 💬 🤷 or no marker                                          | Questions only      |
 
-**An entry is kept when it passes all four tests** (`filterKeepsQuestion` for a
+**An entry is kept when it passes all five tests** (`filterKeepsQuestion` for a
 question; the row tests inside `applyPlanningFilter` for the rest):
 
 1. **Path.** The filter has no `path:` term, or one of them matches the entry's
    path. Terms of one key are OR'd, because a document has one path.
-2. **State.** The filter has no `is:` term, or the entry is a question whose state
+2. **Section.** The filter has no `section:` term, or the entry's roadmap heading
+   holds one of them. Terms of one key are OR'd, as `path:` terms are: `section:v0.9
+   section:v1.0` is either milestone. An entry with no heading fails it, so a
+   positive `section:` term keeps no unrouted question and no row.
+3. **State.** The filter has no `is:` term, or the entry is a question whose state
    one of them matches. A row has no state, so any `is:` term drops it.
-3. **Text.** Every text term matches the entry, in any order, each in a field of
+4. **Text.** Every text term matches the entry, in any order, each in a field of
    its own choosing. Text terms are AND'd, as words in a search box are.
-4. **Exclusions.** No exclusion matches the entry: a `-path:` term its path,
-   `-is:open` an open question, and a `-` text term one of its searched fields.
-   `-is:open` never drops a row, which has no state.
+5. **Exclusions.** No exclusion matches the entry: a `-path:` term its path,
+   a `-section:` term its heading, `-is:open` an open question, and a `-` text term one of its searched fields.
+   `-is:open` never drops a row, which has no state, and `-section:` never drops
+   an entry with no heading: it keeps every unrouted question and every row.
 
 **How a text term is compared:**
 
@@ -2086,9 +2092,9 @@ held back for a later release ([OQ-PF7](#why-its-this-way)).
   value, as `a"b"`, `"a"b` or `path:docs/"a".md`; inside quotes, a `\` followed by
   anything but `"` or `\`; and an empty quoted value, `""` or `path:""`.
 - **A lone `-`**, an exclusion of nothing.
-- **A qualifier whose value the language cannot read:** an empty value, `path:` or
-  `is:`; and an `is:` value other than a bare `open`, such as `is:closed`, `is:Open`
-  or `is:"open"`. Any other `path:` value is understood, whatever it holds.
+- **A qualifier whose value the language cannot read:** an empty value, `path:`,
+  `section:` or `is:`; and an `is:` value other than a bare `open`, such as `is:closed`, `is:Open`
+  or `is:"open"`. Any other `path:` or `section:` value is understood, whatever it holds.
 - **An excluded code point in any term:** a control or an invisible format
   character, or a lone surrogate. Tab, CR and LF outside quotes are white space,
   which separates terms, so only inside quotes do they count. They are a fixed table
@@ -2120,6 +2126,9 @@ rewrites what the reader is typing ([§6.16](#616-typing-and-the-url)).
    are two terms. A quoted phrase is written bare when, bare, it reads as the same
    text term and draws no hint: it holds no white space, no `"` and no `:`, and does
    not start with `-`.
+   A `section:` value is written as a text phrase is, but for the `:`: bare unless
+   it holds white space or a `"`, or starts with `-`. It has no wildcard and no `./`
+   rule.
 5. An exclusion is a `-` followed by its term's canonical text.
 6. Inside quotes, only `"` and `\` are escaped.
 7. No terms means no parameter.
@@ -2547,7 +2556,7 @@ forms:
 The clauses of the applied form, after its unmatched lines:
 
 - **Not a key.** One line per unknown key, in the order written: `` `stage:` is not a filter key, so `stage:ready` is searched as text. The keys are
-`path:` and `is:`. ``
+`path:`, `section:` and `is:`. ``
 - **Other roadmaps.** ``2 more questions it keeps are on other roadmaps:
 `docs/a/roadmap.md` (1), `docs/b/roadmap.md` (1).``, which the page ends _Choose
   one to see them; the filter stays._ and the checker _Rerun with --roadmap naming
@@ -2597,12 +2606,13 @@ never show it.
 | Other roadmaps | A question it keeps needs the human, and only other roadmaps route it       | ``1 question it keeps is on another roadmap: `docs/plans/roadmap.md` (1).``, then the page's _The filter stays when you choose that roadmap._ or the checker's _Rerun with --roadmap naming it._ With two or more roadmaps, ``2 questions it keeps are on other roadmaps: `a/roadmap.md` (1), `b/roadmap.md` (1).``, then _The filter stays when you choose one of them._ or _Rerun with --roadmap naming one._ |
 | No entries     | The sections list no entry even without a filter                            | The page's _The page lists no entry without a filter either._, the checker's _The index lists no entry without --filter either._                                                                                                                                                                                                                                                                                |
 | Documents      | It has `path:` or `-path:` terms, and they alone keep nothing               | _It keeps 1 document, and it has no question or next step listed here._, _It keeps 3 documents, and none of them has a question or a next step listed here._, or _It keeps no document the index lists._ Where it keeps no document and a term matches no path, which only the page applies, the term is the reason instead: `` `path:docs/desing` matches no path the index lists. ``                          |
+| Sections       | Its `section:` and `-section:` terms leave out every entry the rest of it keeps | ``Without `section:later` it would keep 4 entries.`` |
 | State          | Its `is:` terms leave out every entry the rest of it keeps                  | ``Without `is:open` it would keep 1 entry, and it is not an open question.``, or _4 entries, and none of them is an open question_. For `-is:open`, _and it is an open question_ or _and every one of them is an open question_; for both, the count alone                                                                                                                                                      |
 | Excluded       | Its `-` words and phrases leave out every entry the rest of it keeps        | ``Without `-m` it would keep 12 entries, and every one of them matches `m`.``, or ``Without `-a -b` it would keep 1 entry, and it matches `a` or `b`.`` Where neither its `-` terms nor its `is:` terms alone empty the result and both together do, it names both and gives the count alone: ``Without `-graduate is:open` it would keep 1 entry.``                                                            |
 | Words          | Anything else: its words and phrases keep none of what the rest of it keeps | _Words and quoted phrases are matched only against a question's id, title and leaning, and a document's path, stage and next step._                                                                                                                                                                                                                                                                             |
 
 Each reason after the first two runs the filter again with terms left out: without
-its words, phrases and `is:` terms for _Documents_, without its `is:` terms for
+its words, phrases, `section:` and `is:` terms for _Documents_, without its `section:` terms for _Sections_, without its `is:` terms for
 _State_, and without its `-` words and phrases, then without those and its `is:`
 terms, for _Excluded_. Each rerun counts a question only another roadmap routes as
 kept, since the left-out terms would bring it back, and where a rerun keeps only

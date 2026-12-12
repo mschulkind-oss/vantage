@@ -89,10 +89,15 @@ ${REQUEST_SECTION_LIST}
                                                        "quotes", every
                                                        character matches
                                                        itself, a space too
+                                       section:<text>  a question under a
+                                                       roadmap ## heading
+                                                       holding the text, in
+                                                       any case
                                        is:open         a question still open
                                        -<term>         leave out what the
                                                        term matches
-                                     path: terms keep any of their matches;
+                                     path: and section: terms keep any of
+                                     their matches;
                                      every other term must match. Given
                                      twice, the texts join. Paste the link
                                      into the planning page's Filter box:

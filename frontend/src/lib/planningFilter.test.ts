@@ -15,6 +15,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  PLANNING_FILTER_KEYS,
   PLANNING_FILTER_LIMITS,
   PLANNING_FILTER_PARAM,
   PLANNING_NOTICES,
@@ -34,6 +35,7 @@ import {
   planningAgentRequest,
   planningLink,
   readPastedPlanningLink,
+  routeQuestions,
   type PlanningFilter,
   type PlanningFilterQuestion,
   type PlanningFilterSummary,
@@ -76,6 +78,14 @@ const apply = (
 /** The documents `filter` keeps: what its `path:` and `-path:` terms keep. */
 const keptDocuments = (filter: UnderstoodPlanningFilter): string[] =>
   LISTED.filter((path) => filterKeepsDocument(filter, path));
+
+/** The heading each routed question sits under, by `path#id`. */
+const HEADINGS = new Map(
+  routeQuestions(INDEX, SECTIONS.chosenRoadmap!).map((ref) => [
+    `${ref.path}#${ref.id}`,
+    ref.heading,
+  ]),
+);
 
 /** Every question the fixture's index holds. */
 const QUESTIONS = INDEX.documents.flatMap((doc) => doc.questions);
@@ -239,7 +249,12 @@ describe("the fixture of forms (§6.19)", () => {
     it("keeping the questions it reads as kept, wherever the sections put them", () => {
       const kept = INDEX.documents
         .flatMap((doc) => doc.questions)
-        .filter((q) => filterKeepsQuestion(filter, q))
+        .filter((q) =>
+          filterKeepsQuestion(filter, {
+            ...q,
+            heading: HEADINGS.get(`${q.path}#${q.id}`) ?? null,
+          }),
+        )
         .map((q) => `${q.path}#${q.id}`)
         .sort();
       expect(kept).toEqual(entry.questions);
@@ -293,9 +308,24 @@ describe("the fixture of forms (§6.19)", () => {
       filter: UnderstoodPlanningFilter,
       state: string | null,
       fields: readonly (string | null)[],
-    ) =>
-      filter.terms.every((term) => {
+      heading: string | null = null,
+    ) => {
+      const inHeading = (value: string) =>
+        heading !== null && heading.toLowerCase().includes(value.toLowerCase());
+      // Positive section: terms OR together; -section: terms each exclude.
+      const wanted = filter.terms.filter(
+        (t) => t.key === "section" && !t.exclude,
+      );
+      if (
+        wanted.length > 0 &&
+        !wanted.some((t) => t.key === "section" && inHeading(t.value))
+      ) {
+        return false;
+      }
+      return filter.terms.every((term) => {
         if (term.key === "path") return true;
+        if (term.key === "section")
+          return !term.exclude || !inHeading(term.value);
         const matches =
           term.key === "is"
             ? state === "open"
@@ -304,12 +334,18 @@ describe("the fixture of forms (§6.19)", () => {
               );
         return matches !== term.exclude;
       });
+    };
     for (const entry of FORMS.read) {
       const filter = understood(entry.text);
       const questions = QUESTIONS.filter(
         (q) =>
           entry.documents.includes(q.path) &&
-          passes(filter, q.state, [q.id, q.title, q.leaning, q.path]),
+          passes(
+            filter,
+            q.state,
+            [q.id, q.title, q.leaning, q.path],
+            HEADINGS.get(`${q.path}#${q.id}`) ?? null,
+          ),
       )
         .map((q) => `${q.path}#${q.id}`)
         .sort();
@@ -343,6 +379,67 @@ describe("the fixture of forms (§6.19)", () => {
         reason: "reason" in entry ? entry.reason : null,
       });
     });
+  });
+});
+
+describe("the section: term", () => {
+  const keys = (text: string) => sectionEntryKeys(apply(text).sections);
+  const routed = [
+    "needs-you docs/design/a.md#OQ-A1",
+    "needs-you docs/design/a.md#OQ-A3",
+    "needs-you docs/design/a.md#OQ-A5",
+    "waiting docs/design/a.md#OQ-A2",
+  ];
+
+  it("is a key, and reads bare, quoted and excluded to canonical text", () => {
+    expect(PLANNING_FILTER_KEYS).toContain("section");
+    const canonical = (text: string) => understood(text).canonical;
+    expect(canonical("section:Now")).toBe("section:Now");
+    expect(canonical('section:"Now"')).toBe("section:Now");
+    expect(canonical('-section:"Now"')).toBe("-section:Now");
+    expect(canonical('section:"v0.9 plan"')).toBe('section:"v0.9 plan"');
+    expect(canonical('-section:"a\\"b"')).toBe('-section:"a\\"b"');
+    expect(canonical('section:"-x"')).toBe('section:"-x"');
+    expect(canonical('section:"a:b"')).toBe("section:a:b");
+    expect(understood("section:x").unknownKeys).toEqual([]);
+    for (const bad of ["section:", '-section:""', 'section:a"b"']) {
+      expect(parsePlanningFilter(bad).kind).toBe("not-understood");
+    }
+  });
+
+  it("keeps routed entries whose heading holds the value, in any case", () => {
+    expect(keys("section:now")).toEqual(routed);
+    expect(keys("section:NOW")).toEqual(routed);
+    expect(keys("section:later section:now")).toEqual(routed);
+    expect(keys("section:later")).toEqual([]);
+  });
+
+  it("drops unrouted entries and rows for a positive term, keeps them for -", () => {
+    const all = sectionEntryKeys(SECTIONS);
+    expect(keys("-section:now")).toEqual(
+      all.filter((key) => !routed.includes(key)),
+    );
+    expect(keys("-section:later")).toEqual(all);
+    expect(keys("section:now -section:now")).toEqual([]);
+    expect(apply("section:later").summary.nothingMatches).toMatchObject({
+      kind: "sections",
+    });
+  });
+
+  it("names itself when it alone leaves out every entry", () => {
+    const why = apply("section:later is:open").summary.nothingMatches;
+    expect(why).toMatchObject({ kind: "sections", terms: ["section:later"] });
+  });
+
+  it("tests a question's own heading in filterKeepsQuestion", () => {
+    const filter = understood("section:now");
+    const q = { ...at("docs/design/a.md"), heading: "Now" };
+    expect(filterKeepsQuestion(filter, q)).toBe(true);
+    expect(filterKeepsQuestion(filter, { ...q, heading: "Later" })).toBe(false);
+    expect(filterKeepsQuestion(filter, { ...q, heading: null })).toBe(false);
+    expect(filterKeepsQuestion(understood("-section:now"), at("a.md"))).toBe(
+      true,
+    );
   });
 });
 
@@ -2503,7 +2600,7 @@ describe("the filter notice (§6.18)", () => {
     expect(checker(summary)).toEqual([
       "Filtered by `path:a is:open`: 1,234 of 5,678 entries, in 1 of 2 paths, 1,234 of them open questions.",
       "`path:z` matches no path the index lists.",
-      "`stage:` is not a filter key, so `stage:x` is searched as text. The keys are `path:` and `is:`.",
+      "`stage:` is not a filter key, so `stage:x` is searched as text. The keys are `path:`, `section:` and `is:`.",
       "2 more questions it keeps are on another roadmap: `b/roadmap.md` (2). Rerun with --roadmap naming it.",
       "3 of its questions are blocked and will need you later.",
       "a/x.md waits on c.md and d.md#OQ-D1, which this filter leaves out.",
@@ -2529,8 +2626,8 @@ describe("the filter notice (§6.18)", () => {
     ]);
     expect(checker(summary).slice(1, 4)).toEqual([
       "`path:docs/desing` matches no path the index lists.",
-      "`stage:` is not a filter key, so `stage:decided` and `stage:built` are searched as text. The keys are `path:` and `is:`.",
-      "`title:` is not a filter key, so `-title:x` is searched as text. The keys are `path:` and `is:`.",
+      "`stage:` is not a filter key, so `stage:decided` and `stage:built` are searched as text. The keys are `path:`, `section:` and `is:`.",
+      "`title:` is not a filter key, so `-title:x` is searched as text. The keys are `path:`, `section:` and `is:`.",
     ]);
     const [, , line] = PLANNING_NOTICES.filtered(summary, "page");
     expect(line).toEqual([
@@ -2542,12 +2639,14 @@ describe("the filter notice (§6.18)", () => {
       " are searched as text.",
       " The keys are ",
       { code: "path:" },
+      ", ",
+      { code: "section:" },
       " and ",
       { code: "is:" },
       ".",
     ]);
     expect(checker(apply("a:1 a:2 a:3").summary)[1]).toBe(
-      "`a:` is not a filter key, so `a:1`, `a:2` and `a:3` are searched as text. The keys are `path:` and `is:`.",
+      "`a:` is not a filter key, so `a:1`, `a:2` and `a:3` are searched as text. The keys are `path:`, `section:` and `is:`.",
     );
     // A text term that matches nothing is counted, and named nowhere; with
     // no path term leaving a path out, the notice counts no paths, which
@@ -2589,14 +2688,14 @@ describe("the filter notice (§6.18)", () => {
     ).toEqual([
       "Not filtered: this Vantage cannot read ",
       { code: "is:closed" },
-      '. It reads words, "quoted phrases", path: and is:open terms, and a - before any of them to leave out what it matches, such as ',
+      '. It reads words, "quoted phrases", path:, section: and is:open terms, and a - before any of them to leave out what it matches, such as ',
       { code: "generator path:docs/design/*.md is:open" },
       ". Every entry is shown.",
     ]);
     expect(
       noticeText(PLANNING_NOTICES.notFiltered(notUnderstood('path:"a b'))),
     ).toBe(
-      'Not filtered: this Vantage cannot read an unclosed quote. It reads words, "quoted phrases", path: and is:open terms, and a - before any of them to leave out what it matches, such as `generator path:docs/design/*.md is:open`. Every entry is shown.',
+      'Not filtered: this Vantage cannot read an unclosed quote. It reads words, "quoted phrases", path:, section: and is:open terms, and a - before any of them to leave out what it matches, such as `generator path:docs/design/*.md is:open`. Every entry is shown.',
     );
     // Its example is a filter the language reads, with a term of each kind
     // it names but the -.
@@ -2630,7 +2729,7 @@ describe("the filter notice (§6.18)", () => {
     expect(
       PLANNING_NOTICES.filterNotUnderstood(notUnderstood('Path:"docs/x.md"')),
     ).toBe(
-      'this checker cannot read `Path:"docs/x.md"`; it reads words, "quoted phrases", path: and is:open terms, and a - before any of them to leave out what it matches',
+      'this checker cannot read `Path:"docs/x.md"`; it reads words, "quoted phrases", path:, section: and is:open terms, and a - before any of them to leave out what it matches',
     );
     const reasons = {
       "unclosed-quote": "an unclosed quote",
@@ -2645,7 +2744,7 @@ describe("the filter notice (§6.18)", () => {
         reason: reason as keyof typeof reasons,
       };
       expect(PLANNING_NOTICES.filterNotUnderstood(filter)).toBe(
-        `this checker cannot read ${words}; it reads words, "quoted phrases", path: and is:open terms, and a - before any of them to leave out what it matches`,
+        `this checker cannot read ${words}; it reads words, "quoted phrases", path:, section: and is:open terms, and a - before any of them to leave out what it matches`,
       );
       expect(noticeText(PLANNING_NOTICES.notFiltered(filter))).toContain(
         `cannot read ${words}. It reads`,

@@ -371,13 +371,14 @@ describe("run", () => {
     expect(USAGE).toMatch(/\n {39}word {12}text a question's id,\n/);
     expect(USAGE).toMatch(/\n {39}"a phrase" {6}the same, for words\n/);
     expect(USAGE).toMatch(/\n {39}path:<pattern> {2}a document whose path\n/);
+    expect(USAGE).toMatch(/\n {39}section:<text> {2}a question under a\n/);
     expect(USAGE).toMatch(/\n {39}is:open {9}a question still open\n/);
     expect(USAGE).toMatch(/\n {39}-<term> {9}leave out what the\n/);
     expect(help).toContain(
       "text a question's id, title, leaning or path holds, or a row's path, stage or next; in any case",
     );
     expect(help).toContain(
-      "path: terms keep any of their matches; every other term must match.",
+      "path: and section: terms keep any of their matches; every other term must match.",
     );
     expect(help).toContain(
       "Paste the link into the planning page's Filter box: press / there.",

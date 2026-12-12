@@ -860,10 +860,14 @@ spaces:
   for any number of folders as a folder's whole name, as in `docs/**/x.md`,
   and a leading `/` ties it to the start of the path. `path:` terms keep any
   of their matches.
-- **A `-` before any term** leaves out what it matches, as in `-payload` or
-  `-path:docs/archive`.
+- **`section:<value>`** keeps the questions a roadmap routes under a `##`
+  heading that holds the value, in any case: `section:"v0.9"`. It keeps no
+  question the roadmap does not route and no row, and `section:` terms keep
+  any of their matches.
+- **A `-` before any term** leaves out what it matches, as in `-payload`,
+  `-path:docs/archive` or `-section:later`.
 
-A word before a `:` that is not `path` or `is`, as in `stage:ready`, is
+A word before a `:` that is not `path`, `section` or `is`, as in `stage:ready`, is
 searched as text, and a line under the notice's first line says *`stage:` is
 not a filter key*. [Writing a filter](planning.md#writing-a-filter) has every
 form, and `vantage-check help` lists them. Quote the text for your shell.
@@ -1100,7 +1104,7 @@ naming the first term it cannot read, or the reason where there is no term to
 name, such as an unclosed quote:
 
 ```text
-vantage-check: --filter: this checker cannot read `is:closed`; it reads words, "quoted phrases", path: and is:open terms, and a - before any of them to leave out what it matches
+vantage-check: --filter: this checker cannot read `is:closed`; it reads words, "quoted phrases", path:, section: and is:open terms, and a - before any of them to leave out what it matches
 ```
 
 A `path:` term that matches no path the index lists, with or without its

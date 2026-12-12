@@ -47,6 +47,7 @@ import {
   waitingDependsOn,
   type PlanningSections,
   type QuestionRef,
+  type RoutedQuestion,
   type WaitingEntry,
 } from "./sections.js";
 import {
@@ -72,6 +73,7 @@ export const PLANNING_PAGE_PATH = "/.vantage/planning";
 export const PLANNING_FILTER_KEYS: readonly string[] = Object.freeze([
   "path",
   "is",
+  "section",
 ]);
 
 /**
@@ -87,6 +89,18 @@ export type PlanningFilterTerm =
    */
   | {
       key: "path";
+      text: string;
+      value: string;
+      quoted: boolean;
+      exclude: boolean;
+    }
+  /**
+   * `value` is unquoted and unescaped, in its own case: a case-insensitive
+   * substring of a routed entry's roadmap `##` heading. `quoted` says the
+   * canonical term is quoted.
+   */
+  | {
+      key: "section";
       text: string;
       value: string;
       quoted: boolean;
@@ -373,6 +387,31 @@ function readText(raw: string): Omit<TextTerm, "exclude"> | null {
   };
 }
 
+/**
+ * One `section:` value read, without its `-`, or `null` when it is not
+ * understood: written as a text term's phrase is, so it is quoted exactly
+ * when it holds white space, a `"` or a leading `-`; a `:` reads fine bare.
+ */
+function readSectionValue(
+  raw: string,
+): Omit<Extract<PlanningFilterTerm, { key: "section" }>, "exclude"> | null {
+  if (raw === "") return null;
+  if (raw.startsWith('"')) {
+    const value = unquote(raw);
+    if (value === null) return null;
+    const quoted =
+      value.startsWith("-") || [...value].some((c) => isSpace(c) || c === '"');
+    return {
+      key: "section",
+      text: quoted ? `section:"${escapeQuoted(value)}"` : `section:${value}`,
+      value,
+      quoted,
+    };
+  }
+  if (raw.includes('"')) return null;
+  return { key: "section", text: `section:${raw}`, value: raw, quoted: false };
+}
+
 /** One term read, or `null` when it is not understood (§6.12, §6.14). */
 function readTerm(raw: string): PlanningFilterTerm | null {
   if ([...raw].some(isExcluded)) return null;
@@ -391,6 +430,12 @@ function readTerm(raw: string): PlanningFilterTerm | null {
       return path === null
         ? null
         : { ...path, text: `${dash}${path.text}`, exclude };
+    }
+    case "section": {
+      const section = readSectionValue(body.slice(colon + 1));
+      return section === null
+        ? null
+        : { ...section, text: `${dash}${section.text}`, exclude };
     }
     case "is":
       // `open` is the only value the language reads (OQ-PF1), and only bare.
@@ -596,6 +641,9 @@ function pathMatcher(
   return globMatcher(steps, pinned || leads);
 }
 
+/** No `section:` terms: what a test that sets sections aside reads. */
+const NO_SECTIONS: Compiled["sections"] = { keeps: [], drops: [] };
+
 /** A filter's terms, compiled. */
 interface Compiled {
   /**
@@ -607,6 +655,11 @@ interface Compiled {
     exclude: boolean;
     matches: (lowered: string) => boolean;
   }[];
+  /**
+   * Its `section:` values lowercased: `keeps` any of them, `drops` each of
+   * the `-section:` ones.
+   */
+  sections: { keeps: readonly string[]; drops: readonly string[] };
   /** The states its `is:` terms keep; `null` when it has none. */
   states: ReadonlySet<QuestionState> | null;
   /** The states its `-is:` terms drop; empty when it has none. */
@@ -634,8 +687,15 @@ function compiled(filter: UnderstoodPlanningFilter): Compiled {
   const dropsStates = new Set<QuestionState>();
   const needles: string[] = [];
   const excludedNeedles: string[] = [];
+  const sectionKeeps: string[] = [];
+  const sectionDrops: string[] = [];
   for (const term of filter.terms) {
     switch (term.key) {
+      case "section":
+        (term.exclude ? sectionDrops : sectionKeeps).push(
+          term.value.toLowerCase(),
+        );
+        break;
       case "path":
         paths.push({
           text: term.text,
@@ -677,6 +737,7 @@ function compiled(filter: UnderstoodPlanningFilter): Compiled {
         };
   const made: Compiled = {
     paths,
+    sections: { keeps: sectionKeeps, drops: sectionDrops },
     states,
     dropsStates,
     needles,
@@ -715,7 +776,13 @@ function fieldsOf(
 export type PlanningFilterQuestion = Pick<
   PlanningQuestion,
   "path" | "id" | "title" | "leaning" | "state"
->;
+> & {
+  /**
+   * The roadmap `##` heading that routes it, as `section:` reads it; absent
+   * or `null` when no roadmap does, which no positive `section:` term keeps.
+   */
+  heading?: string | null;
+};
 
 const questionFields = (q: PlanningFilterQuestion) =>
   fieldsOf(q, () => [q.id, q.title, q.leaning, q.path]);
@@ -733,6 +800,21 @@ function textKeeps(c: Compiled, fields: () => readonly string[]): boolean {
   const own = fields();
   const holds = (needle: string) => own.some((field) => field.includes(needle));
   return c.needles.every(holds) && !c.excludedNeedles.some(holds);
+}
+
+/**
+ * The section test: no positive `section:` term, or one that is a substring of
+ * the entry's roadmap heading; and no `-section:` term that is. An entry with
+ * no heading (`null`: unrouted, a document or path row) matches no term, so a
+ * positive term drops it and a `-` term keeps it.
+ */
+function sectionKeeps(c: Compiled, heading: string | null): boolean {
+  const { keeps, drops } = c.sections;
+  if (keeps.length === 0 && drops.length === 0) return true;
+  const lowered = heading === null ? null : heading.toLowerCase();
+  const holds = (needle: string) =>
+    lowered !== null && lowered.includes(needle);
+  return (keeps.length === 0 || keeps.some(holds)) && !drops.some(holds);
 }
 
 /**
@@ -756,9 +838,11 @@ function keepsQuestionWith(
   c: Compiled,
   q: PlanningFilterQuestion,
   state: QuestionState = q.state,
+  heading: string | null = null,
 ): boolean {
   return (
     c.keepsPath(q.path) &&
+    sectionKeeps(c, heading) &&
     stateKeeps(c, state) &&
     textKeeps(c, () => questionFields(q))
   );
@@ -774,7 +858,12 @@ function keepsRowWith(
   path: string,
   fields: () => readonly string[],
 ): boolean {
-  return c.states === null && c.keepsPath(path) && textKeeps(c, fields);
+  return (
+    c.states === null &&
+    c.keepsPath(path) &&
+    sectionKeeps(c, null) &&
+    textKeeps(c, fields)
+  );
 }
 
 /**
@@ -792,7 +881,12 @@ export function filterKeepsQuestion(
   filter: UnderstoodPlanningFilter,
   question: PlanningFilterQuestion,
 ): boolean {
-  return keepsQuestionWith(compiled(filter), question);
+  return keepsQuestionWith(
+    compiled(filter),
+    question,
+    question.state,
+    question.heading ?? null,
+  );
 }
 
 /**
@@ -924,6 +1018,12 @@ export type PlanningNothingMatches =
    */
   | ({ kind: "state"; terms: string[] } & PlanningKeptCount)
   /**
+   * Its `section:` and `-section:` terms leave out every entry the rest of it
+   * keeps: `terms`, their canonical texts in the order written, and what it
+   * would keep without them.
+   */
+  | ({ kind: "sections"; terms: string[] } & PlanningKeptCount)
+  /**
    * Its `-` words and quoted phrases leave out every entry the rest of it
    * keeps: `terms`, their canonical texts in the order written, and what it
    * would keep without them. `withState` when its `is:` terms are among
@@ -1006,6 +1106,8 @@ interface EntryTests {
   keepsWaiting: (entry: WaitingEntry) => boolean;
   /** A Too large or Unreadable entry. */
   keepsEntry: (entry: { path: string }) => boolean;
+  /** A question's roadmap heading, `null` where unrouted. */
+  headingOf: (ref: QuestionRef) => string | null;
 }
 
 /**
@@ -1013,17 +1115,33 @@ interface EntryTests {
  * own fields, a document's row by the document's path, `stage` and `next`,
  * and a Too large or Unreadable entry by its path.
  */
-function entryTests(index: PlanningIndex, c: Compiled): EntryTests {
+function entryTests(
+  index: PlanningIndex,
+  c: Compiled,
+  chosen: string | null,
+): EntryTests {
+  // A routed question's heading; a Blocked entry carries none of its own, so
+  // it takes the chosen roadmap's, and is unrouted where that routes it not.
+  let routed: Map<string, string | null> | null = null;
+  const headingOf = (ref: QuestionRef): string | null => {
+    if ("heading" in ref) return (ref as RoutedQuestion).heading;
+    if (chosen === null) return null;
+    routed ??= new Map(
+      routeQuestions(index, chosen).map((r) => [questionKey(r), r.heading]),
+    );
+    return routed.get(questionKey(ref)) ?? null;
+  };
   /** A question the index cannot resolve has its reference's fields alone. */
   const unresolved = (ref: QuestionRef) =>
     fieldsOf(ref, () => [ref.id, ref.path]);
   const keepsRef = (ref: QuestionRef): boolean => {
     const q = questionOf(index, ref);
     if (q !== undefined) {
-      return keepsQuestionWith(c, q, questionState(index, q));
+      return keepsQuestionWith(c, q, questionState(index, q), headingOf(ref));
     }
     return (
       c.keepsPath(ref.path) &&
+      sectionKeeps(c, headingOf(ref)) &&
       stateKeeps(c, null) &&
       textKeeps(c, () => unresolved(ref))
     );
@@ -1036,6 +1154,7 @@ function entryTests(index: PlanningIndex, c: Compiled): EntryTests {
   return {
     keepsRef,
     keepsDocumentRow,
+    headingOf,
     keepsWaiting: (entry) => keepsRef(entry.question),
     keepsEntry: (entry) =>
       keepsRowWith(c, entry.path, () => fieldsOf(entry, () => [entry.path])),
@@ -1052,7 +1171,7 @@ function keptCount(
   sections: PlanningSections,
   c: Compiled,
 ): PlanningKeptCount {
-  const tests = entryTests(index, c);
+  const tests = entryTests(index, c, sections.chosenRoadmap);
   const kept = <T>(
     entries: readonly T[] | null,
     keeps: (entry: T) => boolean,
@@ -1112,7 +1231,13 @@ function whyNothingMatches(
     };
   }
   if (counts.of === 0) return { kind: "no-entries" };
-  const stateless: Compiled = { ...c, states: null, dropsStates: new Set() };
+  const noSections = NO_SECTIONS;
+  const stateless: Compiled = {
+    ...c,
+    sections: noSections,
+    states: null,
+    dropsStates: new Set(),
+  };
   const pathsAlone: Compiled = {
     ...stateless,
     needles: [],
@@ -1121,9 +1246,23 @@ function whyNothingMatches(
   if (c.paths.length > 0 && !keepsAny(keptCount(index, sections, pathsAlone))) {
     return { kind: "documents", documents: counts.documents };
   }
+  const sectionTerms = filter.terms.filter((term) => term.key === "section");
+  if (sectionTerms.length > 0) {
+    const kept = keptCount(index, sections, { ...c, sections: noSections });
+    if (keepsAny(kept)) {
+      return {
+        kind: "sections",
+        terms: sectionTerms.map((t) => t.text),
+        ...kept,
+      };
+    }
+  }
   const states = filter.terms.filter((term) => term.key === "is");
   if (states.length > 0) {
-    const kept = keptCount(index, sections, stateless);
+    const kept = keptCount(index, sections, {
+      ...stateless,
+      sections: c.sections,
+    });
     if (keepsAny(kept)) {
       return { kind: "state", terms: states.map((t) => t.text), ...kept };
     }
@@ -1144,6 +1283,7 @@ function whyNothingMatches(
     if (states.length > 0) {
       const both = keptCount(index, sections, {
         ...stateless,
+        sections: c.sections,
         excludedNeedles: [],
       });
       if (keepsAny(both)) {
@@ -1181,10 +1321,8 @@ export function applyPlanningFilter(
   filter: UnderstoodPlanningFilter,
 ): FilteredPlanningSections {
   const c = compiled(filter);
-  const { keepsRef, keepsDocumentRow, keepsWaiting, keepsEntry } = entryTests(
-    index,
-    c,
-  );
+  const { keepsRef, keepsDocumentRow, keepsWaiting, keepsEntry, headingOf } =
+    entryTests(index, c, sections.chosenRoadmap);
   const rows = (paths: string[] | null): string[] | null =>
     paths === null ? null : paths.filter(keepsDocumentRow);
 
@@ -1203,7 +1341,7 @@ export function applyPlanningFilter(
           return (
             q !== undefined &&
             questionNeedsYou(index, q) &&
-            keepsQuestionWith(c, q, questionState(index, q))
+            keepsQuestionWith(c, q, questionState(index, q), ref.heading)
           );
         }),
       ]),
@@ -1223,7 +1361,11 @@ export function applyPlanningFilter(
         doc.questions.some(
           (q) =>
             questionState(index, q) === "open" &&
-            keepsQuestionWith(c, q, questionState(index, q)),
+            keepsQuestionWith(
+              { ...c, sections: NO_SECTIONS },
+              q,
+              questionState(index, q),
+            ),
         ),
     ),
     needsYou,
@@ -1294,6 +1436,7 @@ export function applyPlanningFilter(
     if (
       q !== undefined &&
       c.keepsPath(q.path) &&
+      sectionKeeps(c, headingOf(entry.question)) &&
       textKeeps(c, () => questionFields(q)) &&
       !stateKeeps(c, questionState(index, q))
     ) {
