@@ -30,7 +30,7 @@ Only what the design's Status table and [ref §9](../reference/planning-ownershi
 ## Out of scope, by decision
 
 - **Any reply outcome state or enum.** It stays routed to [OQ-AP1](./answer-publication.md#OQ-AP1), which is open. The "still open" wording is lifecycle wording and does not depend on it ([§5](./planning-question-state.md#5-user-visible-states)).
-- Selection anchoring in the leaning aside and the other items that belong to [planning-review-actions.md](./planning-review-actions.md).
+- Selection anchoring in the leaning aside ([ref §8](../reference/planning-ownership.md#8-update-reconcile-and-selection-anchors)) and the other review-action items graduated into [planning-ownership.md](../reference/planning-ownership.md) ([ref §6](../reference/planning-ownership.md#6-editing-sessions), [ref §7](../reference/planning-ownership.md#7-deleting-an-answer)).
 
 ## Tasks
 
