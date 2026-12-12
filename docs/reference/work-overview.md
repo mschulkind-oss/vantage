@@ -132,8 +132,8 @@ when a group is collapsed or has no filter matches. **Expand all active stages**
 appears while any active group is collapsed; it does not open Terminal/reference.
 Terminal/reference keeps its existing collapsed default, full count and access
 control. These page-local choices are not persisted and do not change the
-initial large-board wall; the initial-default question remains open in
-[Large collections in Work](../brainstorm/overview-at-scale.md#OQ-OAS1). The labeled Overview filter searches title, path, stage and next step;
+initial large-board wall; the accepted summary-first and roadmap-first design is
+in [Roadmap-first Overview and milestone context in Questions](../design/roadmap-milestones-and-overview.md). The labeled Overview filter searches title, path, stage and next step;
 it is local to the page and offers **Clear filter** when nothing matches. It
 clears the filter without changing voluntary stage collapse or applying a pending index.
 

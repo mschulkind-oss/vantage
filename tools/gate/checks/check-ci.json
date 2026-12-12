@@ -1,0 +1,8 @@
+{
+  "id": "check-ci",
+  "label": "Vantage CI gate",
+  "scope": "tree",
+  "tier": "heavy",
+  "timeout_ms": 600000,
+  "command": ["bash", "tools/gate/run-check.sh"]
+}

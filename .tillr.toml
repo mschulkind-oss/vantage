@@ -1,0 +1,8 @@
+[drain]
+lanes = 5
+
+[lanes]
+express = 2
+
+[gate]
+checks_dir = "tools/gate/checks"

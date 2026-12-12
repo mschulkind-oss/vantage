@@ -67,6 +67,9 @@ Thumbs.db
 # Vantage's own per-repo state (review delivery inbox)
 .vantage/
 
+# Tillr local drain store and lane worktrees
+.tillr/
+
 # Agent scratch space. The agent's global git exclude names /scratch/ too, but
 # that file does not travel with a clone, so a fresh checkout reported the tree
 # as untracked and `git add -A` swept it in.
