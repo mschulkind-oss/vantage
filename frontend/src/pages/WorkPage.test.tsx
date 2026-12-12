@@ -8,10 +8,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
-import { indexOf, type PlanningConfig } from "../test/planning";
+import {
+  indexOf,
+  questionDirective,
+  type PlanningConfig,
+} from "../test/planning";
 import { usePlanningStore } from "../stores/usePlanningStore";
 import { useRepoStore } from "../stores/useRepoStore";
-import { WorkPage } from "./WorkPage";
+import { SUMMARY_FIRST_THRESHOLD, WorkPage } from "./WorkPage";
 
 const { loadWorkHistory, copyTextOrWarn, setCurrentRepo } = vi.hoisted(() => ({
   loadWorkHistory: vi.fn(),
@@ -900,5 +904,123 @@ describe("WorkPage and planning-actions: none", () => {
     expect(within(plain).queryByText(/Planning actions:/)).toBeNull();
     // The stage stays where it was.
     expect(opted).toHaveTextContent("DECIDED");
+  });
+});
+
+describe("WorkPage roadmap-first Overview", () => {
+  const stages = {
+    stages: { DESIGN: "open", DECIDED: "ready", OLD: "done" },
+    roadmaps: ["roadmap.md"],
+  } as const;
+  const oq = (id: string) =>
+    `1. \u{1F4AC} **${id}: A question?**\n\n   ${questionDirective("\u{1F4AC}", id, "Yes.")}\n\n   _Leaning:_ yes.\n\n`;
+  const roadmapTree = () => ({
+    "roadmap.md":
+      '# Roadmap\n\n## v1 "core"\n\nShip the core.\n\n- [A](docs/a.md)\n- [B](docs/b.md)\n\n## Later\n\nNothing yet.\n',
+    "docs/a.md": frontmatter("DESIGN"),
+    "docs/b.md": frontmatter("DECIDED"),
+    "docs/off.md": frontmatter("DESIGN"),
+  });
+
+  it("defaults to By roadmap with scope, counts, and a collapsed Not on roadmap", async () => {
+    seedIndex(roadmapTree(), 1, stages);
+    renderWork();
+    await screen.findByRole("heading", { name: "Work overview" });
+    expect(screen.getByRole("button", { name: "By roadmap" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("Ship the core.")).toBeInTheDocument();
+    expect(screen.getByText("0 linked documents")).toBeInTheDocument();
+    expect(screen.getByText("DESIGN 1")).toBeInTheDocument();
+    expect(screen.getByText("DECIDED 1")).toBeInTheDocument();
+    const off = screen.getByRole("button", { name: /Not on roadmap \(1 doc/ });
+    expect(off).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("docs/off.md")).not.toBeInTheDocument();
+    fireEvent.click(off);
+    expect(off).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("defaults to By stage without a roadmap and disables By roadmap", async () => {
+    seedIndex({ "docs/a.md": frontmatter("DESIGN") }, 1, stages);
+    renderWork();
+    await screen.findByRole("heading", { name: "Work overview" });
+    expect(screen.getByRole("button", { name: "By stage" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "By roadmap" })).toBeDisabled();
+  });
+
+  it("links Answer N questions to Questions with the quoted section filter", async () => {
+    const tree = roadmapTree();
+    tree["docs/a.md"] = frontmatter("DESIGN") + "\n" + oq("OQ-1");
+    seedIndex(tree, 1, stages);
+    renderWork();
+    const link = await screen.findByRole("link", {
+      name: "Answer 1 question →",
+    });
+    const filter = new URL(
+      link.getAttribute("href")!,
+      "http://x",
+    ).searchParams.get("filter");
+    expect(filter).toBe('section:"v1 \\"core\\""');
+  });
+
+  it("toggles to By stage and back", async () => {
+    seedIndex(roadmapTree(), 1, stages);
+    renderWork();
+    await screen.findByRole("heading", { name: "Work overview" });
+    fireEvent.click(screen.getByRole("button", { name: "By stage" }));
+    expect(screen.getByRole("heading", { name: "DESIGN" })).toBeInTheDocument();
+    expect(screen.queryByTestId("roadmap-view")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "By roadmap" }));
+    expect(screen.getByTestId("roadmap-view")).toBeInTheDocument();
+  });
+});
+
+describe("WorkPage summary-first By stage", () => {
+  const big = (count: number) =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        `docs/${String(i).padStart(3, "0")}.md`,
+        frontmatter("DESIGN"),
+      ]),
+    );
+  const cfg = { stages: { DESIGN: "open", OLD: "done" } } as const;
+
+  it("exports a threshold of 40", () => {
+    expect(SUMMARY_FIRST_THRESHOLD).toBe(40);
+  });
+
+  it("opens expanded at exactly the threshold", async () => {
+    seedIndex(big(SUMMARY_FIRST_THRESHOLD), 1, cfg);
+    renderWork();
+    await screen.findByRole("heading", { name: "Work overview" });
+    expect(document.querySelectorAll("[data-work-document]")).toHaveLength(40);
+  });
+
+  it("opens collapsed above the threshold, with counts, and expands per stage or all", async () => {
+    seedIndex(big(SUMMARY_FIRST_THRESHOLD + 1), 1, cfg);
+    renderWork();
+    await screen.findByRole("heading", { name: "Work overview" });
+    expect(document.querySelectorAll("[data-work-document]")).toHaveLength(0);
+    expect(
+      screen.getByRole("link", {
+        name: "Jump to DESIGN: 41 matching of 41 applied documents",
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Expand DESIGN stage" }),
+    );
+    expect(document.querySelectorAll("[data-work-document]")).toHaveLength(41);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Collapse DESIGN stage" }),
+    );
+    expect(document.querySelectorAll("[data-work-document]")).toHaveLength(0);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Expand all active stages" }),
+    );
+    expect(document.querySelectorAll("[data-work-document]")).toHaveLength(41);
   });
 });

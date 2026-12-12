@@ -7,14 +7,18 @@ import {
   RefreshCw,
 } from "lucide-react";
 import {
+  deriveRoadmapBoard,
   deriveWorkBoard,
   documentFilter,
   filterWorkDocuments,
+  parsePlanningFilter,
   planningLink,
   questionState,
   waitingDependsOn,
   type PlanningDocument,
   type PlanningIndex,
+  type RoadmapMilestone,
+  type RoadmapStageCount,
 } from "vantage-md/planning";
 import { AppLink } from "../components/AppLink";
 import { PlanningViewsHeader } from "../components/PlanningViewsHeader";
@@ -23,6 +27,12 @@ import { useHeaderFit } from "../hooks/useHeaderFit";
 import { useWebSocket } from "../hooks/useWebSocket";
 import { copyTextOrWarn } from "../lib/clipboard";
 import { isStaticMode } from "../lib/staticMode";
+import {
+  chooseRoadmap,
+  readRememberedRoadmap,
+  routingRoadmaps,
+  sectionsOf,
+} from "../lib/planningPages";
 import { planningPath } from "../lib/planningRoute";
 import { workPath, workRepoFromPath } from "../lib/workRoute";
 import { loadWorkHistory } from "../lib/workHistory";
@@ -31,6 +41,23 @@ import { PLANNING_IDLE, usePlanningStore } from "../stores/usePlanningStore";
 import { useRepoStore } from "../stores/useRepoStore";
 
 const INITIAL_EVENTS = 5;
+
+/**
+ * Active (non-`done`) indexed documents above which **By stage** opens with
+ * every active stage collapsed (`roadmap-milestones-and-overview.md` §4.3).
+ */
+export const SUMMARY_FIRST_THRESHOLD = 40;
+
+type OverviewView = "roadmap" | "stage";
+
+const stageCountLabel = (entry: RoadmapStageCount): string =>
+  `${entry.stage ?? "Missing stage"} ${entry.count}`;
+
+const quotedSectionFilter = (heading: string): string => {
+  const text = `section:"${heading.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
+  const parsed = parsePlanningFilter(text);
+  return parsed.kind === "understood" ? parsed.canonical : text;
+};
 
 interface AppliedIndex {
   repo: string;
@@ -43,6 +70,11 @@ interface WorkPageUi {
   filter: string;
   terminalOpen: boolean;
   collapsedStages: ReadonlySet<string>;
+  expandedStages: ReadonlySet<string>;
+  view: OverviewView | null;
+  roadmap: string | null;
+  offRoadmapOpen: boolean;
+  offRoadmapStages: ReadonlySet<string>;
   showMoreEvents: boolean;
 }
 
@@ -52,6 +84,11 @@ function initialWorkPageUi(repoKey: string | null): WorkPageUi {
     filter: "",
     terminalOpen: false,
     collapsedStages: new Set(),
+    expandedStages: new Set(),
+    view: null,
+    roadmap: null,
+    offRoadmapOpen: false,
+    offRoadmapStages: new Set(),
     showMoreEvents: false,
   };
 }
@@ -194,6 +231,38 @@ export const WorkPage: React.FC = () => {
       id: `work-stage-${encodeURIComponent(group.key)}`,
     }));
   }, [board]);
+  const activeDocumentCount = stageGroups.reduce(
+    (n, group) => (group.terminal ? n : n + group.documents.length),
+    0,
+  );
+  const summaryFirst = activeDocumentCount > SUMMARY_FIRST_THRESHOLD;
+  const isCollapsed = (key: string): boolean =>
+    summaryFirst ? !ui.expandedStages.has(key) : ui.collapsedStages.has(key);
+  const roadmaps = useMemo(
+    () => (index === null ? [] : routingRoadmaps(sectionsOf(index).roadmaps)),
+    [index],
+  );
+  const chosenRoadmap = useMemo(
+    () =>
+      chooseRoadmap(
+        roadmaps,
+        ui.roadmap,
+        index === null ? null : readRememberedRoadmap(repoKey ?? ""),
+      ),
+    [roadmaps, ui.roadmap, index, repoKey],
+  );
+  const roadmapBoard = useMemo(() => {
+    if (index === null || chosenRoadmap === null) return null;
+    const result = deriveRoadmapBoard(index, chosenRoadmap);
+    return result.available ? result : null;
+  }, [index, chosenRoadmap]);
+  const roadmapDefault =
+    roadmapBoard !== null &&
+    roadmapBoard.sections.some((section) => section.items.length > 0);
+  const view: OverviewView =
+    roadmapBoard === null
+      ? "stage"
+      : (ui.view ?? (roadmapDefault ? "roadmap" : "stage"));
   const matchedPaths = useMemo(
     () =>
       new Set(
@@ -248,6 +317,7 @@ export const WorkPage: React.FC = () => {
       ...current,
       showMoreEvents: false,
       collapsedStages: new Set(),
+      expandedStages: new Set(),
     }));
   };
 
@@ -456,6 +526,233 @@ export const WorkPage: React.FC = () => {
     );
   };
 
+  const roadmapRow = (
+    item: RoadmapMilestone["items"][number],
+    position: number,
+    indexForFacts: PlanningIndex,
+  ) => {
+    const { document } = item;
+    const role =
+      document.stage === null
+        ? null
+        : indexForFacts.config.stages?.[document.stage];
+    const dependencies = waitingDependsOn(indexForFacts, document).filter(
+      (entry) =>
+        entry.target !== null &&
+        indexForFacts.documents.some(
+          (candidate) => candidate.path === entry.target,
+        ),
+    );
+    return (
+      <li
+        key={`${item.target}:${item.fragment ?? ""}`}
+        data-roadmap-item={item.target}
+        className={`rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 ${role === "done" ? "opacity-60" : ""}`}
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-slate-500 dark:text-slate-300">
+            {position}.
+          </span>
+          <AppLink
+            to={buildPath(document.path)}
+            className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
+          >
+            {document.title}
+          </AppLink>
+          <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+            {document.path}
+          </span>
+          <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+            {document.stage ?? "No stage"}
+          </span>
+          {item.blockedCount > 0 && (
+            <span className="rounded bg-amber-50 px-1 py-0.5 text-[10px] text-amber-700 dark:bg-amber-950/50 dark:text-amber-100">
+              Blocked {item.blockedCount}
+              {dependencies.length > 0 && " · waiting on "}
+              {dependencies.map((dependency, depIndex) => (
+                <span key={`${dependency.target}:${dependency.fragment ?? ""}`}>
+                  {depIndex > 0 && ", "}
+                  <AppLink
+                    to={buildPath(dependency.target!)}
+                    className="underline"
+                  >
+                    {dependency.target}
+                  </AppLink>
+                </span>
+              ))}
+            </span>
+          )}
+          {item.openQuestions > 0 && (
+            <AppLink
+              to={documentQuestionsUrl(document.path)}
+              className="rounded bg-blue-50 px-1 py-0.5 text-[10px] text-blue-700 hover:underline dark:bg-blue-950/60 dark:text-blue-300"
+            >
+              💬 {item.openQuestions} Q{item.openQuestions === 1 ? "" : "s"} →
+            </AppLink>
+          )}
+        </div>
+        {(document.next !== null || document.planningActions === "none") && (
+          <details className="mt-0.5">
+            <summary className="w-fit cursor-pointer text-slate-500 dark:text-slate-300">
+              Details
+            </summary>
+            {document.next !== null && (
+              <p className="mt-1 break-words">
+                <span className="font-medium">Next:</span> {document.next}
+              </p>
+            )}
+            {document.planningActions === "none" && (
+              <p className="mt-1">Planning actions: none</p>
+            )}
+          </details>
+        )}
+      </li>
+    );
+  };
+
+  const roadmapView = (board: NonNullable<typeof roadmapBoard>) => {
+    if (index === null) return null;
+    const filtering = ui.filter.trim() !== "";
+    const offRoadmap = board.notOnRoadmap.documents.filter((document) =>
+      matchedPaths.has(document.path),
+    );
+    const offByStage = new Map<string, PlanningDocument[]>();
+    for (const document of offRoadmap) {
+      const key = document.stage ?? "";
+      offByStage.set(key, [...(offByStage.get(key) ?? []), document]);
+    }
+    return (
+      <div className="space-y-2" data-testid="roadmap-view">
+        {board.sections.map((section) => {
+          const items = section.items.filter((item) =>
+            matchedPaths.has(item.target),
+          );
+          if (filtering && items.length === 0) return null;
+          const heading = section.heading;
+          return (
+            <section
+              key={section.line}
+              aria-label={`Milestone: ${heading ?? "Before the first heading"}`}
+              className="rounded-lg border border-slate-200 bg-slate-100/60 p-2 dark:border-slate-700 dark:bg-slate-800/40"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-sm font-semibold">
+                  {heading ?? "Before the first heading"}
+                </h2>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                  {section.stageCounts.map((entry) => (
+                    <span
+                      key={entry.stage ?? ""}
+                      className="rounded bg-white px-1 py-0.5 dark:bg-slate-700"
+                    >
+                      {stageCountLabel(entry)}
+                    </span>
+                  ))}
+                  <span>
+                    {section.openQuestionCount} open question
+                    {section.openQuestionCount === 1 ? "" : "s"}
+                  </span>
+                  <span>{section.blockedItemCount} blocked</span>
+                  {heading !== null && section.openQuestionCount > 0 && (
+                    <AppLink
+                      to={planningLink(quotedSectionFilter(heading), {
+                        path: questionsPagePath,
+                        roadmap: roadmaps.length >= 2 ? board.roadmap : null,
+                      })}
+                      className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                    >
+                      Answer {section.openQuestionCount} question
+                      {section.openQuestionCount === 1 ? "" : "s"} →
+                    </AppLink>
+                  )}
+                </div>
+              </div>
+              {section.scope !== null && (
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                  {section.scope}
+                </p>
+              )}
+              {section.items.length === 0 ? (
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  0 linked documents
+                </p>
+              ) : (
+                <ol className="mt-1 space-y-1">
+                  {items.map((item, at) => roadmapRow(item, at + 1, index))}
+                </ol>
+              )}
+            </section>
+          );
+        })}
+        <section className="rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+          <button
+            type="button"
+            aria-expanded={ui.offRoadmapOpen}
+            onClick={() =>
+              updateUi((current) => ({
+                ...current,
+                offRoadmapOpen: !current.offRoadmapOpen,
+              }))
+            }
+            className="flex w-full items-center gap-1 px-3 py-2 text-left text-sm font-semibold"
+          >
+            {ui.offRoadmapOpen ? "▾" : "▸"} Not on roadmap (
+            {board.notOnRoadmap.documents.length} doc
+            {board.notOnRoadmap.documents.length === 1 ? "" : "s"}
+            {board.notOnRoadmap.stageCounts.length > 0 && " — "}
+            {board.notOnRoadmap.stageCounts.map(stageCountLabel).join(" · ")})
+          </button>
+          {ui.offRoadmapOpen && (
+            <div className="space-y-1 border-t border-slate-200 p-2 dark:border-slate-700">
+              <button
+                type="button"
+                className="text-xs text-blue-700 hover:underline dark:text-blue-400"
+                onClick={() =>
+                  updateUi((current) => ({ ...current, view: "stage" }))
+                }
+              >
+                Switch to By stage
+              </button>
+              {board.notOnRoadmap.stageCounts.map((entry) => {
+                const key = entry.stage ?? "";
+                const documents = offByStage.get(key) ?? [];
+                const open = ui.offRoadmapStages.has(key);
+                return (
+                  <div key={key}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() =>
+                        updateUi((current) => {
+                          const next = new Set(current.offRoadmapStages);
+                          if (next.has(key)) next.delete(key);
+                          else next.add(key);
+                          return { ...current, offRoadmapStages: next };
+                        })
+                      }
+                      className="text-xs font-medium"
+                    >
+                      {open ? "▾" : "▸"} {entry.stage ?? "Missing stage"} (
+                      {documents.length}
+                      {filtering ? ` of ${entry.count}` : ""})
+                    </button>
+                    {open && (
+                      <div className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                        {documents.map((document) =>
+                          renderCard(document, index),
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  };
+
   const history =
     historyState?.key === historyKey ? historyState.history : null;
   const historyEvents = history?.events ?? [];
@@ -517,6 +814,65 @@ export const WorkPage: React.FC = () => {
                 {matchedCount} matching · {index.documents.length} in applied
                 snapshot
               </p>
+            )}
+            {index !== null && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div
+                  role="group"
+                  aria-label="Overview view"
+                  className="inline-flex overflow-hidden rounded-md border border-slate-300 dark:border-slate-600"
+                >
+                  {(
+                    [
+                      ["roadmap", "By roadmap"],
+                      ["stage", "By stage"],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={view === mode}
+                      disabled={mode === "roadmap" && roadmapBoard === null}
+                      onClick={() =>
+                        updateUi((current) => ({ ...current, view: mode }))
+                      }
+                      className={
+                        view === mode
+                          ? "bg-blue-600 px-2 py-1.5 font-medium text-white disabled:opacity-50"
+                          : "bg-white px-2 py-1.5 font-medium text-slate-700 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200"
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {roadmapBoard === null && (
+                  <span className="text-slate-500 dark:text-slate-400">
+                    No roadmap with linked sections is available.
+                  </span>
+                )}
+                {roadmaps.length >= 2 && chosenRoadmap !== null && (
+                  <label className="flex items-center gap-1">
+                    <span>Roadmap</span>
+                    <select
+                      value={chosenRoadmap}
+                      onChange={(event) =>
+                        updateUi((current) => ({
+                          ...current,
+                          roadmap: event.target.value,
+                        }))
+                      }
+                      className="rounded-md border border-slate-300 bg-white px-1 py-1 dark:border-slate-600 dark:bg-slate-800"
+                    >
+                      {roadmaps.map((roadmap) => (
+                        <option key={roadmap.path} value={roadmap.path}>
+                          {roadmap.path}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
             )}
             <label className="flex min-w-0 items-center gap-2 text-xs font-medium">
               <span>Filter Overview</span>
@@ -594,58 +950,67 @@ export const WorkPage: React.FC = () => {
             )}
           {unavailableMessage === null && index !== null && board !== null && (
             <>
-              <nav
-                aria-label="Stage count and jump summary"
-                className="mb-2 flex flex-wrap gap-1.5 text-[11px]"
-              >
-                {stageGroups.map((group) => {
-                  const count = filteredDocuments(group.documents).length;
-                  const text = `${group.label} ${count}${ui.filter.trim() ? `/${group.documents.length}` : ""}`;
-                  return group.terminal ? (
+              {view === "stage" && (
+                <nav
+                  aria-label="Stage count and jump summary"
+                  className="mb-2 flex flex-wrap gap-1.5 text-[11px]"
+                >
+                  {stageGroups.map((group) => {
+                    const count = filteredDocuments(group.documents).length;
+                    const text = `${group.label} ${count}${ui.filter.trim() ? `/${group.documents.length}` : ""}`;
+                    return group.terminal ? (
+                      <button
+                        key={group.key}
+                        type="button"
+                        onClick={() => {
+                          updateUi((current) => ({
+                            ...current,
+                            terminalOpen: true,
+                          }));
+                          requestAnimationFrame(() =>
+                            document.getElementById(group.id)?.scrollIntoView({
+                              block: "start",
+                            }),
+                          );
+                        }}
+                        className="rounded border border-slate-300 bg-white px-1.5 py-1 text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        {text}
+                      </button>
+                    ) : (
+                      <a
+                        key={group.key}
+                        href={`#${group.id}`}
+                        aria-label={`Jump to ${group.label}: ${count} matching of ${group.documents.length} applied documents`}
+                        className="rounded border border-slate-300 bg-white px-1.5 py-1 text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        {text}
+                      </a>
+                    );
+                  })}
+                  {stageGroups.some(
+                    (group) => !group.terminal && isCollapsed(group.key),
+                  ) && (
                     <button
-                      key={group.key}
                       type="button"
-                      onClick={() => {
+                      onClick={() =>
                         updateUi((current) => ({
                           ...current,
-                          terminalOpen: true,
-                        }));
-                        requestAnimationFrame(() =>
-                          document.getElementById(group.id)?.scrollIntoView({
-                            block: "start",
-                          }),
-                        );
-                      }}
+                          collapsedStages: new Set(),
+                          expandedStages: new Set(
+                            stageGroups
+                              .filter((group) => !group.terminal)
+                              .map((group) => group.key),
+                          ),
+                        }))
+                      }
                       className="rounded border border-slate-300 bg-white px-1.5 py-1 text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
                     >
-                      {text}
+                      Expand all active stages
                     </button>
-                  ) : (
-                    <a
-                      key={group.key}
-                      href={`#${group.id}`}
-                      aria-label={`Jump to ${group.label}: ${count} matching of ${group.documents.length} applied documents`}
-                      className="rounded border border-slate-300 bg-white px-1.5 py-1 text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
-                    >
-                      {text}
-                    </a>
-                  );
-                })}
-                {ui.collapsedStages.size > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateUi((current) => ({
-                        ...current,
-                        collapsedStages: new Set(),
-                      }))
-                    }
-                    className="rounded border border-slate-300 bg-white px-1.5 py-1 text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    Expand all active stages
-                  </button>
-                )}
-              </nav>
+                  )}
+                </nav>
+              )}
               {pendingUpdates && (
                 <p
                   className="mb-2 rounded bg-amber-50 px-2 py-1.5 text-xs text-amber-700 dark:bg-amber-950/50 dark:text-amber-100"
@@ -692,110 +1057,125 @@ export const WorkPage: React.FC = () => {
                   omissions.
                 </p>
               )}
-              <div className="space-y-1">
-                {stageGroups.map((group) => {
-                  const filtered = filteredDocuments(group.documents);
-                  if (group.terminal) {
+              {view === "roadmap" &&
+                roadmapBoard !== null &&
+                roadmapView(roadmapBoard)}
+              {view === "stage" && (
+                <div className="space-y-1">
+                  {stageGroups.map((group) => {
+                    const filtered = filteredDocuments(group.documents);
+                    if (group.terminal) {
+                      return (
+                        <section
+                          key={group.key}
+                          id={group.id}
+                          aria-label="Terminal/reference stage group"
+                          className="scroll-mt-2 rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
+                        >
+                          <button
+                            type="button"
+                            aria-expanded={ui.terminalOpen}
+                            onClick={() =>
+                              updateUi((current) => ({
+                                ...current,
+                                terminalOpen: !current.terminalOpen,
+                              }))
+                            }
+                            className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-semibold"
+                          >
+                            Terminal/reference
+                            <span className="text-xs font-normal text-slate-500 dark:text-slate-300">
+                              {filtered.length} matching ·{" "}
+                              {group.documents.length} applied ·{" "}
+                              {ui.terminalOpen ? "Hide" : "Show"}
+                            </span>
+                          </button>
+                          {ui.terminalOpen && (
+                            <div className="border-t border-slate-200 p-2 dark:border-slate-700">
+                              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                                {filtered.map((document) =>
+                                  renderCard(document, index),
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </section>
+                      );
+                    }
+                    const collapsed = isCollapsed(group.key);
                     return (
                       <section
                         key={group.key}
                         id={group.id}
-                        aria-label="Terminal/reference stage group"
-                        className="scroll-mt-2 rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
+                        aria-label={`${group.role}: ${group.label}`}
+                        className="scroll-mt-2"
                       >
-                        <button
-                          type="button"
-                          aria-expanded={ui.terminalOpen}
-                          onClick={() =>
-                            updateUi((current) => ({
-                              ...current,
-                              terminalOpen: !current.terminalOpen,
-                            }))
-                          }
-                          className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-semibold"
-                        >
-                          Terminal/reference
-                          <span className="text-xs font-normal text-slate-500 dark:text-slate-300">
-                            {filtered.length} matching ·{" "}
-                            {group.documents.length} applied ·{" "}
-                            {ui.terminalOpen ? "Hide" : "Show"}
-                          </span>
-                        </button>
-                        {ui.terminalOpen && (
-                          <div className="border-t border-slate-200 p-2 dark:border-slate-700">
-                            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
-                              {filtered.map((document) =>
-                                renderCard(document, index),
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label={`${collapsed ? "Expand" : "Collapse"} ${group.label} stage`}
+                              aria-expanded={!collapsed}
+                              aria-controls={`${group.id}-tiles`}
+                              onClick={() =>
+                                updateUi((current) => {
+                                  const collapsedStages = new Set(
+                                    current.collapsedStages,
+                                  );
+                                  const expandedStages = new Set(
+                                    current.expandedStages,
+                                  );
+                                  const target = summaryFirst
+                                    ? expandedStages
+                                    : collapsedStages;
+                                  if (target.has(group.key))
+                                    target.delete(group.key);
+                                  else target.add(group.key);
+                                  return {
+                                    ...current,
+                                    collapsedStages,
+                                    expandedStages,
+                                  };
+                                })
+                              }
+                              className="shrink-0 rounded p-0.5 text-slate-600 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-slate-300 dark:hover:bg-slate-700"
+                            >
+                              {collapsed ? (
+                                <ChevronRight size={16} aria-hidden="true" />
+                              ) : (
+                                <ChevronDown size={16} aria-hidden="true" />
                               )}
-                            </div>
+                            </button>
+                            <h2 className="min-w-0 break-words text-sm font-semibold">
+                              {group.label}
+                            </h2>
                           </div>
-                        )}
+                          <span className="shrink-0 text-[10px] text-slate-500 dark:text-slate-300">
+                            {group.role} · {filtered.length}
+                            {ui.filter.trim()
+                              ? ` of ${group.documents.length}`
+                              : ""}
+                          </span>
+                        </div>
+                        <div
+                          id={`${group.id}-tiles`}
+                          hidden={collapsed}
+                          className={
+                            collapsed
+                              ? undefined
+                              : "grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
+                          }
+                        >
+                          {!collapsed &&
+                            filtered.map((document) =>
+                              renderCard(document, index),
+                            )}
+                        </div>
                       </section>
                     );
-                  }
-                  const collapsed = ui.collapsedStages.has(group.key);
-                  return (
-                    <section
-                      key={group.key}
-                      id={group.id}
-                      aria-label={`${group.role}: ${group.label}`}
-                      className="scroll-mt-2"
-                    >
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-1">
-                          <button
-                            type="button"
-                            aria-label={`${collapsed ? "Expand" : "Collapse"} ${group.label} stage`}
-                            aria-expanded={!collapsed}
-                            aria-controls={`${group.id}-tiles`}
-                            onClick={() =>
-                              updateUi((current) => {
-                                const collapsedStages = new Set(
-                                  current.collapsedStages,
-                                );
-                                if (collapsedStages.has(group.key))
-                                  collapsedStages.delete(group.key);
-                                else collapsedStages.add(group.key);
-                                return { ...current, collapsedStages };
-                              })
-                            }
-                            className="shrink-0 rounded p-0.5 text-slate-600 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-slate-300 dark:hover:bg-slate-700"
-                          >
-                            {collapsed ? (
-                              <ChevronRight size={16} aria-hidden="true" />
-                            ) : (
-                              <ChevronDown size={16} aria-hidden="true" />
-                            )}
-                          </button>
-                          <h2 className="min-w-0 break-words text-sm font-semibold">
-                            {group.label}
-                          </h2>
-                        </div>
-                        <span className="shrink-0 text-[10px] text-slate-500 dark:text-slate-300">
-                          {group.role} · {filtered.length}
-                          {ui.filter.trim()
-                            ? ` of ${group.documents.length}`
-                            : ""}
-                        </span>
-                      </div>
-                      <div
-                        id={`${group.id}-tiles`}
-                        hidden={collapsed}
-                        className={
-                          collapsed
-                            ? undefined
-                            : "grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
-                        }
-                      >
-                        {!collapsed &&
-                          filtered.map((document) =>
-                            renderCard(document, index),
-                          )}
-                      </div>
-                    </section>
-                  );
-                })}
-              </div>
+                  })}
+                </div>
+              )}
               {ui.filter.trim() !== "" && matchedCount === 0 && (
                 <p
                   className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-800"
