@@ -2,9 +2,9 @@
 title: "Roadmap-first Overview and milestone context in Questions — implementation plan"
 date: 2026-12-12
 status: accepted
-stage: DECIDED
+stage: BUILT
 planning-actions: none
-next: "Implement Task t1 (section: filter term in vantage-md and vantage-check), then Tasks t2–t3 (Overview By-roadmap/By-stage and Questions milestone context)"
+next: "Graduate the built Overview and Questions roadmap contract into docs/reference/work-overview.md and userguide/guides/planning.md, then retire this implementation plan"
 tags: [planning, plan, filter, vantage-check, viewer, roadmap]
 depends-on:
   - roadmap-milestones-and-overview.md
@@ -12,7 +12,7 @@ depends-on:
 
 # Roadmap-first Overview and milestone context in Questions — implementation plan
 
-**Status:** 2026-12-12. Accepted design, ready for implementation. Section scanning and `deriveRoadmapBoard` ([§2](roadmap-milestones-and-overview.md#2-roadmap-sections-and-honest-progress)) landed in `35216872` (`packages/vantage-md/src/planning/scan.ts`, `sections.ts`, `work.ts`, `index.ts`, and `frontend/src/lib/roadmapBoard.test.ts`); Task `t1` (`section:` filter term, [§3](roadmap-milestones-and-overview.md#3-the-section-filter-term)) is next.
+**Status:** 2026-12-12. Built. All four pieces of the design have landed on trunk: section scanning and `deriveRoadmapBoard` ([§2](roadmap-milestones-and-overview.md#2-roadmap-sections-and-honest-progress)) in `35216872`, Task `t1` (`section:` filter term, [§3](roadmap-milestones-and-overview.md#3-the-section-filter-term)) in `9487117b`, Task `t2` (roadmap-first Overview and summary-first By-stage mode, [§4](roadmap-milestones-and-overview.md#4-overview-workpage-behavior)) in `e37f5d48`, and Task `t3` (Questions milestone grouping, live progress, and section focus, [§5](roadmap-milestones-and-overview.md#5-questions-planningpage-roadmap-context)) in `d31332f8`. Only graduating the built contract into `docs/reference/work-overview.md` and `userguide/guides/planning.md` and retiring this plan (Task `t4`) remains.
 **Design:** [`roadmap-milestones-and-overview.md`](roadmap-milestones-and-overview.md) (approved 2026-12-07; zero open questions).
 
 Precedence: the design wins on behavior, the tree wins on fact (cosmetic drift only), and this file is advice. Never twist the code to match the plan.
@@ -56,9 +56,9 @@ Quoted from [`roadmap-milestones-and-overview.md`](roadmap-milestones-and-overvi
 
 ## Tasks
 
-Order: **`t1` → `t2`, `t3`.** Tasks `t2` and `t3` touch disjoint UI pages (`WorkPage.tsx` vs `PlanningPage.tsx`) and can land in either order once `t1` is merged.
+Order: **`t1` → `t2`, `t3` → `t4`.** Tasks `t1`–`t3` are built on trunk (`9487117b`, `e37f5d48`, `d31332f8`); only Task `t4` (reference graduation and plan retirement) remains.
 
-### Task t1: Add section: filter term to planning filter grammar and vantage-check index
+### Task t1: Add section: filter term to planning filter grammar and vantage-check index (built in `9487117b`)
 
 - **After:** none
 - **Seat:** build
@@ -71,7 +71,7 @@ Order: **`t1` → `t2`, `t3`.** Tasks `t2` and `t3` touch disjoint UI pages (`Wo
 
 Implements [§3 of the design](roadmap-milestones-and-overview.md#3-the-section-filter-term). Out of scope: `scan.ts` section scope parsing (already landed in `35216872`), `WorkPage.tsx` (`t2`), and `PlanningPage.tsx` (`t3`).
 
-### Task t2: Build roadmap-first Overview and summary-first By-stage mode
+### Task t2: Build roadmap-first Overview and summary-first By-stage mode (built in `e37f5d48`)
 
 - **After:** t1
 - **Seat:** build
@@ -83,7 +83,7 @@ Implements [§3 of the design](roadmap-milestones-and-overview.md#3-the-section-
 
 Implements [§4 of the design](roadmap-milestones-and-overview.md#4-overview-workpage-behavior).
 
-### Task t3: Show milestone grouping and live progress headers in Questions
+### Task t3: Show milestone grouping and live progress headers in Questions (built in `d31332f8`)
 
 - **After:** t1
 - **Seat:** build
@@ -93,3 +93,13 @@ Implements [§4 of the design](roadmap-milestones-and-overview.md#4-overview-wor
   - **c2:** Each milestone header offers a **Focus section** toggle that sets or clears `section:"<heading>"` in the Filter box, and an active `section:` filter shows the focused section and remaining count with a one-click clear, covered by unit tests in `frontend/src/pages/PlanningPage.test.tsx`.
 
 Implements [§5 of the design](roadmap-milestones-and-overview.md#5-questions-planningpage-roadmap-context).
+
+### Task t4: Graduate built Overview and Questions roadmap contract into reference docs and retire this plan
+
+- **After:** t1, t2, t3 (all landed)
+- **Seat:** docs
+- **Paths:** `docs/reference/work-overview.md`, `userguide/guides/planning.md`, `docs/design/roadmap-milestones-and-overview.md`, `docs/design/roadmap-milestones-and-overview-plan.md`, `roadmap.md`
+- **Criteria:**
+  - **c1:** `docs/reference/work-overview.md` documents the built **By roadmap** / **By stage** Overview contract, `deriveRoadmapBoard`, `SUMMARY_FIRST_THRESHOLD = 40`, and **Not on roadmap** disclosure, and `userguide/guides/planning.md` documents Overview's roadmap mode and Questions' milestone grouping / **Focus section**.
+  - **c2:** `docs/design/roadmap-milestones-and-overview.md` is marked `stage: GRADUATED` pointing to the graduated reference sections, `docs/design/roadmap-milestones-and-overview-plan.md` is retired, and `roadmap.md` removes the completed entry and dead plan link.
+  - **c3:** `vantage-check` passes with zero errors on all touched Markdown files.

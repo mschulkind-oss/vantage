@@ -1,15 +1,25 @@
 ---
 title: "Roadmap-first Overview and milestone context in Questions"
 status: accepted
-stage: DECIDED
-next: "Implement roadmap sections, section: filter, roadmap-first Overview, and Questions milestone context"
+stage: BUILT
+next: "Graduate the built Overview and Questions roadmap contract into docs/reference/work-overview.md and userguide/guides/planning.md, then retire docs/design/roadmap-milestones-and-overview-plan.md"
 tags: [planning, viewer, roadmap, milestones]
 summary: "Reshapes Overview around flat ## roadmap milestones with click-to-filter into Questions, adds a section: filter term, makes large By-stage boards open summary-first, and shows milestone progress in Questions."
 ---
 
 # Roadmap-first Overview and milestone context in Questions
 
-**Status:** 2026-12-07. Accepted design promoted from [Large collections and roadmap milestones in Work](../brainstorm/overview-at-scale.md); queued for implementation.
+**Status:** 2026-12-12. Built on trunk across four commits: section scanning and
+`deriveRoadmapBoard` ([§2](#2-roadmap-sections-and-honest-progress)) in
+`35216872`, the `section:` filter term in `vantage-md` and `vantage-check index`
+([§3](#3-the-section-filter-term)) in `9487117b`, roadmap-first Overview and
+summary-first **By stage** ([§4](#4-overview-workpage-behavior)) in `e37f5d48`,
+and milestone grouping, live progress headers, and **Focus section** in
+Questions ([§5](#5-questions-planningpage-roadmap-context)) in `d31332f8`.
+Originally accepted 2026-12-07 from [Large collections and roadmap milestones in
+Work](../brainstorm/overview-at-scale.md); ready to graduate into
+[Work overview](../reference/work-overview.md) and
+[Planning Documents](../../userguide/guides/planning.md).
 
 > **In short.** Overview becomes roadmap-first — showing flat `##` roadmap
 > milestones, their scope lines, honest saved-stage and blocker breakdowns, and
