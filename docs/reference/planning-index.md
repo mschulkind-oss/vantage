@@ -14,6 +14,7 @@ covers:
   - frontend/src/planningScan/
   - frontend/src/stores/usePlanningStore.ts
   - frontend/src/pages/PlanningPage.tsx
+  - frontend/src/pages/PlanningMotionPage.tsx
   - frontend/src/pages/ViewerPage.tsx
   - frontend/src/components/AppShell.tsx
   - frontend/src/components/MarkdownViewer.tsx
@@ -25,6 +26,8 @@ covers:
   - frontend/src/hooks/useKeyboardShortcuts.ts
   - frontend/src/hooks/useShellPage.ts
   - frontend/src/lib/planning*
+  - frontend/src/lib/copyCardForCollapse.ts
+  - frontend/src/lib/forcedMotion.ts
   - frontend/src/lib/headerFit.ts
   - frontend/src/lib/preferences.ts
   - frontend/src/lib/warmMarkdown.ts
@@ -1253,7 +1256,19 @@ with it, while its top and everything above it stay where they are on screen.
 The green grows to a soft tint and stays; it never peaks and fades back.
 Answered rows retain the same tint when a layout lists or remounts them.
 The main app has this one fixed transition, with no user setting or URL override.
-The read-only animation inspector can compare alternatives without changing it.
+The read-only animation inspector at `/.vantage/planning-motion`
+([`PlanningMotionPage.tsx`](../../frontend/src/pages/PlanningMotionPage.tsx))
+can compare alternatives without changing it: it renders the page's own
+`PlanningQuestionCard` and `AnsweredRow` from scanner-cut fixtures
+([`planningMotionFixture.ts`](../../frontend/src/lib/planningMotionFixture.ts))
+on an `inert` stage, captures their real `Animation` objects in a layout effect,
+and writes no reviews. Frame 0 is the original question and frame 1 begins the
+production effects; **Play from start** runs on the browser's native animation
+clock, stepping at 60 fps pauses, backward seeks rebuild finished effects, and
+`?t=<ms>` (`?t=before` for frame 0) opens paused on that clock.
+`ForcedMotion` ([`forcedMotion.ts`](../../frontend/src/lib/forcedMotion.ts)) is
+`true` inside the inspector and `false` elsewhere so the preview can show
+full-motion frames on demand without changing the system preference.
 
 A noninteractive copy of the already-painted card carries the text during the
 collapse; it is hidden from assistive navigation and owns no review handlers or
