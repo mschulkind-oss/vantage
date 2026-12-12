@@ -1,10 +1,9 @@
 ---
 title: "Always-on review for planning questions — implementation plan"
 status: accepted
-stage: DECIDED
+stage: BUILT
 planning-actions: none
 depends-on: planning-review-actions.md
-next: "Task s1: rewrite the headline anchor to prove the title block at its own line, tests first"
 ---
 
 # Always-on review for planning questions: implementation plan
