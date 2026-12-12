@@ -6,15 +6,25 @@ The order is the one thing this file holds that no other document can. Each entr
 
 ---
 
-## 📦 Up Next
+## 0.8.0 — Planning Index & Question State
+
+Ship 0.8.0 with forward-compatible notation, real scale measurements, and reliable planning question and answer state.
 
 1. [Forward-compatible notation for 0.8.0](docs/design/checker-version-skew.md), next, because 0.8.0 is tagged next and the author's agent instructions outside this repository still teach the old question names until [their owner updates them](docs/design/checker-version-skew-plan.md#hand-off-agent-instructions-outside-this-repository). Once the tag is out, the design graduates into a reference.
 
 2. [Measuring the planning index at scale](docs/design/planning-index-measurement.md), ahead of the rest, because 0.8.0 is the first release to carry the index and it has not been measured at scale.
 
-3. [Document evidence for recorded answers](docs/design/answer-publication.md#OQ-AP1), before changing how an agent reply affects what the user owes, because an acknowledgment can currently turn an already-given answer back into work owed by the user. Ownership repairs and explicit review actions do not choose that reply-outcome contract.
+3. [Remaining planning reader-state handling](docs/design/planning-question-state.md), ahead of broader refresh changes, because a reader must know whether the answer and the text on screen concern the same decision.
 
-4. [A semantic-token vocabulary](docs/design/color-themes.md#9-follow-ups), before any component moves, because every PR after the first is a mapping onto its names.
+4. [Document evidence for recorded answers](docs/design/answer-publication.md#OQ-AP1), before changing how an agent reply affects what the user owes, because an acknowledgment can currently turn an already-given answer back into work owed by the user. Ownership repairs and explicit review actions do not choose that reply-outcome contract.
+
+---
+
+## Color Themes & Contrast
+
+Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps, then settle the semantic-token vocabulary.
+
+1. [A semantic-token vocabulary](docs/design/color-themes.md#9-follow-ups), before any component moves, because every PR after the first is a mapping onto its names.
 
    [`OQ-CT1`](docs/design/color-themes.md#decision-ledger) rules semantic tokens in as the layer above the color ramps — `--surface`, `--text-muted`, each defined over a ramp step — as a series of its own, one area of the app per PR so each diff stays reviewable.
 
@@ -22,7 +32,7 @@ The order is the one thing this file holds that no other document can. Each entr
 
    Themes written against today's contract keep working through the migration, because a token is defined in terms of the ramps rather than instead of them ([`color-themes.md` §5](docs/design/color-themes.md#5-why-runtime-variables-now-and-not-a-semantic-token-migration)).
 
-5. [The rest of the app's accent glyphs onto per-mode ink](frontend/src/lib/contrast.ts), because each is unreadable in one mode and no guard can catch it.
+2. [The rest of the app's accent glyphs onto per-mode ink](frontend/src/lib/contrast.ts), because each is unreadable in one mode and no guard can catch it.
 
    A handful of glyphs are painted in one accent shade for both modes, so each is chosen against one surface and unreadable on the other. Measured by the contrast guard, worst first: the folder icon for a directory containing changes and [`StarButton`](frontend/src/components/StarButton.tsx)'s star are `text-amber-400` at **1.57:1** on the light chrome, collapsed folder icons are `text-blue-400` at 2.41:1, four check marks are `text-green-500` at 2.02:1, [`RecentsPage`](frontend/src/pages/RecentsPage.tsx)'s untracked marker is `text-amber-500` at 1.95:1, and two spinners are `text-blue-600` at 2.79:1 on the dark panel.
 
@@ -30,7 +40,7 @@ The order is the one thing this file holds that no other document can. Each entr
 
    It changes the built-in look in a dozen small places at once, which is [`OQ-CT2`](docs/design/color-themes.md#decision-ledger)'s shape rather than a fix to fold into something else: a PR of its own, before/after in both modes. The guard's skip list is the work list, and each site's target ratio is in its output.
 
-6. [The review UI's literal colors onto the ramps](docs/design/color-themes.md#7-what-is-not-themed-yet), as a PR of its own, because it shifts the built-in look.
+3. [The review UI's literal colors onto the ramps](docs/design/color-themes.md#7-what-is-not-themed-yet), as a PR of its own, because it shifts the built-in look.
 
    About 300 fixed colors in [`frontend/src/index.css`](frontend/src/index.css) — comment highlights, the inline comment cards, their hover and outdated states — ignore every color theme, so under a dark theme whose surfaces are not Tailwind's slate they are the parts that look wrong. [`OQ-CT2`](docs/design/color-themes.md#decision-ledger) rules the conversion in and accepts what it costs.
 
@@ -40,9 +50,29 @@ The order is the one thing this file holds that no other document can. Each entr
 
 ---
 
-## 🔒 Open Threads
+## Agent Onboarding
 
-1. TypeScript 7, blocked until [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint/releases) supports it, because the lint gate cannot run without it.
+Turn the first review payload into proactive agent setup via `vantage-check` so authoring conventions stick across future documents.
+
+1. [Bootstrapping an agent: the one channel we get](docs/design/agent-bootstrap.md), needs a fresh design pass before implementation, because `pypi-distribution`, `vantage-check index`, and planning workflows have all shipped since the sketch was written.
+
+---
+
+## Reliability, Performance & Toolchain
+
+Close known reference-vs-code defects, settle the background activity-scan questions, fix intermittent e2e failures, and track external toolchain blocks.
+
+1. [Defects found verifying seven references](docs/design/as-built-defects.md), already decided, because each entry is a concrete mismatch between a graduated reference and the current code.
+
+2. [Background activity-scan efficiency](docs/design/activity-scan-efficiency.md), to settle whether the 30-second timer survives and what `last_activity` means after the bounded warm.
+
+3. Two intermittent end-to-end failures `just e2e` showed on 2026-11-20, neither from the freshness work:
+   - [`renamed_folder.spec.ts`](frontend/e2e/renamed_folder.spec.ts) _follows a document in review with its comments, the one being written, and the reader's place_ failed in the full parallel suite: the page was still at the old address when the 5 s wait ended. Run alone, serially, it passes every time, at `7a464072` and after.
+   - [`toc.spec.ts`](frontend/e2e/toc.spec.ts) _recalculates the active heading when full width changes the layout_ failed twice in the full parallel suite that day, and passes run alone, serially.
+
+   An intermittent failure is a defect: each needs its cause found, not a retry.
+
+4. TypeScript 7, blocked until [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint/releases) supports it, because the lint gate cannot run without it.
 
    TypeScript **7.0.2 is `latest` on npm**, so this is a major version behind current stable rather than a preview we are avoiding.
 
@@ -64,13 +94,3 @@ The order is the one thing this file holds that no other document can. Each entr
    Dependabot ignores `typescript` 7.x in [`.github/dependabot.yml`](.github/dependabot.yml) with this reasoning inline, so the weekly PR does not reappear. Lift the ignore, this entry, and the `typescript-5` alias floor together.
 
    **Watch:** [typescript-eslint releases](https://github.com/typescript-eslint/typescript-eslint/releases).
-
-## Candidate work
-
-1. [Remaining planning reader-state handling](docs/design/planning-question-state.md) — make the remaining source-state and freshness distinctions visible before broader refresh changes, because a reader must know whether the answer and the text on screen concern the same decision.
-
-2. Two intermittent end-to-end failures `just e2e` showed on 2026-11-20, neither from the freshness work:
-   - [`renamed_folder.spec.ts`](frontend/e2e/renamed_folder.spec.ts) _follows a document in review with its comments, the one being written, and the reader's place_ failed in the full parallel suite: the page was still at the old address when the 5 s wait ended. Run alone, serially, it passes every time, at `7a464072` and after.
-   - [`toc.spec.ts`](frontend/e2e/toc.spec.ts) _recalculates the active heading when full width changes the layout_ failed twice in the full parallel suite that day, and passes run alone, serially.
-
-   An intermittent failure is a defect: each needs its cause found, not a retry.
