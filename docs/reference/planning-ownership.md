@@ -15,24 +15,25 @@ covers:
   - frontend/src/lib/selectionAnchor.ts
   - frontend/src/hooks/usePlanningReviews.ts
   - frontend/src/hooks/useLegacyAutoBind.ts
+  - frontend/src/components/PlanningQuestionCard.tsx
   - frontend/src/components/PlanningUnresolved.tsx
   - frontend/src/components/PlanningUpdates.tsx
   - frontend/src/components/PlanningLifecycleBanner.tsx
   - frontend/src/lib/coherentReadings.ts
   - frontend/src/hooks/useLingering.ts
 tags: [planning, review, comments, ownership, sessions]
-summary: "What is built of the planning question-state and review-action designs: comments bound to questions by directive id with scanner proof, the evidence pair, editing sessions with server-held restore, deleted ids, Update and reconcile, and selection anchors — with the HTTP contract and the parts that are not built."
+summary: "The built contract for planning question ownership, editing sessions, explicit deletion, Update and reconcile, and selection anchors — with the HTTP contract and the parts of the question-state design that are not built."
 ---
 
 # Planning question ownership, editing sessions and updates
 
 This is the maintained reference for what the code does. The reasoning and the
-full proposal stay in [planning-question-state.md](../design/planning-question-state.md)
-and [planning-review-actions.md](../design/planning-review-actions.md); where
-they and this page disagree about built behavior, this page wins, and
-[§9](#9-not-built) lists what those designs still hold that is not built. The
-page around all of this is [planning-index.md §6](./planning-index.md#6-the-planning-page);
-the comment box's autosave is [comment-autosave.md](./comment-autosave.md).
+unbuilt parts of question-state stay in
+[planning-question-state.md](../design/planning-question-state.md); where it
+and this page disagree about built behavior, this page wins, and
+[§9](#9-not-built) lists what remains unbuilt. The page around all of this is
+[planning-index.md §6](./planning-index.md#6-the-planning-page); the comment
+box's autosave is [comment-autosave.md](./comment-autosave.md).
 
 ## 1. The one rule
 
@@ -337,7 +338,10 @@ root_text_version?, covers}]`, derived on every save: `current` (the reply
 [commentAutosave.ts](../../frontend/src/lib/commentAutosave.ts)): begin is
 retried on one session id; Escape or × on a changed box asks **Restore what you
 opened?** (or **Discard this new answer?**, naming the reply count), focused on
-Keep editing; Ctrl+Enter, Close and an unchanged box finish. "Unchanged" means
+Keep editing; Ctrl+Enter, Close and an unchanged box finish. Escape within an
+open confirmation returns to editing without cascading, and clicking outside
+dismisses it without undoing anything. Blanking an existing answer is a text
+edit rather than deletion, so Escape offers **Restore**. "Unchanged" means
 nothing typed differently **and** no write sent in the session. A failed restore
 retries from 1 s doubling to 30 s, offers only Retry now and Copy text, and
 survives the popover in a registry; 404 keeps the text; 409 shows the three texts
@@ -349,10 +353,40 @@ write.
 ## 7. Deleting an answer
 
 `deleted_ids` on the review is the durable deletion record: `DELETE` adds the id
-before persisting, even when the comment is missing (the response stays 404),
-and a create or update for a recorded id is refused with 404 and writes nothing.
-Entries never expire. The card's **Delete** names the replies, focuses Keep
-answer, retries until the server confirms and holds the leave guard. Outside
+before persisting under the per-document lock, even when the comment is missing
+(creating a review holding only the record when none exists; the response stays
+`404`), and a create or update for a recorded id is refused with `404` and
+writes nothing. Entries never expire and travel with the review on document
+move. `404` rather than `410` is deliberate: the shipped gone-detection in
+[commentAutosave.ts](../../frontend/src/lib/commentAutosave.ts) recognizes only
+`404`, so pre-change and current clients alike stop retrying on the existing
+gone path (Copy text / Post as new, which always mints a fresh id) and never
+resurrect a deleted id.
+
+Every explicit **Delete** entry point runs one deletion intent per
+`(repository base, document path, comment id)`: it retires any local autosave
+controller for that key (cancels timers, drops queued creates and updates, and
+suppresses late callbacks), waits behind any in-flight request to preserve the
+one-writer rule, and sends `DELETE` through `removeComment(target, id)` with the
+fixed repository base (never `deleteCommentFrom`). A 2xx or `404` completes the
+intent, removes the row, and recomputes waiting state from the remaining
+comments; Markdown directives and planning metadata are never edited.
+
+Transient failures (network, 5xx, timeout) retry indefinitely (1 s doubling to
+30 s, one in flight), showing *Delete failed — retrying in Ns* and **Retry now**.
+Permanent failures (401/403, 400, document gone) stop retrying, restore the row
+with Edit and Delete and the server's reason, and never discard local text until
+the server confirms deletion. A pending delete registers in the leave-guard
+registry and survives component unmount and SPA navigation; on full reload or
+tab close the browser leave prompt fires, and leaving anyway drops the in-memory
+intent (no persisted delete intent is kept, so the row may reappear on return to
+be deleted again).
+
+Deleting a root removes its whole thread (replies and reactions included; there
+is no reply-only deletion and no cross-document effect), naming the reply count
+and focusing **Keep answer**. Save is flush-and-finish, not publication:
+autosave still publishes nonempty text, so Delete prevents future copying and
+reading and cannot recall text already read by another tab or agent. Outside
 click, navigation and Close keep the text.
 
 ## 8. Update, reconcile and selection anchors
@@ -441,15 +475,28 @@ What triggers a reconcile:
   cards and counts keep their last values
   ([OQ-FS3](#why-its-this-way)). There is no _Reload
   from server_ button and no _Unknown_ pill.
-- **Selection anchors.** A settled selection (mouse-up, or a keyboard selection
-  quiet for 300 ms) of at least 3 characters inside one question's unit offers
-  **Comment on selection**; it opens the answer box on that anchor. A headline
-  selection is carried onto the hidden title block and accepted wherever the
-  scan's `blockLines` proves that block's hash inside the question's unit, at
-  any line, so the anchor equals the one made from the document. When no block
-  proves it, only **Open document** is offered. The leaning aside never
-  anchors, by design: its text is the directive's `leaning=` attribute and no
-  block holds it, so it offers only **Open document** and creates no comment.
+- **Selection anchors.** Review on a planning card is a scoped capability, not
+  global review mode: the card uses the shared
+  [selectionAnchor.ts](../../frontend/src/lib/selectionAnchor.ts) helper on its
+  own container and listener without touching the global review store's
+  viewed-document state, and draws no inline highlights inside cards. A settled
+  selection (mouse-up, or a keyboard selection quiet for 300 ms) of at least 3
+  characters with both endpoints inside one question's unit offers **Comment on
+  selection**; a selection touching anything outside the unit (another card,
+  controls, a hidden sibling) is ignored rather than clipped. The captured
+  anchor survives focus moving to the button (which collapses the browser
+  selection) until activated or discarded (a new settled selection, a collapsing
+  click inside the unit, card collapse, or Escape while focused); plain copying
+  never opens a box, and the button is hidden while a box is open on the card.
+  A headline selection is carried onto the hidden title block and accepted
+  wherever the scan's `blockLines` proves that block's hash inside the
+  question's unit, at any line, so the anchor equals the one made from the
+  document. When no block proves it, only **Open document** is offered. The
+  leaning aside never anchors, by design: its text is the directive's `leaning=`
+  attribute and no block holds it, so it offers only **Open document** and
+  creates no comment. Selection comments use the same fixed review target and
+  durable question binding ([§4](#4-ownership)) as whole-block answers; the
+  selection anchor is quote evidence, not independent proof of ownership.
 
 ## 9. Not built
 
@@ -483,6 +530,8 @@ These stay in the designs; none is claimed above.
 | Page ownership, groups, filters, live card status | `questionOwnership.test.ts` (`ownershipMap`, `lifecycleFor`); `ownership under a filter` and status band tests in `PlanningPage.test.tsx` |
 | Session client                  | `commentSession.test.ts`, `CommentSessionViews.test.tsx`, `CommentSessionLifecycle.test.tsx`                                                                                                                           |
 | Update guard and reconcile      | `usePlanningReviews.test.ts`, `PlanningPage.test.tsx` (`Update's verification read, the offline line and the reply guard`)                                                                                                                       |
+| Deletion record and Delete      | `TestDeleteCommentRecordsIdSoLateWritesAreRefused`, `TestReviewCommentDeleteOfMissingIDRecordsItAnd404s`, `TestMoveCarriesDeletedIDs`; `PlanningQuestionCard.test.tsx`                                                                          |
+| Selection anchors               | `selectionAnchor.test.ts`, `PlanningQuestionCard.test.tsx`                                                                                                                                                                                        |
 
 The real-scanner Go tests run `bun packages/vantage-check/src/main.ts` and skip
 where `bun` is missing.
@@ -493,6 +542,9 @@ Rulings a maintainer reading only the sections above might undo on purpose.
 
 | ID | Ruling | Where it holds |
 | :--- | :--- | :--- |
+| D1 | Selecting words of a question on the planning page offers **Comment on selection** without toggling review mode or opening the document; the leaning aside never anchors because its text is the directive's `leaning=` attribute with no source block, so it offers **Open document** only | [§8](#8-update-reconcile-and-selection-anchors) |
+| D2 | Every stored answer is removable from the card with an explicit **Delete**, independent of empty-text behavior, backed by the durable `deleted_ids` record so late creates cannot resurrect it | [§7](#7-deleting-an-answer) |
+| OQ-PRA1 | Escape and × offer to undo this editing session (discard a new answer, or restore an existing answer's opening text without deleting its thread or replies); Save keeps the edits, and deleting an existing thread is always a separate explicit **Delete** action | [§6](#6-editing-sessions) |
 | OQ-FS1 | **Update** lays the page out from the data in hand at once and verifies afterwards; the layout never waits for the server. Pushes keep held data within milliseconds of the server, so the verification is a backstop | [§8](#8-update-reconcile-and-selection-anchors) |
 | OQ-FS2 | Comments no question owns, and notes, are a section group, **Comments without a question (N)**, among the page's sections — never a header control. It is drawn last, after _Maintenance_, because it can appear after the layout is painted and nothing painted may move | [§4.3](#43-how-the-page-reads-ownership) |
 | OQ-FS3 | While offline, cards and counts keep their last values under one header line that dates them; no card goes blank or reads _Unknown_ | [§8](#8-update-reconcile-and-selection-anchors) |
