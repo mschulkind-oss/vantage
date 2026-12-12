@@ -1139,7 +1139,7 @@ describe("the project index scans", () => {
         roadmap.path.startsWith("frontend/e2e/fixtures/"),
       ),
     ).toEqual([]);
-  }, 15_000);
+  }, 60_000);
 });
 
 /* ------------------------------------------------------------------ *

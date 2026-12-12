@@ -409,6 +409,12 @@ with_paths() {
     "$@"
 }
 
+# The checks below run side by side, and vitest sizes its worker pool to every
+# core by default, so two vitest runs on a loaded many-core host starve each
+# other and time out. Cap each run's pool; a caller may set its own.
+VITEST_MAX_WORKERS=${VITEST_MAX_WORKERS:-4}
+export VITEST_MAX_WORKERS
+
 started=$(date +%s)
 count=$(printf '%s\n' "$staged" | wc -l | tr -d ' ')
 
@@ -495,7 +501,7 @@ job_tsc() {
 # of its own, so its sources are tested here too, through the source alias.
 job_vitest_frontend() {
     if has vitest:all; then
-        (cd frontend && npx vitest run)
+        (cd frontend && npx vitest run --testTimeout=30000)
         return
     fi
     _args=$(
@@ -508,7 +514,7 @@ job_vitest_frontend() {
         echo "no test reads the staged files"
         return 0
     fi
-    cd frontend && with_paths "$_args" npx vitest related --run
+    cd frontend && with_paths "$_args" npx vitest related --run --testTimeout=30000
 }
 
 job_script() {
