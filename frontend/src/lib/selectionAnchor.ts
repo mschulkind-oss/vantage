@@ -209,9 +209,10 @@ function domPosition(
  * question's bold title, which the card keeps, hidden, in the rendered
  * question (`title`), inside the block `line` of the document. So the
  * selection is carried onto those words and anchored in that block, and kept
- * only where the document's scan proves the result: the block starts at
- * `line` (the question's own line, from the scan) and its text hash is one the
- * scan holds at exactly that line (`blockLines`). `null` where any of that
+ * only where the document's scan proves the result: the block starts at or
+ * after `line` (the question's own line, from the scan; inside its unit, so the
+ * title block may sit below it) and its text hash is one the scan holds at
+ * exactly the block's own line (`blockLines`). `null` where any of that
  * does not hold, and the card then offers Open document and no anchor.
  */
 export function anchorFromHeadline(
@@ -231,9 +232,9 @@ export function anchorFromHeadline(
     return null;
   }
   const host = resolveAnchorBlock(body, title);
-  if (host === null || Number(host.getAttribute("data-source-line")) !== line) {
-    return null;
-  }
+  if (host === null) return null;
+  const hostLine = Number(host.getAttribute("data-source-line"));
+  if (!Number.isFinite(hostLine) || hostLine < line) return null;
   const marked = (text: Text) =>
     text.parentElement?.closest("[aria-hidden]") != null;
   const mine = textNodesOf(headline, marked);
@@ -256,14 +257,15 @@ export function anchorFromHeadline(
   const rect = range.getBoundingClientRect();
   const provenAt = (hash: string) =>
     Object.hasOwn(blockLines, hash) ? blockLines[hash] : undefined;
-  if (provenAt(got.anchor.block_text_hash) === line) return { ...got, rect };
+  if (provenAt(got.anchor.block_text_hash) === hostLine)
+    return { ...got, rect };
   // The card empties the status marker that opens the title's block, so the
   // block's text lacks it where the document has it: put it back, shifting
   // the offset by the words it adds, and accept only what the scan holds.
   const lead = stripBlockText(marker);
   if (lead === "") return null;
   const withMarker = hashBlockText(`${marker} ${blockVisibleText(host)}`);
-  if (provenAt(withMarker) !== line) return null;
+  if (provenAt(withMarker) !== hostLine) return null;
   return {
     ...got,
     rect,

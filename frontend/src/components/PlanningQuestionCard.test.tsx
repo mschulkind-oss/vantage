@@ -2019,6 +2019,108 @@ describe("the comments already filed on a question", () => {
       expect(body.anchor!.selection_length).toBeGreaterThanOrEqual(3);
     });
 
+    // The title's block is the unit's second paragraph, so it sits below the
+    // question's own line (the list item's).
+    const OFF_PATH = "docs/off.md";
+    const OFF = [
+      "# Off",
+      "",
+      "1. Intro words before the title.",
+      "",
+      "   \u{1F4AC} **OQ-R3: Is the title off the line?** Background text.",
+      "",
+      "   <!-- vantage: oq id=OQ-R3 -->",
+      "",
+      "   Tail.",
+      "",
+    ].join("\n");
+    const offQuestion = () => {
+      const r = scanPlanningDocument(OFF_PATH, OFF, false);
+      if (r.kind !== "planning") throw new Error("off");
+      return r.document.questions.find((x) => x.id === "OQ-R3")!;
+    };
+    const seedOff = () =>
+      usePlanningStore.setState({
+        byRepo: {
+          "": {
+            status: "ready",
+            index: buildPlanningIndex(sourcesOf({ [OFF_PATH]: OFF })),
+            version: 1,
+            rescanning: false,
+            hashes: {},
+          },
+        },
+      });
+
+    it("anchors a headline selection when the title block is off the question's line, as the document would", async () => {
+      seedOff();
+      const question = offQuestion();
+      const { container } = renderCard(question, {
+        card: blockOf(question, OFF),
+        comments: [],
+        cardKey: "off",
+      });
+      const headline = container.querySelector<HTMLElement>(
+        "[data-planning-card-headline]",
+      )!;
+      const node = textIn(headline, "Is the");
+      select(node, node.data.indexOf("Is the"), node, node.data.length);
+      await settle();
+      const button = affordance(container)!.querySelector("button")!;
+      expect(button.textContent).toBe("Comment on selection");
+      vi.mocked(axios.post).mockClear();
+      act(() => {
+        fireEvent.click(button);
+      });
+      fireEvent.change(screen.getByPlaceholderText("Your comment..."), {
+        target: { value: "off the line" },
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByText("Close"));
+      });
+      await waitFor(() => expect(vi.mocked(axios.post)).toHaveBeenCalled());
+      const body = vi
+        .mocked(axios.post)
+        .mock.calls.filter(([url]) => String(url).endsWith("/review/comments"))
+        .at(-1)![1] as Filed;
+      const host = container
+        .querySelector<HTMLElement>(`[${CARD_PART_ATTR}="title"]`)!
+        .closest<HTMLElement>("[data-source-line]")!;
+      const hostLine = Number(host.getAttribute("data-source-line"));
+      expect(hostLine).toBeGreaterThan(question.unitLine);
+      const doc = usePlanningStore.getState().byRepo[""];
+      const blockLines =
+        doc?.status === "ready"
+          ? doc.index.documents.find((d) => d.path === OFF_PATH)!.blockLines
+          : {};
+      const documentText = `\u{1F4AC} ${blockVisibleText(host)}`;
+      expect(body.anchor).toMatchObject({
+        source_line: hostLine,
+        block_text_hash: hashBlockText(documentText),
+      });
+      expect(blockLines[body.anchor!.block_text_hash]).toBe(hostLine);
+    });
+
+    it("keeps Open document when the scan holds no block for the off-line title", async () => {
+      seedOff();
+      const question = offQuestion();
+      usePlanningStore.setState({ byRepo: {} });
+      const { container } = renderCard(question, {
+        card: blockOf(question, OFF),
+        comments: [],
+        cardKey: "off",
+      });
+      const headline = container.querySelector<HTMLElement>(
+        "[data-planning-card-headline]",
+      )!;
+      const node = textIn(headline, "Is the");
+      select(node, 0, node, node.data.length);
+      await settle();
+      const el = affordance(container)!;
+      expect(el.querySelector("button")).toBe(null);
+      expect(el.textContent).toContain("Open document");
+    });
+
     it("anchors a selection that runs across the headline's link and code", async () => {
       seedRich();
       const question = richQuestion("OQ-R1");

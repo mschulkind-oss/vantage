@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { hashBlockText } from "./reviewAnchor";
-import { anchorFromRange, resolveAnchorBlock } from "./selectionAnchor";
+import { blockVisibleText, hashBlockText } from "./reviewAnchor";
+import {
+  anchorFromHeadline,
+  anchorFromRange,
+  resolveAnchorBlock,
+} from "./selectionAnchor";
 
 let root: HTMLDivElement;
 beforeEach(() => {
@@ -72,5 +76,47 @@ describe("resolveAnchorBlock", () => {
   it("stops on the closest anchorable block with a source line", () => {
     expect(resolveAnchorBlock(root, text(1))).toBe(root.children[1]);
     expect(resolveAnchorBlock(root, root.querySelector("span"))).toBeNull();
+  });
+});
+
+describe("anchorFromHeadline, with the title block off the question's line", () => {
+  function setup() {
+    const body = document.createElement("div");
+    body.innerHTML =
+      '<p data-source-line="7"><strong>Pick these words</strong></p>';
+    const headline = document.createElement("h3");
+    headline.textContent = "Pick these words";
+    root.append(body, headline);
+    const host = body.firstElementChild as HTMLElement;
+    const title = host.firstElementChild as HTMLElement;
+    const range = rangeOf(headline.firstChild!, 0, headline.firstChild!, 4);
+    return { body, headline, host, title, range };
+  }
+
+  it("anchors on the title block's own line when the scan proves it", () => {
+    const { body, headline, host, title, range } = setup();
+    const hash = hashBlockText(blockVisibleText(host));
+    const got = anchorFromHeadline(
+      headline,
+      body,
+      title,
+      range,
+      5,
+      { [hash]: 7 },
+      "",
+    );
+    expect(got?.anchor).toMatchObject({
+      source_line: 7,
+      block_text_hash: hash,
+      selection_offset: 0,
+      selection_length: 4,
+    });
+  });
+
+  it("returns null when the scan holds no block for it", () => {
+    const { body, headline, title, range } = setup();
+    expect(
+      anchorFromHeadline(headline, body, title, range, 5, {}, ""),
+    ).toBeNull();
   });
 });
