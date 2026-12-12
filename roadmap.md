@@ -8,7 +8,7 @@ The order is the one thing this file holds that no other document can. Each entr
 
 ## 📦 Up Next
 
-1. [Roadmap-first Overview and milestone context in Questions](docs/design/roadmap-milestones-and-overview.md), first, because the design is accepted and unblocks reading milestone roadmaps and navigating 200+ document repositories without a wall of cards.
+1. [Roadmap-first Overview and milestone context in Questions](docs/design/roadmap-milestones-and-overview.md) ([implementation plan](docs/design/roadmap-milestones-and-overview-plan.md)), first, because the design is accepted and unblocks reading milestone roadmaps and navigating 200+ document repositories without a wall of cards.
 
 2. [Forward-compatible notation for 0.8.0](docs/design/checker-version-skew.md), next, because 0.8.0 is tagged next and the author's agent instructions outside this repository still teach the old question names until [their owner updates them](docs/design/checker-version-skew-plan.md#hand-off-agent-instructions-outside-this-repository). Once the tag is out, the design graduates into a reference.
 
