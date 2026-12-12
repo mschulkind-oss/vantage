@@ -9982,7 +9982,7 @@ describe("legacy comments: automatic bind and Attach to question…", () => {
   });
 });
 
-describe("planning-actions: none (planning-eligibility-and-review-context.md §2.2)", () => {
+describe("planning-actions: none (planning-index.md §3.4, §6.2)", () => {
   const NONE = "planning-actions: none";
 
   it("keeps an opted-out document out of Ready, graduation and the compaction offer, and leaves its questions and conflict on the page", async () => {

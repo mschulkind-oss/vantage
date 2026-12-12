@@ -6,10 +6,9 @@ import { makeTree } from "./helpers.js";
 import { ANSWERED, OPEN, STAGES_TOML, doc, questions } from "./planningTree.js";
 
 /**
- * `planning-actions` (docs/design/planning-eligibility-and-review-context.md
- * §2.2, §2.4): `none` keeps a document out of Ready, graduation and the
- * compaction offer, and out of nothing else. Driven through the real CLI, as an
- * agent runs it.
+ * `planning-actions` (docs/reference/planning-index.md §3.4, §6.2, §13.2):
+ * `none` keeps a document out of Ready, graduation and the compaction offer,
+ * and out of nothing else. Driven through the real CLI, as an agent runs it.
  */
 
 async function cli(cwd: string, ...args: string[]) {

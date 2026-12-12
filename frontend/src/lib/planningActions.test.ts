@@ -1,8 +1,8 @@
 /**
- * `planning-actions` (`docs/design/planning-eligibility-and-review-context.md`
- * §2.2, §2.4): the scan reads it, and the shared derivations the page, the CLI
- * and the checker all read leave an opted-out document out of Ready, graduation
- * and the compaction offer, and out of nothing else.
+ * `planning-actions` (`docs/reference/planning-index.md` §3.4, §6.2): the scan
+ * reads it, and the shared derivations the page, the CLI and the checker all
+ * read leave an opted-out document out of Ready, graduation and the compaction
+ * offer, and out of nothing else.
  */
 import { describe, expect, it } from "vitest";
 import {

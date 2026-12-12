@@ -7,7 +7,7 @@ import { STAGES_TOML, doc } from "./planningTree.js";
 
 /**
  * `planning/actions-value`: the diagnostic for a `planning-actions` the scan
- * cannot honor (docs/design/planning-eligibility-and-review-context.md §2.4).
+ * cannot honor (docs/reference/planning-index.md §3.4, §13.3).
  * Run through `check`, as the gate runs it.
  */
 

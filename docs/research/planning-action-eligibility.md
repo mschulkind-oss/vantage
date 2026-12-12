@@ -12,7 +12,7 @@ summary: >
 
 # Planning action eligibility — repository findings
 
-Written for the [build plan](../design/planning-eligibility-and-review-context-plan.md) of [the design](../design/planning-eligibility-and-review-context.md). The design's rulings are not reopened here. Every row below was read in the tree at `545c88b5` on 2026-11-16 (read from source, and reproduced where marked).
+Written for the build plan of the planning action eligibility design, both now graduated into [the planning index reference](../reference/planning-index.md#34-the-header-of-record-stage-next-depends-on) (and retired to git). The design's rulings ([OQ-ER1, OQ-ER2](../reference/planning-index.md#why-its-this-way)) are not reopened here. Every row below was read in the tree at `545c88b5` on 2026-11-16 (read from source, and reproduced where marked).
 
 ## 1. The gap, reproduced
 
@@ -91,6 +91,5 @@ Nothing copies the Ready predicate. `isLive` is also the gate for routing, the u
 
 ## Sources
 
-- [The design](../design/planning-eligibility-and-review-context.md): the rulings and the value rules this applies.
-- [The planning index reference](../reference/planning-index.md): the scan, the sections and the cache this read against.
+- [The planning index reference](../reference/planning-index.md): the scan, the sections, the cache, and the graduated rulings ([OQ-ER1, OQ-ER2](../reference/planning-index.md#why-its-this-way)) and value rules this applied.
 - [The agent CLI reference](../reference/agent-cli.md): why nothing live joins the CLI.
