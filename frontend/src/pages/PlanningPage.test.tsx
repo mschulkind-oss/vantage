@@ -10020,3 +10020,96 @@ describe("planning-actions: none (planning-index.md §3.4, §6.2)", () => {
     ).toBeNull();
   });
 });
+
+/* ------------------------------------------------------------------ *
+ * Roadmap milestones in Needs you
+ * (roadmap-milestones-and-overview.md §5)
+ * ------------------------------------------------------------------ */
+
+describe("Needs you under roadmap milestones", () => {
+  const milestoneTree = () => ({
+    "roadmap.md": [
+      "# Roadmap",
+      "",
+      "## First milestone",
+      "",
+      "Ship the first slice.",
+      "",
+      "1. [Alpha](plans/a.md)",
+      "",
+      "## Second milestone",
+      "",
+      "1. [Beta](plans/b.md)",
+      "",
+    ].join("\n"),
+    "plans/a.md": doc("stage: DESIGN", q("OQ-A1", OPEN), q("OQ-A2", OPEN)),
+    "plans/b.md": doc("stage: DESIGN", q("OQ-B1", OPEN)),
+  });
+  const headers = () => screen.getAllByTestId("milestone-header");
+
+  it("groups cards under their ## headings in roadmap order, with scope and progress", async () => {
+    seed(milestoneTree());
+    await renderPage();
+    expect(headers().map((h) => h.getAttribute("data-milestone"))).toEqual([
+      "First milestone",
+      "Second milestone",
+    ]);
+    expect(headers()[0]).toHaveTextContent("Ship the first slice.");
+    expect(headers()[1]).not.toHaveTextContent("Ship the first slice.");
+    const progress = screen.getAllByTestId("milestone-progress");
+    expect(progress[0]).toHaveTextContent(
+      "2 of 2 open questions remaining · 1 of 1 items need you",
+    );
+    expect(progress[1]).toHaveTextContent(
+      "1 of 1 open questions remaining · 1 of 1 items need you",
+    );
+    expect(cardIds()).toEqual(["OQ-A1", "OQ-A2", "OQ-B1"]);
+  });
+
+  it("counts an answered question as no longer remaining, and keeps its row in place", async () => {
+    const tree = milestoneTree();
+    seed(tree);
+    answer(tree, "OQ-A1");
+    await renderPage();
+    expect(screen.getAllByTestId("milestone-progress")[0]).toHaveTextContent(
+      "1 of 2 open questions remaining",
+    );
+  });
+
+  it('sets section:"<heading>" from Focus section and clears it on a second press', async () => {
+    seed(milestoneTree());
+    await renderPage();
+    const focus = () => screen.getAllByTestId("focus-section");
+    await act(async () => {
+      fireEvent.click(focus()[1]!);
+    });
+    await settle();
+    expect(decodeURIComponent(router.location.replace(/\+/g, " "))).toContain(
+      'filter=section:"Second milestone"',
+    );
+    expect(cardIds()).toEqual(["OQ-B1"]);
+    expect(focus()[0]).toHaveAttribute("aria-pressed", "true");
+    await act(async () => {
+      fireEvent.click(focus()[0]!);
+    });
+    await settle();
+    expect(decodeURIComponent(router.location)).not.toContain("section:");
+    expect(cardIds()).toEqual(["OQ-A1", "OQ-A2", "OQ-B1"]);
+  });
+
+  it("shows the focused section and its remaining count with a one-click clear", async () => {
+    seed(milestoneTree());
+    await renderPage(
+      `/.vantage/planning?filter=${encodeURIComponent('section:"First milestone"')}`,
+    );
+    const line = screen.getByTestId("section-focus");
+    expect(line).toHaveTextContent("Focused on First milestone · 2 remaining");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("section-focus-clear"));
+    });
+    await settle();
+    expect(screen.queryByTestId("section-focus")).toBeNull();
+    expect(decodeURIComponent(router.location)).not.toContain("section:");
+    expect(cardIds()).toEqual(["OQ-A1", "OQ-A2", "OQ-B1"]);
+  });
+});

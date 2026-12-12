@@ -103,6 +103,8 @@ import {
   PLANNING_NOTICES,
   PLANNING_SPACE_PARAM,
   badgeFor,
+  deriveRoadmapBoard,
+  routeQuestions,
   documentFilter,
   filterKeepsQuestion,
   isPlanningSpaceId,
@@ -164,7 +166,11 @@ const EMPTY_OWNERSHIP: OwnershipMap = {
     compacted: [],
   },
 };
-import { AnsweredRow, PlanningNeedsYou } from "../components/PlanningNeedsYou";
+import {
+  AnsweredRow,
+  LiveCount,
+  PlanningNeedsYou,
+} from "../components/PlanningNeedsYou";
 import { PlanningGroups, type GroupId } from "../components/PlanningGroups";
 import { PlanningUpdates, UPDATE_BLOCKED } from "../components/PlanningUpdates";
 import { PlanningCopyPanel } from "../components/PlanningCopyPanel";
@@ -2486,6 +2492,73 @@ export const PlanningPage: React.FC = () => {
     [current],
   );
 
+  // Roadmap context for *Needs you* (roadmap-milestones-and-overview.md §5):
+  // each routed question's `##` heading, and per heading the questions and
+  // documents that remain, counted from the applied snapshot and the cards
+  // answered here, so an answer advances a count and moves no card (P5).
+  const milestones = useMemo(() => {
+    if (shown === null || current === null) return null;
+    const { index: snapshot, layout } = shown.inputs;
+    if (layout.roadmap === null) return null;
+    const board = deriveRoadmapBoard(snapshot, layout.roadmap);
+    if (!board.available) return null;
+    const headings = new Map<string, string | null>(
+      routeQuestions(snapshot, layout.roadmap).map(
+        (r) => [questionKey(r), r.heading] as const,
+      ),
+    );
+    const { needsYou, inPlace } = current;
+    const answeredKeys = new Set(
+      needsYou.answered.map((e) => itemKey(e.question)),
+    );
+    const counts = new Map<
+      string,
+      { total: number; remaining: number; docs: Set<string>; need: Set<string> }
+    >();
+    for (const entry of [
+      ...needsYou.answered,
+      ...needsYou.cards,
+      ...needsYou.more,
+    ]) {
+      const heading = headings.get(questionKey(entry.question)) ?? null;
+      if (heading === null) continue;
+      const key = itemKey(entry.question);
+      const done = inPlace.opened.has(key)
+        ? false
+        : answeredKeys.has(key) || inPlace.shrunk.has(key);
+      const c = counts.get(heading) ?? {
+        total: 0,
+        remaining: 0,
+        docs: new Set<string>(),
+        need: new Set<string>(),
+      };
+      c.total++;
+      c.docs.add(entry.question.path);
+      if (!done) {
+        c.remaining++;
+        c.need.add(entry.question.path);
+      }
+      counts.set(heading, c);
+    }
+    const sections = board.sections.flatMap((section) => {
+      const c =
+        section.heading === null ? undefined : counts.get(section.heading);
+      return section.heading === null || c === undefined
+        ? []
+        : [
+            {
+              heading: section.heading,
+              scope: section.scope,
+              total: c.total,
+              remaining: c.remaining,
+              docs: c.docs.size,
+              needing: c.need.size,
+            },
+          ];
+    });
+    return { headings, sections };
+  }, [shown, current]);
+
   // The reader's own answers this visit, by `itemKey`: each question whose
   // Answer… box is open here, or closed here holding text. Its box saves as
   // they type, and what it files is never late data (P2): no Answered
@@ -3346,6 +3419,67 @@ export const PlanningPage: React.FC = () => {
   // One item of *Needs you*: a full card, or an answered row (§6.4), with the
   // marks late data put on it (§6.4).
   const needsYouItem = (item: NeedsYouItem) => {
+    const body = needsYouItemBody(item);
+    const heading = milestones?.headings.get(questionKey(item.entry.question));
+    const list = needsYouView?.list ?? [];
+    const at = list.findIndex((i) => i.key === item.key);
+    const before =
+      at > 0
+        ? (milestones?.headings.get(questionKey(list[at - 1].entry.question)) ??
+          null)
+        : null;
+    const section =
+      heading == null || at < 0 || heading === before
+        ? undefined
+        : milestones?.sections.find((s) => s.heading === heading);
+    if (section === undefined) return body;
+    const focused = sectionTerms.some(
+      (t) =>
+        t.key === "section" &&
+        t.value.toLowerCase() === section.heading.toLowerCase(),
+    );
+    return (
+      <React.Fragment>
+        <div
+          data-testid="milestone-header"
+          data-milestone={section.heading}
+          className="mt-4 first:mt-0"
+        >
+          <div className="flex flex-wrap items-center gap-x-3">
+            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              {section.heading}
+            </h3>
+            <button
+              type="button"
+              aria-pressed={focused}
+              data-testid="focus-section"
+              onClick={() => focusSection(section.heading)}
+              className="text-xs text-blue-600 hover:underline dark:text-blue-400"
+            >
+              Focus section
+            </button>
+          </div>
+          {section.scope !== null && (
+            <p className="text-[13px] text-slate-500 dark:text-slate-400">
+              {section.scope}
+            </p>
+          )}
+          <p
+            data-testid="milestone-progress"
+            className="text-xs text-slate-500 dark:text-slate-400"
+          >
+            <LiveCount n={section.remaining} room={1} /> of{" "}
+            <LiveCount n={section.total} room={1} /> open questions remaining
+            {" · "}
+            <LiveCount n={section.needing} room={1} /> of{" "}
+            <LiveCount n={section.docs} room={1} /> items need you
+          </p>
+        </div>
+        {body}
+      </React.Fragment>
+    );
+  };
+  const needsYouItemBody = (item: NeedsYouItem) => {
     const { question } = item.entry;
     const facts = factsOf(item.key);
     const { marks, newReply } =
@@ -3710,6 +3844,30 @@ export const PlanningPage: React.FC = () => {
       followFilter,
     ],
   );
+  // The positive `section:` terms of the URL's filter, for Focus section and
+  // the focus line.
+  const sectionTerms =
+    urlFilter.kind === "understood"
+      ? urlFilter.terms.filter((t) => t.key === "section" && !t.exclude)
+      : [];
+  const focusSection = useCallback(
+    (heading: string) => {
+      const terms = urlFilter.kind === "understood" ? urlFilter.terms : [];
+      const lower = heading.toLowerCase();
+      const focused = terms.some(
+        (t) =>
+          t.key === "section" && !t.exclude && t.value.toLowerCase() === lower,
+      );
+      const rest = terms
+        .filter((t) => !(t.key === "section" && !t.exclude))
+        .map((t) => t.text);
+      if (!focused)
+        rest.push(`section:"${heading.replace(/[\\"]/g, (c) => `\\${c}`)}"`);
+      applyFilter(rest.join(" "), null, true);
+    },
+    [urlFilter, applyFilter],
+  );
+
   // Clear the filter under *Nothing matches*: what the box's ✕ does, the box
   // emptied and the focus put in it; without the box, the clear alone.
   const clearFilter = useCallback(() => {
@@ -4181,6 +4339,44 @@ export const PlanningPage: React.FC = () => {
                   printText={frameFilter}
                   counts={frameReady ? filterCounts : null}
                 />
+              )}
+              {sectionTerms.length > 0 && milestones !== null && (
+                <p
+                  data-testid="section-focus"
+                  className="mb-3 flex flex-wrap items-center gap-x-2 text-[13px] text-slate-600 dark:text-slate-300"
+                >
+                  <span>
+                    Focused on{" "}
+                    <strong className="font-semibold">
+                      {sectionTerms[0].key === "section"
+                        ? sectionTerms[0].value
+                        : ""}
+                    </strong>{" "}
+                    ·{" "}
+                    <LiveCount
+                      n={milestones.sections.reduce(
+                        (sum, section) => sum + section.remaining,
+                        0,
+                      )}
+                      room={1}
+                    />{" "}
+                    remaining
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="section-focus-clear"
+                    onClick={() =>
+                      focusSection(
+                        sectionTerms[0].key === "section"
+                          ? sectionTerms[0].value
+                          : "",
+                      )
+                    }
+                    className="text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Show full roadmap
+                  </button>
+                </p>
               )}
               {ready?.rescanning && (
                 <div className="absolute top-0 right-0 left-0 h-0.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
