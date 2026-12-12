@@ -1,6 +1,6 @@
 /**
  * `##` section scanning and `deriveRoadmapBoard`
- * (`docs/design/roadmap-milestones-and-overview.md` §2).
+ * (`docs/reference/work-overview.md`).
  */
 import { describe, expect, it } from "vitest";
 import {

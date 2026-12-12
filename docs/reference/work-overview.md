@@ -2,8 +2,8 @@
 title: "Work overview — saved document stages and transition evidence"
 status: accepted
 stage: CURRENT
-verified: 2026-10-14
-verified_commit: fdb27df7ef9f6e4ace91ea5d1fd63ad829f0d332
+verified: 2026-12-12
+verified_commit: d31332f81d75691793346ad1d93bb4ff8f3a0d77
 covers:
   - packages/vantage-md/src/planning/
   - frontend/src/pages/WorkPage.tsx
@@ -23,15 +23,17 @@ covers:
   - internal/api/responses.go
   - internal/api/routes.go
 tags: [planning, viewer, git]
-summary: "The Overview screen groups saved planning documents into compact stage tiles and separates that source from bounded Git transition evidence."
+summary: "The Overview screen defaults to flat ## roadmap milestones with click-to-filter handoffs into Questions, opens large By-stage boards summary-first, and separates saved claims from bounded Git transition evidence."
 ---
 
 # Work overview — saved document stages and transition evidence
 
-**Status:** Overview coverage presentation checked 2026-10-15 against source
-commit `46ff3e10` plus the local presentation change. Frontmatter records the
-base-system verification. UNMEASURED: assistive-technology observation remains
-outstanding. See [Verification](#verification) for the checked behavior and viewports.
+**Status:** Roadmap-first Overview, summary-first **By stage**, the `section:`
+filter term, and milestone context in **Questions** landed across commits
+`35216872`, `9487117b`, `e37f5d48`, and `d31332f8` (verified 2026-12-12).
+Overview coverage presentation was checked 2026-10-15 against `46ff3e10`.
+UNMEASURED: assistive-technology observation remains outstanding. See
+[Verification](#verification) for the checked behavior and viewports.
 
 **Overview** answers **where do the planning documents say work stands, and what
 is recorded as changing?** It is a read-only companion to **Questions**, derived from
@@ -72,6 +74,89 @@ documents or source files; this is a permanent boundary, not an
 initial-release limitation. The board has no unconditional disclosure banner;
 this boundary remains part of the system's authority, not a warning about
 ordinary saved-stage browsing.
+
+## Roadmap view and milestones
+
+### Flat `##` sections and `deriveRoadmapBoard`
+
+During scanning, `scanPlanningDocument` extracts flat `##` sections into
+`PlanningDocument.sections` (`PlanningSection`):
+
+- Each `##` heading (`depth === 2`) opens a section with its flattened plain-text
+  `heading`, 1-based `line`, and `scope` — the plain text of the paragraphs
+  immediately following the heading before the first list, heading, thematic
+  break, or code block (joined with a single space, trimmed; `null` when absent).
+- Links appearing before the first `##` heading belong to an implicit preface
+  section (`heading: null`, `line: 1`, `scope: null`), emitted only when at
+  least one link sits there.
+- Deeper headings (`###` and below) do not split a `##` section; links beneath
+  them stay attached to the enclosing `##` milestone.
+
+`deriveRoadmapBoard(index, roadmapPath)` derives Overview's roadmap board from
+one live routing roadmap:
+
+- For each section in document order, it collects resolved links (first-seen per
+  `(target, fragment)` within the section, ignoring self-links to the roadmap
+  itself and links that do not resolve to an indexed document).
+- Each item carries its `target`, `fragment`, `line`, resolved
+  `PlanningDocument`, `openQuestions` (1 if `fragment` names an open `OQ-…`, all
+  open questions in `target` if bare, 0 for heading links or `done`-role
+  documents), and `blockedCount` (waiting `depends-on` and `blocked-on` targets).
+- Each section computes exact saved-stage counts (`stageCounts`, ordered by
+  stage role, then declared order, then code-unit order, with `Missing stage`
+  last), deduplicated `openQuestionCount`, and `blockedItemCount`. No completion
+  percentages or custom milestone frontmatter keys are inferred or accepted.
+- **Not on roadmap** collects every live (`role !== "done"`) indexed document
+  other than the roadmap itself that is linked by zero sections of the chosen
+  roadmap, paired with its exact `stageCounts`.
+
+Degenerate cases stay explicit:
+
+- When no live routing roadmap exists, `deriveRoadmapBoard` returns
+  `available: false`; Overview opens in **By stage** and disables **By roadmap**
+  with `No roadmap with linked sections is available.`
+- Empty `##` sections remain visible with their heading, optional scope line,
+  and `0 linked documents`.
+- A document linked in two milestones appears in both sections in Overview,
+  while **Questions** keeps first-link priority (`routeQuestions`).
+- A linked `done`-role document stays visible in its milestone row with its
+  saved stage badge and `0 open questions`.
+
+### Overview view modes and handoffs
+
+Overview provides a segmented **By roadmap** / **By stage** toggle (page-local
+state; repository switches reset to the default; Refresh keeps the chosen mode):
+
+- **Default:** **By roadmap** whenever the chosen roadmap is available and has
+  at least one section with linked items; otherwise **By stage**. When multiple
+  roadmaps exist, Overview exposes a **Roadmap** picker matching Questions.
+- **By roadmap:** renders each `##` section in roadmap order with its heading,
+  saved-stage count chips, open-question count, blocked count, an **Answer N
+  questions →** link to Questions filtered by `section:"<heading>"` (when
+  `openQuestionCount > 0`), its scope line when present, and numbered item rows
+  with viewer links, path, stage badge, blocker cues, open-question handoff, and
+  inline details disclosure. Below the sections sits a collapsed **Not on
+  roadmap** disclosure showing exact stage counts, stage-grouped off-roadmap
+  documents when opened, and a **Switch to By stage** control.
+- **By stage:** opens summary-first with all active stage groups collapsed when
+  active (non-`done`) indexed documents exceed `SUMMARY_FIRST_THRESHOLD` (`40`),
+  and opens with active groups expanded when `<= 40`.
+
+### Milestone context in Questions
+
+In **Questions** (`PlanningPage`), *Needs you* groups routed questions under
+their roadmap `##` headings in roadmap order when a roadmap board is available:
+
+- Each milestone header displays the `##` heading, its `scope` line when
+  present, and a live progress line (`N of M open questions remaining · J of K
+  items need you`) computed from the applied snapshot plus in-session answered
+  cards so answering advances the count without reflowing or removing cards (P5).
+- Each header includes a **Focus section** toggle that sets or clears
+  `section:"<heading>"` in the Filter box (shared with
+  `vantage-check index --filter`; see
+  [the planning index reference](planning-index.md)). When a `section:` filter
+  is active, the filter bar shows the focused section and remaining count with a
+  **Show full roadmap** clear control.
 
 ## Board census and stage roles
 
@@ -123,17 +208,18 @@ scoped view; other next steps stay plain saved text. Waiting dependencies link
 to indexed target documents. No owner, assigned worker or completion fraction
 is manufactured, and no title fetch is made for a card.
 
-Active stages start expanded in responsive grids within one page scroll; there
-is no automatic collapse, progressive reveal cap or nested lane scroll. A reader
-can voluntarily collapse or expand each active group using the labeled chevron
-button on its heading row, including missing and unmapped stages. Exact headings,
+In **By stage**, active stages start expanded in responsive grids within one
+page scroll when active (non-`done`) indexed documents are at most
+`SUMMARY_FIRST_THRESHOLD` (`40`), and start collapsed (summary-first) when they
+exceed `40`, with no progressive reveal cap or nested lane scroll. A reader can
+collapse or expand each active group using the labeled chevron button on its
+heading row, including missing and unmapped stages. Exact headings,
 matching/applied counts and stage-chip jump destinations remain reachable even
 when a group is collapsed or has no filter matches. **Expand all active stages**
 appears while any active group is collapsed; it does not open Terminal/reference.
-Terminal/reference keeps its existing collapsed default, full count and access
-control. These page-local choices are not persisted and do not change the
-initial large-board wall; the accepted summary-first and roadmap-first design is
-in [Roadmap-first Overview and milestone context in Questions](../design/roadmap-milestones-and-overview.md). The labeled Overview filter searches title, path, stage and next step;
+Terminal/reference keeps its collapsed default, full count and access control.
+These page-local choices are not persisted. The labeled Overview filter searches
+title, path, stage and next step in both **By roadmap** and **By stage**;
 it is local to the page and offers **Clear filter** when nothing matches. It
 clears the filter without changing voluntary stage collapse or applying a pending index.
 
@@ -263,8 +349,8 @@ change authoritative priority until the roadmap's Markdown changes.
 
 | Component | Package and greppable anchors |
 | :--- | :--- |
-| Shared metadata, title projection and exhaustive grouping | `packages/vantage-md/src/planning` — `scanPlanningDocument`, `PlanningDocument`, `deriveWorkBoard`, `filterWorkDocuments` |
-| Applied snapshot, compact tiles, handoffs and shared navigation | `frontend/src/pages` — `WorkPage`; `frontend/src/components` — `PlanningViewsHeader`, `AppShell` |
+| Shared metadata, title projection, roadmap sections and exhaustive grouping | `packages/vantage-md/src/planning` — `scanPlanningDocument`, `PlanningDocument`, `PlanningSection`, `deriveRoadmapBoard`, `deriveWorkBoard`, `filterWorkDocuments` |
+| Applied snapshot, roadmap/stage views, handoffs and shared navigation | `frontend/src/pages` — `WorkPage` (`SUMMARY_FIRST_THRESHOLD`), `PlanningPage`; `frontend/src/components` — `PlanningViewsHeader`, `AppShell` |
 | Routing, batch client and evidence comparison | `frontend/src/lib` — `workPath`, `loadWorkHistory`, `buildWorkHistory`, `PlanningSnapshots`, `WorkTransition` |
 | Bounded read-only Git inspection | `internal/git` — `GitService.PlanningSnapshots`, `rawCommitParents`, `snapshotBlob` |
 | Repository-scoped API and wire model | `internal/api` — `GitPlanningSnapshots`, `BuildPlanningSnapshots`; `internal/model` — `PlanningSnapshot`, `PlanningSnapshots` |
@@ -324,7 +410,7 @@ tunable limits and operational paths from the mechanisms above.
 | Commit / source-pair caps | 50 local commits / 50 old-new file pairs | `planningCommitLimit`, `planningPairLimit` in `internal/git` |
 | Blob / returned source-text caps | 64 KiB per blob / 2 MiB total source text | `planningBlobLimit`, `planningTextLimit` in `internal/git` |
 | Changed-path output cap | 2 MiB per inspected commit | `planningPathLimit` in `internal/git` |
-| Overview active tiles | All filtered active documents render initially without a progressive reveal cap; optional per-stage collapse and restore-all are page-local; terminal/reference starts collapsed with a count | `WorkPage` in `frontend/src/pages` |
+| Overview default mode and summary-first threshold | **By roadmap** when the chosen roadmap has linked sections; **By stage** opens active stages collapsed when active (non-`done`) documents exceed `SUMMARY_FIRST_THRESHOLD = 40` and expanded at `<= 40`; terminal/reference always starts collapsed with a count | `WorkPage`, `SUMMARY_FIRST_THRESHOLD` in `frontend/src/pages/WorkPage.tsx` |
 | Overview local filter fields | Display title, path, stage and next step; separate from Questions' filter grammar | `filterWorkDocuments` in `packages/vantage-md/src/planning/work.ts` |
 | Viewport acceptance | 40 active documents across four configured stages at 1440×900 with sidebar collapsed (bounds 160.5–844.5 inside content bounds 56–900); 2 terminal documents remain collapsed but counted/accessed; 375×812 has no horizontal overflow, opened detail bounds/actions fit, and native disclosure is keyboard-operable | `frontend/e2e/work_shell.spec.ts` |
 | Coverage presentation observation | Desktop 1440×900 and phone 375×812; compact and keyboard-expanded details, metadata and Git links retained, no horizontal overflow | Bounded source-Vite browser fixture; screenshots in `.yolo/durable/overview-warning-review` |

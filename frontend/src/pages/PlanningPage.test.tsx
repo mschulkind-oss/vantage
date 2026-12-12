@@ -10023,7 +10023,7 @@ describe("planning-actions: none (planning-index.md §3.4, §6.2)", () => {
 
 /* ------------------------------------------------------------------ *
  * Roadmap milestones in Needs you
- * (roadmap-milestones-and-overview.md §5)
+ * (docs/reference/work-overview.md)
  * ------------------------------------------------------------------ */
 
 describe("Needs you under roadmap milestones", () => {

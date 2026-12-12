@@ -204,7 +204,7 @@ function stageCountsOf(
 
 /**
  * The roadmap Overview's board, derived from one chosen roadmap's flat `##`
- * sections (`docs/design/roadmap-milestones-and-overview.md` §2.2–§2.3).
+ * sections (`docs/reference/work-overview.md`).
  * `available: false` when the roadmap is not a routing roadmap of the index.
  */
 export function deriveRoadmapBoard(

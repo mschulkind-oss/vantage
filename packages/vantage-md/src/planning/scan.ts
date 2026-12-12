@@ -227,8 +227,8 @@ export interface HeaderProblem {
 }
 
 /**
- * One flat `##` section of a document (`docs/design/roadmap-milestones-and-overview.md`
- * §2.1). Deeper headings do not split it. `heading: null` is the implicit
+ * One flat `##` section of a document (`docs/reference/work-overview.md`).
+ * Deeper headings do not split it. `heading: null` is the implicit
  * preface before the first `##`, emitted only when a link sits there.
  */
 export interface PlanningSection {

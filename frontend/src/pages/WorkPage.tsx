@@ -44,7 +44,7 @@ const INITIAL_EVENTS = 5;
 
 /**
  * Active (non-`done`) indexed documents above which **By stage** opens with
- * every active stage collapsed (`roadmap-milestones-and-overview.md` §4.3).
+ * every active stage collapsed (`docs/reference/work-overview.md`).
  */
 export const SUMMARY_FIRST_THRESHOLD = 40;
 

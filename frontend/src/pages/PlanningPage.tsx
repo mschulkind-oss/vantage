@@ -2492,7 +2492,7 @@ export const PlanningPage: React.FC = () => {
     [current],
   );
 
-  // Roadmap context for *Needs you* (roadmap-milestones-and-overview.md §5):
+  // Roadmap context for *Needs you* (docs/reference/work-overview.md):
   // each routed question's `##` heading, and per heading the questions and
   // documents that remain, counted from the applied snapshot and the cards
   // answered here, so an answer advances a count and moves no card (P5).

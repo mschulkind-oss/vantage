@@ -611,7 +611,14 @@ carries no `roadmap`.
 2. **Cards.** The first questions that need you, as cards: 10 of them, or the
    page size you choose. The questions on the shown roadmap come first, in its
    order; then the open questions no roadmap routes, each card marked **Not on a
-   roadmap**.
+   roadmap**. When the shown roadmap uses `##` milestone headings, routed cards
+   are grouped under their `##` heading in roadmap order, with the section's
+   opening scope line (when present), a live progress line (*3 of 5 open
+   questions remaining · 2 of 6 items need you*) that updates as you answer
+   without moving cards, and a **Focus section** toggle that sets or clears
+   `section:"<heading>"` in the Filter box. While a `section:` filter is active,
+   the filter bar shows the focused section and remaining count with a **Show
+   full roadmap** button to clear it.
 3. **The last line,** *12 more need you · show 10 | 20 | 30 | 50*. Choosing a
    size shows that many cards at once, and this browser remembers it for the
    next visit. With nothing past the cards it offers the sizes alone, and once
@@ -1470,37 +1477,42 @@ counts beside its box is not filtered, and its Copy agent request has no
 ## Work overview
 
 **Overview** in the sidebar opens `/.vantage/work`, or
-`/.vantage/work/<encoded-repo>` in daemon mode. It shows the same index grouped
-by exact saved document stage, with missing and unmapped stages still visible and terminal/reference
-documents in a collapsed group. It is read-only: stages are document claims,
-not verified implementation progress. Use **Questions** for questions and
-answers; both pages share a fixed header and link to each other.
+`/.vantage/work/<encoded-repo>` in daemon mode. It reads the same planning index
+as **Questions** and is read-only: stages are document claims, not verified
+implementation progress. Use **Questions** for answering; both pages share a
+fixed header and link to each other.
 
-Each tile links by its display title and keeps the repository-relative path for
-disambiguation. A trimmed frontmatter `title` takes precedence, then the first
-H1 as plain text, then the filename. Stage counts and jump links summarize the
-configured groups. All active tiles appear together in compact responsive grids;
-full saved facts and actions live in a keyboard-accessible disclosure named by
-title and path. Expanded details grow their tile in the page flow rather than
-floating over neighboring cards.
+Overview offers two views via a **By roadmap** / **By stage** toggle, plus a
+**Roadmap** picker when several roadmaps exist:
 
-At 1440×900, a deterministic fixture with 40 active documents across four
-repository-defined stages (ten per stage, mapped to the `open`, `ready` and
-`built` roles) fits every active tile within the visible content viewport, with
-the sidebar collapsed. The test adds two collapsed `done`-role documents whose
-count and access remain visible. The fixture demonstrates configured grouping,
-not a universal workflow. At 375×812, the page has no horizontal overflow; the
-first/last desktop columns, bottom row and phone list's first/last details keep
-both handoff actions within the horizontal content bounds. Actions can be
-reached by normal page scrolling, and the disclosure opens by keyboard.
+- **By roadmap** (the default whenever the chosen roadmap has at least one `##`
+  section with linked documents): lists each `##` milestone in roadmap order
+  with its opening scope line (when present), exact saved-stage counts, open
+  question count, blocked item count, and an **Answer N questions →** link that
+  opens **Questions** filtered to `section:"<heading>"`. Each numbered row links
+  by display title to the document, shows its path, saved stage, blocker cues,
+  open-question link, and inline details disclosure. Live documents not linked
+  by the chosen roadmap sit collapsed below under **Not on roadmap** with exact
+  stage counts and a **Switch to By stage** button.
+- **By stage** (the default when no roadmap with linked sections is available):
+  groups every indexed document by exact saved stage, with missing and unmapped
+  stages visible and terminal/reference documents in a collapsed group. When
+  active (non-`done`) documents exceed 40, **By stage** opens summary-first
+  with active stage groups collapsed and exact counts visible; at 40 or fewer,
+  active groups start expanded in compact responsive grids. Each tile links by
+  its display title (trimmed frontmatter `title`, else first H1 as plain text,
+  else filename) paired with the repository-relative path, and full saved facts
+  and actions live in a keyboard-accessible disclosure that grows the tile in
+  place rather than floating over neighbors.
 
 Overview holds external index changes until **Refresh saved index updates**.
-Its local filter searches title, path, stage and next step, separately from
-Questions' query language. **Open document to comment** and **Copy change
-request** hand proposed changes to an agent; they do not edit source. Recent
-stage transitions label document metadata or bounded Git evidence and disclose
-partial or unavailable history. For the authority boundary, date rules,
-provenance and limits, see
+Its local filter searches title, path, stage and next step in both **By
+roadmap** and **By stage**, separately from Questions' query language. **Open
+document to comment** and **Copy change request** hand proposed changes to an
+agent; they do not edit source. Recent stage transitions label document
+metadata or bounded Git evidence and disclose partial or unavailable history.
+For the authority boundary, `deriveRoadmapBoard`, `SUMMARY_FIRST_THRESHOLD`,
+date rules, provenance and limits, see
 [the Work overview reference](../../docs/reference/work-overview.md).
 
 ---
