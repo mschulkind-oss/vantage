@@ -285,6 +285,13 @@ export interface PlanningDocument {
    */
   directiveIds: string[];
   /**
+   * Optional. For each id several declarations claim, how many claims there
+   * are (a `question` and the `oq` beside it count once). Absent in a scan
+   * that predates it, or when no id is claimed more than once; a reader then
+   * says only that the id appears more than once.
+   */
+  directiveClaims?: Record<string, number>;
+  /**
    * The ids in the first column of the Decision Ledger's tables: what a
    * compacted question leaves. A scan that finds none reports none, which is
    * not evidence that nothing was compacted.
@@ -1692,9 +1699,19 @@ export function scanPlanningDocument(
       sections: sectionsOf(root, parsed.bodyLineOffset, links),
       ids: idsOf(source),
       directiveIds: [...first.keys()],
+      ...claimCounts(claims),
       ledgerIds: ledgerIds(root, textOf),
       blockLines: blockLines(root, parsed.bodyLineOffset, textOf),
     },
     cards,
   };
+}
+
+/** The `directiveClaims` field: ids with more than one claim, or nothing. */
+function claimCounts(claims: Map<string, Set<string>>): {
+  directiveClaims?: Record<string, number>;
+} {
+  const counts: Record<string, number> = {};
+  for (const [id, runs] of claims) if (runs.size > 1) counts[id] = runs.size;
+  return Object.keys(counts).length > 0 ? { directiveClaims: counts } : {};
 }

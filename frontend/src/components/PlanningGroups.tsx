@@ -382,7 +382,7 @@ export const PlanningGroups: React.FC<{
           <Capped
             items={kind.items}
             label={title}
-            row={({ path, id, problem, line }) => (
+            row={({ path, id, problem, line, claims }) => (
               <li key={`${path}\n${id}`} className={ROW}>
                 <AppLink
                   to={`${href(path)}#L${line}`}
@@ -394,7 +394,9 @@ export const PlanningGroups: React.FC<{
                 <span className="truncate text-slate-500 dark:text-slate-400">
                   {id}{" "}
                   {problem === "duplicate"
-                    ? "is declared by more than one question"
+                    ? claims !== undefined
+                      ? `appears ${claims} times`
+                      : "is declared by more than one question"
                     : "is in a question's title, not its directive"}
                 </span>
                 <Done gone={gone(idProblemKey(path, id))} />

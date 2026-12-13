@@ -169,11 +169,14 @@ export function classifyComment(
     return { path, comment, kind: "bound", question: named[0] };
   }
   if (document.directiveIds.includes(id)) {
+    const claims = document.directiveClaims?.[id];
     return {
       path,
       comment,
       kind: "ambiguous",
-      reason: `id ${id} appears more than once`,
+      reason: `id ${id} appears ${
+        claims !== undefined ? `${claims} times` : "more than once"
+      }`,
     };
   }
   if (document.ledgerIds.includes(id)) {

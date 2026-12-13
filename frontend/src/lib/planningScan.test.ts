@@ -135,6 +135,19 @@ describe("which files are planning documents (§3.1)", () => {
     expect(doc.directiveIds).toEqual(["OQ-1"]);
   });
 
+  it("counts the claims on an id declared in multiple places, and omits the field otherwise", () => {
+    const twice = planning(
+      "# X\n\n<!-- vantage: question id=OQ-1 -->\n\nA?\n\n<!-- vantage: question id=OQ-1 -->\n\nB?\n",
+    );
+    expect(twice.directiveClaims).toEqual({ "OQ-1": 2 });
+    const thrice = planning(
+      "# X\n\n<!-- vantage: question id=OQ-1 -->\n\nA?\n\n<!-- vantage: question id=OQ-1 -->\n\nB?\n\n<!-- vantage: question id=OQ-1 -->\n\nC?\n",
+    );
+    expect(thrice.directiveClaims).toEqual({ "OQ-1": 3 });
+    const once = planning("# X\n\n<!-- vantage: question id=OQ-1 -->\n\nA?\n");
+    expect("directiveClaims" in once).toBe(false);
+  });
+
   it("counts the roadmap whatever it holds", () => {
     const doc = planning("# Roadmap\n\nNothing yet.\n", "roadmap.md", true);
     expect(doc).toMatchObject({ status: null, stage: null, questions: [] });

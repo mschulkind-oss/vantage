@@ -463,7 +463,13 @@ describe("the fix-ids request (planning-index.md §6.2)", () => {
 
   it("lists each id declared more than once, and each written in a title but in no directive, where its first question starts", () => {
     expect(idProblems(index)).toEqual([
-      { path: "docs/f.md", id: "OQ-F1", problem: "duplicate", line: 8 },
+      {
+        path: "docs/f.md",
+        id: "OQ-F1",
+        problem: "duplicate",
+        line: 8,
+        claims: 2,
+      },
       { path: "docs/f.md", id: "OQ-F2", problem: "stray", line: 20 },
     ]);
     expect(planningRequestCount(index, sections, "fix-ids")).toBe(2);

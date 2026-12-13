@@ -269,6 +269,8 @@ export interface IdProblem {
   problem: "duplicate" | "stray";
   /** Where the first question naming it starts, or the document's line 1. */
   line: number;
+  /** For a `duplicate`, how many claims the scan counted, when it says. */
+  claims?: number;
 }
 
 /**
@@ -305,6 +307,9 @@ export function idProblems(
         id,
         problem,
         line: named[0]?.unitLine ?? 1,
+        ...(problem === "duplicate" && doc.directiveClaims?.[id] !== undefined
+          ? { claims: doc.directiveClaims[id] }
+          : {}),
       });
     };
     for (const id of doc.directiveIds) {

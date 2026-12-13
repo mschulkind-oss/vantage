@@ -840,9 +840,7 @@ describe("the sections, top to bottom (§6.2)", () => {
       name: /^plans\/twice\.md:\d+$/,
     });
     expect(link.getAttribute("href")).toMatch(/^\/plans\/twice\.md#L\d+$/);
-    expect(rows).toHaveTextContent(
-      "OQ-Z1 is declared by more than one question",
-    );
+    expect(rows).toHaveTextContent("OQ-Z1 appears 2 times");
     expect(
       within(rows).getByRole("button", { name: /Copy agent request/ }),
     ).toBeInTheDocument();

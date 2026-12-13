@@ -142,6 +142,19 @@ describe("ownershipMap", () => {
     const map = ownershipMap(index, { "a.md": [c] });
     expect(map.unresolved.ambiguous.map((e) => e.comment)).toEqual([c]);
     expect(map.boundPending.size).toBe(0);
+    expect(map.unresolved.ambiguous[0].reason).toBe("id OQ-A1 appears 2 times");
+  });
+
+  it("keeps the count out of the wording when the scan carries none", () => {
+    const index = indexOf({ "a.md": doc(q("OQ-A1"), "", q("OQ-A1")) }, STAGES);
+    for (const d of Object.values(index.documents ?? {}))
+      delete (d as { directiveClaims?: unknown }).directiveClaims;
+    const map = ownershipMap(index, {
+      "a.md": [comment({ question_id: "OQ-A1" })],
+    });
+    expect(map.unresolved.ambiguous[0].reason).toBe(
+      "id OQ-A1 appears more than once",
+    );
   });
 
   it("keeps a comment on a deleted question as Removed, readable", () => {
