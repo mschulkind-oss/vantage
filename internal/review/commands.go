@@ -109,9 +109,13 @@ func (s *Store) AddCommentWith(filePath, repo string, c model.ReviewComment, doc
 	doc := observeFrom(orStatic(opts.Doc, docContent))
 	if held := commentByID(data.Comments, c.ID); held != nil {
 		if held.Comment == c.Comment {
+			if err := s.recordAbsenceLocked(filePath, repo, data, doc); err != nil {
+				return nil, err
+			}
 			return data, nil
 		}
 		editText(data, held, c.Comment, nowSeconds(), doc, opts.SessionID)
+		recordAbsence(data, doc)
 		if err := s.saveLocked(filePath, repo, data); err != nil {
 			return nil, err
 		}
@@ -122,6 +126,7 @@ func (s *Store) AddCommentWith(filePath, repo string, c model.ReviewComment, doc
 	}
 	// Only the server records what it could not prove; a client never sets it.
 	c.RequestedQuestionID = ""
+	c.QuestionAbsent = false
 	if c.QuestionID != "" {
 		reason := ""
 		if p := opts.Preconditions; p != nil {
@@ -147,6 +152,7 @@ func (s *Store) AddCommentWith(filePath, repo string, c model.ReviewComment, doc
 	c.RootTextVersion = newRandomID()
 	c.MutationCounter = 1
 	markOtherSessionsExternal(data, c.ID, opts.SessionID)
+	recordAbsence(data, doc)
 	data.Comments = append(data.Comments, c)
 	if err := s.saveLocked(filePath, repo, data); err != nil {
 		return nil, err
@@ -183,7 +189,9 @@ func (s *Store) EditCommentTextFrom(filePath, repo, id, text string, doc DocSour
 		if err := checkSessionWrite(data, id, sessionID); err != nil {
 			return err
 		}
-		editText(data, c, text, now, observeFrom(doc), sessionID)
+		d := observeFrom(doc)
+		editText(data, c, text, now, d, sessionID)
+		recordAbsence(data, d)
 		return nil
 	})
 }
@@ -285,7 +293,7 @@ func (s *Store) ReopenReply(filePath, repo, id, replyID, text, docContent string
 }
 
 func (s *Store) reply(filePath, repo, id, replyID, text string, src DocSource, reopen bool) (*model.ReviewData, error) {
-	return s.mutateComment(filePath, repo, id, func(c *model.ReviewComment, now float64) {
+	return s.mutateCommentErr(filePath, repo, id, func(data *model.ReviewData, c *model.ReviewComment, now float64) error {
 		if reopen {
 			c.Resolved = false
 		}
@@ -294,7 +302,8 @@ func (s *Store) reply(filePath, repo, id, replyID, text string, src DocSource, r
 			if held.Summary != text {
 				editReply(c, held, text, now, doc)
 			}
-			return
+			recordAbsence(data, doc)
+			return nil
 		}
 		c.Reactions = append(c.Reactions, model.CommentReaction{
 			ID:        replyID,
@@ -304,6 +313,8 @@ func (s *Store) reply(filePath, repo, id, replyID, text string, src DocSource, r
 			Timestamp: now,
 		})
 		recapture(c, doc)
+		recordAbsence(data, doc)
+		return nil
 	})
 }
 
@@ -338,7 +349,9 @@ func (s *Store) EditReplyFrom(filePath, repo, id, replyID, text string, doc DocS
 	if held == nil {
 		return nil, ErrReplyNotFound
 	}
-	editReply(comment, held, text, nowSeconds(), observeFrom(doc))
+	d := observeFrom(doc)
+	editReply(comment, held, text, nowSeconds(), d)
+	recordAbsence(data, d)
 	if err := s.saveLocked(filePath, repo, data); err != nil {
 		return nil, err
 	}

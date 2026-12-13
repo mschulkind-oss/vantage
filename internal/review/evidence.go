@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"sync"
+
+	"github.com/mschulkind-oss/vantage/internal/model"
 )
 
 // Evidence is what the server can say about a document right now, for the
@@ -100,9 +102,67 @@ func (s *Store) ObserveWithRevision(filePath, repo string, src DocSource) (Evide
 	if err != nil {
 		return Evidence{}, 0, err
 	}
+	doc := observeFrom(src)
 	var revision int64
 	if data != nil {
+		if err := s.recordAbsenceLocked(filePath, repo, data, doc); err != nil {
+			return Evidence{}, 0, err
+		}
 		revision = data.MutationRevision
 	}
-	return observeFrom(src).Evidence, revision, nil
+	return doc.Evidence, revision, nil
+}
+
+// recordAbsenceLocked records one observation's absences and saves the review
+// when any changed. Every command that reads a scan under the review's lock
+// calls it, so the mark does not depend on which request happened to look.
+func (s *Store) recordAbsenceLocked(filePath, repo string, data *model.ReviewData, doc *Observation) error {
+	if recordAbsence(data, doc) {
+		return s.saveLocked(filePath, repo, data)
+	}
+	return nil
+}
+
+// recordAbsence updates every bound comment's QuestionAbsent from one
+// observation and reports whether any changed. Only a readable scan speaks: it
+// sets the mark on a comment whose id is neither a unique unit nor repeated in
+// the document, and clears it from one whose id names a unit with the stored
+// fingerprint. An unreadable, refused or failed scan changes nothing, and a
+// comment with no stored fingerprint is never rebound by likeness.
+func recordAbsence(data *model.ReviewData, doc *Observation) bool {
+	bound := false
+	for i := range data.Comments {
+		if data.Comments[i].QuestionID != "" {
+			bound = true
+			break
+		}
+	}
+	if !bound {
+		return false
+	}
+	sc := doc.Scanned()
+	if sc == nil {
+		return false
+	}
+	changed := false
+	for i := range data.Comments {
+		c := &data.Comments[i]
+		if c.QuestionID == "" {
+			continue
+		}
+		u, present := sc.Units[c.QuestionID]
+		if !present && sc.Repeated[c.QuestionID] {
+			// Named in the document's directives: present, so not removed.
+			continue
+		}
+		switch {
+		case !present && !c.QuestionAbsent:
+			c.QuestionAbsent, changed = true, true
+		case present && c.QuestionAbsent && c.QuestionEvidence != nil &&
+			c.QuestionEvidence.UnitFingerprint != "" &&
+			c.QuestionEvidence.UnitFingerprint == u.Fingerprint:
+			c.QuestionAbsent, changed = false, true
+		}
+	}
+	return changed
 }

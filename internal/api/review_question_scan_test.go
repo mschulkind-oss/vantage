@@ -190,3 +190,60 @@ func TestReplacedQuestionIsNeverRecapturedThroughTheHandlers(t *testing.T) {
 	stored, _ = e.h.deps.Reviews.Get("a.md", "")
 	require.Equal(t, "alpha text about caching layers and ttls.", stored.Comments[0].CapturedBlock)
 }
+
+func TestRealScannerDoesNotMarkARepeatedIdAsAbsent(t *testing.T) {
+	e := scanEnv(t)
+	dupDoc := strings.ReplaceAll(planDoc, "OQ-D", "OQ-D1")
+	writeFile(t, e.dir, "a.md", dupDoc)
+
+	rd := model.NewReviewData("a.md")
+	cDup := model.NewReviewComment("c-dup", "about OQ-D1", 1717000000)
+	cDup.QuestionID = "OQ-D1"
+	cGone := model.NewReviewComment("c-gone", "about OQ-404", 1717000000)
+	cGone.QuestionID = "OQ-404"
+	rd.Comments = append(rd.Comments, cDup, cGone)
+	require.NoError(t, e.h.deps.Reviews.Save("a.md", "", rd))
+
+	svc := RepoServices{Repo: "", Git: e.git, FS: e.fs}
+	_, _, err := e.h.deps.Reviews.ObserveWithRevision("a.md", "", e.h.docs.Source(svc, "a.md"))
+	require.NoError(t, err)
+
+	stored, err := e.h.deps.Reviews.Get("a.md", "")
+	require.NoError(t, err)
+	byID := map[string]model.ReviewComment{}
+	for _, c := range stored.Comments {
+		byID[c.ID] = c
+	}
+	require.False(t, byID["c-dup"].QuestionAbsent, "OQ-D1 is repeated in dupDoc, not absent")
+	require.True(t, byID["c-gone"].QuestionAbsent, "OQ-404 is absent from dupDoc")
+}
+
+func TestParseIndexDocumentsMarksUnreadableAndSkipped(t *testing.T) {
+	out := []byte(`{"index":{"documents":[],"unreadable":[{"path":"u.md","reason":"bad yaml"}],"skipped":[{"path":"s.md","size":999999}]}}`)
+	docs, err := parseIndexDocuments(out, "", nil)
+	require.NoError(t, err)
+	require.True(t, docs["u.md"].Unreadable)
+	require.True(t, docs["s.md"].Unreadable)
+}
+
+func TestRealScannerDoesNotMarkAnUnreadableDocumentAsAbsent(t *testing.T) {
+	e := scanEnv(t)
+	// Invalid YAML frontmatter: vantage-check exits 0 with index.documents=[]
+	// and puts a.md in index.unreadable.
+	badDoc := "---\nstatus: [unclosed\n---\n\n# Plan\n"
+	writeFile(t, e.dir, "a.md", badDoc)
+
+	rd := model.NewReviewData("a.md")
+	c := model.NewReviewComment("c1", "about OQ-1", 1717000000)
+	c.QuestionID = "OQ-1"
+	rd.Comments = append(rd.Comments, c)
+	require.NoError(t, e.h.deps.Reviews.Save("a.md", "", rd))
+
+	svc := RepoServices{Repo: "", Git: e.git, FS: e.fs}
+	_, _, err := e.h.deps.Reviews.ObserveWithRevision("a.md", "", e.h.docs.Source(svc, "a.md"))
+	require.NoError(t, err)
+
+	stored, err := e.h.deps.Reviews.Get("a.md", "")
+	require.NoError(t, err)
+	require.False(t, stored.Comments[0].QuestionAbsent, "an unreadable scan must never set question_absent")
+}

@@ -339,6 +339,12 @@ type ReviewComment struct {
 	QuestionID string `json:"question_id,omitempty"`
 	// QuestionEvidence is the scan evidence recorded with QuestionID.
 	QuestionEvidence *QuestionEvidence `json:"question_evidence,omitempty"`
+	// QuestionAbsent is set by the server when an observation whose scan was
+	// readable lacked QuestionID: the id's removal history. An unreadable,
+	// refused or failed scan never sets it, and the client never infers it. It
+	// clears when the id is named again with an equal unit fingerprint, or when
+	// the comment is attached to a question.
+	QuestionAbsent bool `json:"question_absent,omitempty"`
 	// RequestedQuestionID is the id a create asked for when the server could
 	// not prove it then (a stale reading, a raced or missing scan): the
 	// reader's own choice, kept unbound so a later bind can prove it. Never

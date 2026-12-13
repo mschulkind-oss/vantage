@@ -105,7 +105,10 @@ func (s *Store) BindQuestion(filePath, repo string, req BindRequest) (*model.Rev
 		return nil, &PreconditionError{Reason: reason}
 	}
 	if c.QuestionID != "" {
-		if c.QuestionID == req.QuestionID {
+		if c.QuestionID == req.QuestionID && !c.QuestionAbsent {
+			if err := s.recordAbsenceLocked(filePath, repo, data, doc); err != nil {
+				return nil, err
+			}
 			return data, nil
 		}
 		if !req.AllowRebind {
@@ -115,7 +118,9 @@ func (s *Store) BindQuestion(filePath, repo string, req BindRequest) (*model.Rev
 	c.QuestionID = req.QuestionID
 	c.RequestedQuestionID = ""
 	c.QuestionEvidence = proven
+	c.QuestionAbsent = false
 	bindOwnership(c, doc)
+	recordAbsence(data, doc)
 	if err := s.saveLocked(filePath, repo, data); err != nil {
 		return nil, err
 	}

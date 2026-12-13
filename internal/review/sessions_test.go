@@ -600,3 +600,115 @@ func TestBindClearsTheRequestedQuestionID(t *testing.T) {
 	require.Equal(t, "q1", data.Comments[0].QuestionID)
 	require.Empty(t, data.Comments[0].RequestedQuestionID)
 }
+
+func TestObservationMarksAnIdAbsentFromAReadableScanOnly(t *testing.T) {
+	s := NewStore(t.TempDir())
+	sessionDoc(t, s)
+	u := unitAt(cmdDoc, 3, 3)
+	have := scannedDoc(s, cmdDoc, map[string]Unit{"q1": u})
+	_, err := s.AddCommentWith("a.md", "", func() model.ReviewComment {
+		c := anchoredComment("b1", "t", 3)
+		c.QuestionID = "q1"
+		return c
+	}(), cmdDoc, CreateOptions{Doc: have})
+	require.NoError(t, err)
+	absent := func(src DocSource) bool {
+		_, _, err := s.ObserveWithRevision("a.md", "", src)
+		require.NoError(t, err)
+		return commentByID(mustGet(t, s).Comments, "b1").QuestionAbsent
+	}
+	// Unreadable scans (no checker, a failed or refused scan) never mark.
+	require.False(t, absent(StaticDoc(cmdDoc)))
+	require.False(t, absent(func() *Observation {
+		o := have()
+		o.LoadScan = func() *Scan { return nil }
+		o.ScanFailure = func() string { return model.ReasonScanRefused }
+		return o
+	}))
+	// Present: not marked.
+	require.False(t, absent(have))
+	// A readable scan lacking the id marks it; the unbound comment never is.
+	require.True(t, absent(scannedDoc(s, cmdDoc, map[string]Unit{"q2": unitAt(cmdDoc, 5, 5)})))
+	require.False(t, commentByID(mustGet(t, s).Comments, "c1").QuestionAbsent)
+	// Named again with a different fingerprint: the mark stays.
+	require.True(t, absent(scannedDoc(s, cmdDoc, map[string]Unit{"q1": unitAt(cmdDoc, 5, 5)})))
+	// Named again with the stored fingerprint: rebinds, mark clears.
+	require.False(t, absent(have))
+}
+
+func TestBindClearsTheAbsentMark(t *testing.T) {
+	s := NewStore(t.TempDir())
+	sessionDoc(t, s)
+	u := unitAt(cmdDoc, 3, 3)
+	doc := scannedDoc(s, cmdDoc, map[string]Unit{"q1": u})
+	_, err := s.BindQuestion("a.md", "", BindRequest{CommentID: "c1", QuestionID: "q1", Doc: doc, Preconditions: bindPre(s, doc().Evidence)})
+	require.NoError(t, err)
+	// Add a second comment bound to q2 so we also verify BindQuestion checks
+	// preconditions before recording q2's absence (and bumping MutationRevision).
+	haveBoth := scannedDoc(s, cmdDoc, map[string]Unit{"q1": u, "q2": unitAt(cmdDoc, 5, 5)})
+	c2 := anchoredComment("c2", "t", 5)
+	c2.QuestionID = "q2"
+	_, err = s.AddCommentWith("a.md", "", c2, cmdDoc, CreateOptions{Doc: haveBoth})
+	require.NoError(t, err)
+
+	_, _, err = s.ObserveWithRevision("a.md", "", scannedDoc(s, cmdDoc, map[string]Unit{}))
+	require.NoError(t, err)
+	require.True(t, commentByID(mustGet(t, s).Comments, "c1").QuestionAbsent)
+
+	// Rebind c1 to q1 at a new line while q2 is absent: preconditions must be
+	// checked against the caller's MutationRevision before q2's absence is saved.
+	moved := scannedDoc(s, cmdDoc, map[string]Unit{"q1": unitAt(cmdDoc, 5, 5)})
+	data, err := s.BindQuestion("a.md", "", BindRequest{CommentID: "c1", QuestionID: "q1", AllowRebind: true, Doc: moved, Preconditions: bindPre(s, moved().Evidence)})
+	require.NoError(t, err)
+	c1 := commentByID(data.Comments, "c1")
+	require.False(t, c1.QuestionAbsent)
+	require.Equal(t, unitAt(cmdDoc, 5, 5).Fingerprint, c1.QuestionEvidence.UnitFingerprint)
+}
+
+func TestAbsentMarkIsRecordedByAnyCommandThatReadsAScan(t *testing.T) {
+	s := NewStore(t.TempDir())
+	sessionDoc(t, s)
+	have := scannedDoc(s, cmdDoc, map[string]Unit{"q1": unitAt(cmdDoc, 3, 3)})
+	_, err := s.BindQuestion("a.md", "", BindRequest{CommentID: "c1", QuestionID: "q1", Doc: have, Preconditions: bindPre(s, have().Evidence)})
+	require.NoError(t, err)
+	require.False(t, mustGet(t, s).Comments[0].QuestionAbsent)
+
+	// The id is gone; an unrelated create reads a readable scan and records it.
+	gone := scannedDoc(s, cmdDoc, map[string]Unit{})
+	_, err = s.AddCommentWith("a.md", "", anchoredComment("b2", "t", 3), cmdDoc, CreateOptions{Doc: gone})
+	require.NoError(t, err)
+	require.True(t, commentByID(mustGet(t, s).Comments, "c1").QuestionAbsent)
+
+	// An unreadable scan on the same command path never marks another comment.
+	_, err = s.AddCommentWith("a.md", "", anchoredComment("b3", "t", 3), cmdDoc, CreateOptions{Doc: StaticDoc(cmdDoc)})
+	require.NoError(t, err)
+	require.False(t, commentByID(mustGet(t, s).Comments, "b3").QuestionAbsent)
+
+	// EditCommentTextFrom and ReplyFrom also clear/set the mark from a readable scan.
+	_, err = s.EditCommentTextFrom("a.md", "", "b2", "edited", have, "")
+	require.NoError(t, err)
+	require.False(t, commentByID(mustGet(t, s).Comments, "c1").QuestionAbsent)
+
+	_, err = s.ReplyFrom("a.md", "", "b2", "r1", "reply", gone, false)
+	require.NoError(t, err)
+	require.True(t, commentByID(mustGet(t, s).Comments, "c1").QuestionAbsent)
+}
+
+func TestAbsentMarkIgnoresAnIdTheDocumentRepeats(t *testing.T) {
+	s := NewStore(t.TempDir())
+	sessionDoc(t, s)
+	have := scannedDoc(s, cmdDoc, map[string]Unit{"q1": unitAt(cmdDoc, 3, 3)})
+	c := anchoredComment("b1", "t", 3)
+	c.QuestionID = "q1"
+	_, err := s.AddCommentWith("a.md", "", c, cmdDoc, CreateOptions{Doc: have})
+	require.NoError(t, err)
+	repeated := func() *Observation {
+		o := scannedDoc(s, cmdDoc, map[string]Unit{})()
+		sc := o.Scanned()
+		sc.Repeated = map[string]bool{"q1": true}
+		return o
+	}
+	_, _, err = s.ObserveWithRevision("a.md", "", repeated)
+	require.NoError(t, err)
+	require.False(t, commentByID(mustGet(t, s).Comments, "b1").QuestionAbsent, "a repeated id is named, not removed")
+}

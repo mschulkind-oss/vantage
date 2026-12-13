@@ -43,6 +43,23 @@ type QuestionScanner interface {
 	Scan(ctx context.Context, root, path string) (map[string][]ScannedQuestion, error)
 }
 
+// ScannedDocument is one document of the shared planning scanner's index.
+type ScannedDocument struct {
+	Questions    []ScannedQuestion
+	DirectiveIDs []string
+	// Unreadable is true when the scanner listed the path under
+	// index.unreadable or index.skipped: the scan is not readable and must
+	// prove neither presence nor absence.
+	Unreadable bool
+}
+
+// DocumentIndexScanner is an optional extension of [QuestionScanner] that also
+// reports each document's declared directive ids (including repeated ids,
+// whose ScannedQuestion.ID is empty).
+type DocumentIndexScanner interface {
+	ScanDocuments(ctx context.Context, root, path string) (map[string]ScannedDocument, error)
+}
+
 // CLIQuestionScanner runs `vantage-check index --format json --document <path>`
 // in the repository root and reads the document's questions from its index.
 type CLIQuestionScanner struct {
@@ -64,6 +81,19 @@ var olderCheckers sync.Map
 // it as an unknown option, and then the whole project is scanned, as before
 // --document existed (docs/reference/planning-index.md §13.7).
 func (c CLIQuestionScanner) Scan(ctx context.Context, root, path string) (map[string][]ScannedQuestion, error) {
+	docs, err := c.ScanDocuments(ctx, root, path)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]ScannedQuestion, len(docs))
+	for p, d := range docs {
+		out[p] = d.Questions
+	}
+	return out, nil
+}
+
+// ScanDocuments implements [DocumentIndexScanner].
+func (c CLIQuestionScanner) ScanDocuments(ctx context.Context, root, path string) (map[string]ScannedDocument, error) {
 	if len(c.Command) == 0 {
 		return nil, fmt.Errorf("no checker command")
 	}
@@ -74,13 +104,13 @@ func (c CLIQuestionScanner) Scan(ctx context.Context, root, path string) (map[st
 	if _, older := olderCheckers.Load(key); !older {
 		out, errOut, err := c.index(ctx, root, "--document", path)
 		if !refusedDocument(err, errOut) {
-			return parseIndex(out, errOut, err)
+			return parseIndexDocuments(out, errOut, err)
 		}
 		olderCheckers.Store(key, struct{}{})
 		slog.Warn("api: the checker does not know index --document; every question scan reads the whole project until it is upgraded",
 			"checker", c.Command[0])
 	}
-	return parseIndex(c.index(ctx, root))
+	return parseIndexDocuments(c.index(ctx, root))
 }
 
 // index runs the checker's index command in root with extra arguments, and
@@ -103,8 +133,9 @@ func refusedDocument(err error, stderr string) bool {
 		strings.Contains(stderr, "unknown option for index: --document")
 }
 
-// parseIndex reads each document's questions from one index run's output.
-func parseIndex(out []byte, errOut string, err error) (map[string][]ScannedQuestion, error) {
+// parseIndexDocuments reads each document's questions and directive ids from
+// one index run's output.
+func parseIndexDocuments(out []byte, errOut string, err error) (map[string]ScannedDocument, error) {
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && indexRefused(out) {
@@ -115,28 +146,47 @@ func parseIndex(out []byte, errOut string, err error) (map[string][]ScannedQuest
 	var parsed struct {
 		Index struct {
 			Documents []struct {
-				Path      string `json:"path"`
-				Questions []struct {
+				Path         string   `json:"path"`
+				DirectiveIDs []string `json:"directiveIds"`
+				Questions    []struct {
 					ID          *string `json:"id"`
 					UnitLine    int     `json:"unitLine"`
 					UnitEndLine int     `json:"unitEndLine"`
 					UnitText    string  `json:"unitText"`
 				} `json:"questions"`
 			} `json:"documents"`
+			Unreadable []struct {
+				Path string `json:"path"`
+			} `json:"unreadable"`
+			Skipped []struct {
+				Path string `json:"path"`
+			} `json:"skipped"`
 		} `json:"index"`
 	}
 	if err := json.Unmarshal(out, &parsed); err != nil {
 		return nil, err
 	}
-	result := map[string][]ScannedQuestion{}
+	result := map[string]ScannedDocument{}
 	for _, d := range parsed.Index.Documents {
+		doc := ScannedDocument{DirectiveIDs: d.DirectiveIDs}
 		for _, q := range d.Questions {
 			id := ""
 			if q.ID != nil {
 				id = *q.ID
 			}
-			result[d.Path] = append(result[d.Path], ScannedQuestion{ID: id, UnitLine: q.UnitLine, UnitEndLine: q.UnitEndLine, UnitText: q.UnitText})
+			doc.Questions = append(doc.Questions, ScannedQuestion{ID: id, UnitLine: q.UnitLine, UnitEndLine: q.UnitEndLine, UnitText: q.UnitText})
 		}
+		result[d.Path] = doc
+	}
+	for _, u := range parsed.Index.Unreadable {
+		doc := result[u.Path]
+		doc.Unreadable = true
+		result[u.Path] = doc
+	}
+	for _, s := range parsed.Index.Skipped {
+		doc := result[s.Path]
+		doc.Unreadable = true
+		result[s.Path] = doc
 	}
 	return result, nil
 }
@@ -235,7 +285,17 @@ func (d *DocumentObserver) units(svc RepoServices, path, content, hash string) *
 	if d.failure(key) != "" {
 		return nil
 	}
-	scanned, err := d.scanner.Scan(context.Background(), svc.FS.RootPath(), path)
+	var doc ScannedDocument
+	var err error
+	if ds, ok := d.scanner.(DocumentIndexScanner); ok {
+		var docs map[string]ScannedDocument
+		docs, err = ds.ScanDocuments(context.Background(), svc.FS.RootPath(), path)
+		doc = docs[path]
+	} else {
+		var scanned map[string][]ScannedQuestion
+		scanned, err = d.scanner.Scan(context.Background(), svc.FS.RootPath(), path)
+		doc.Questions = scanned[path]
+	}
 	if err != nil {
 		reason := model.ReasonScannerFailed
 		if errors.Is(err, ErrScanRefused) {
@@ -245,6 +305,11 @@ func (d *DocumentObserver) units(svc RepoServices, path, content, hash string) *
 		slog.Warn("api: question scan failed; no question ownership is proven", "path", path, "reason", reason, "error", err)
 		return nil
 	}
+	if doc.Unreadable {
+		d.remember(key, model.ReasonScannerFailed)
+		slog.Warn("api: question scan could not read document; no question ownership is proven", "path", path)
+		return nil
+	}
 	// The scanner read the file itself: only a scan of the very contents we
 	// hashed counts, so a write racing the scan proves nothing.
 	if _, again := readDocument(svc, path); again != hash {
@@ -252,13 +317,23 @@ func (d *DocumentObserver) units(svc RepoServices, path, content, hash string) *
 		return nil
 	}
 	counts := map[string]int{}
-	for _, q := range scanned[path] {
+	for _, q := range doc.Questions {
 		if q.ID != "" {
 			counts[q.ID]++
 		}
 	}
-	units := &review.Scan{Units: map[string]review.Unit{}}
-	for _, q := range scanned[path] {
+	units := &review.Scan{Units: map[string]review.Unit{}, Repeated: map[string]bool{}}
+	for id, n := range counts {
+		if n > 1 {
+			units.Repeated[id] = true
+		}
+	}
+	for _, id := range doc.DirectiveIDs {
+		if id != "" && counts[id] == 0 {
+			units.Repeated[id] = true
+		}
+	}
+	for _, q := range doc.Questions {
 		if q.UnitLine > 0 && q.UnitEndLine >= q.UnitLine {
 			units.Spans = append(units.Spans, review.Span{StartLine: q.UnitLine, EndLine: q.UnitEndLine})
 		}

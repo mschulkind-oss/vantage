@@ -519,3 +519,42 @@ describe("lifecycleFor", () => {
     ).toBeNull();
   });
 });
+
+describe("a reappearing id (the server's absent mark)", () => {
+  const index = () => indexOf({ "a.md": doc(q("OQ-A1")) }, STAGES);
+  const fingerprint = (i: ReturnType<typeof index>) =>
+    i.documents[0].questions[0].unitFingerprint;
+
+  it("rebinds a marked comment whose stored fingerprint equals the current one", () => {
+    const i = index();
+    const c = comment({
+      question_id: "OQ-A1",
+      question_absent: true,
+      question_evidence: { unit_fingerprint: fingerprint(i) },
+    });
+    const map = ownershipMap(i, { "a.md": [c] });
+    expect(map.entries[0]).toMatchObject({ kind: "bound" });
+    expect(map.boundPending.get("a.md")).toEqual([c]);
+  });
+
+  it("holds a marked comment with another fingerprint in Ambiguous, credited to no card", () => {
+    const c = comment({
+      question_id: "OQ-A1",
+      question_absent: true,
+      question_evidence: { unit_fingerprint: "an-older-unit" },
+    });
+    const map = ownershipMap(index(), { "a.md": [c] });
+    expect(map.unresolved.ambiguous.map((e) => e.comment)).toEqual([c]);
+    expect(map.boundPending.size).toBe(0);
+  });
+
+  it("keeps an unmarked comment bound whatever its stored fingerprint", () => {
+    const c = comment({
+      question_id: "OQ-A1",
+      question_evidence: { unit_fingerprint: "edited-in-place" },
+    });
+    const map = ownershipMap(index(), { "a.md": [c] });
+    expect(map.entries[0]).toMatchObject({ kind: "bound" });
+    expect(map.unresolved.ambiguous).toEqual([]);
+  });
+});

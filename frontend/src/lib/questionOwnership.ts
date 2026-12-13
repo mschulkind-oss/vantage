@@ -166,6 +166,19 @@ export function classifyComment(
   }
   const named = document.questions.filter((q) => q.id === id);
   if (named.length === 1) {
+    // Only an id the server saw absent is compared by fingerprint: a question
+    // edited in place keeps its comments, whatever its stored fingerprint.
+    if (comment.question_absent) {
+      const stored = comment.question_evidence?.unit_fingerprint;
+      if (!stored || stored !== named[0].unitFingerprint) {
+        return {
+          path,
+          comment,
+          kind: "ambiguous",
+          reason: `id ${id} was removed and now names a question whose text differs; attach it to a question`,
+        };
+      }
+    }
     return { path, comment, kind: "bound", question: named[0] };
   }
   if (document.directiveIds.includes(id)) {

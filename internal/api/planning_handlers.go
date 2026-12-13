@@ -297,7 +297,16 @@ func (h *Handlers) PlanningReviews(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if data != nil {
-			after := h.documentEvidence(svc, path)
+			// Observing records which comment ids a readable scan no longer names,
+			// so the mark does not wait for someone to post a question comment.
+			after, _, oerr := h.deps.Reviews.ObserveWithRevision(path, svc.Repo, h.docs.Source(svc, path))
+			if oerr != nil {
+				slog.Warn("api: review observe failed; leaving it out of the reviews answer", "path", path, "error", oerr)
+				continue
+			}
+			if refreshed, gerr := h.deps.Reviews.Get(path, svc.Repo); gerr == nil && refreshed != nil {
+				data = refreshed
+			}
 			reviews = append(reviews, planningReview{Path: path, Review: data, Evidence: planningReviewEvidence{
 				BootID:             after.BootID,
 				DocumentGeneration: after.DocumentGeneration,

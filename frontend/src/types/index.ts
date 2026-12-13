@@ -254,6 +254,11 @@ export interface ReviewComment {
     unit_fingerprint?: string;
     selected_quote?: string;
   };
+  /**
+   * Set by the server when a readable scan lacked `question_id`: the only
+   * record that the id was ever removed. Never inferred by the client.
+   */
+  question_absent?: boolean;
   reactions?: CommentReaction[];
   /**
    * Server-captured text of the anchored block as of the comment's creation

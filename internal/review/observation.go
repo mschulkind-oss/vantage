@@ -27,6 +27,10 @@ type Unit struct {
 type Scan struct {
 	Units map[string]Unit
 	Spans []Span
+	// Repeated holds the directive ids the document declares more than once.
+	// They name questions, so they are present, not absent, though they have
+	// no unique unit.
+	Repeated map[string]bool
 }
 
 // Span is a question unit's file lines, 1-based and inclusive.
