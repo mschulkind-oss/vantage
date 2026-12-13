@@ -4,15 +4,15 @@ status: in-review
 stage: DESIGN
 next: "Rule OQ-AP1 — choose the product safeguard beyond document-first instructions"
 design-audit:
-  content-sha256: "2f2ba1ccc26dbcb703c2c00f9e5ccc424754d4ffa3598cc262ff59df71bd44e8"
+  content-sha256: "1f433b645fe2395de9bd289792accba5c07f261668f0d90106f8041815027e26"
   open-oqs:
     - OQ-AP1
 ---
 
 # An agent reply is not a recorded decision
 
-**Status:** 2026-12-12. Shared authoring instructions (`618f86ed`) and the
-scanner-proved ownership and ledger-evidence layer
+**Status:** 2026-12-13. Shared authoring instructions (`618f86ed`) and the
+scanner-proved ownership, lifecycle-label, and ledger-evidence layer
 ([`planning-ownership.md`](../reference/planning-ownership.md)) are built; the
 reply-outcome safeguard below remains a proposal awaiting [OQ-AP1](#OQ-AP1).
 
@@ -66,11 +66,12 @@ it in context.
 
 ## 2. What exists today
 
-A pending comment bound to a question makes the planning page show *Answered —
-waiting on the agent* (or *Leaning taken*), derived from review state while the
-standalone checker reads only documents. Once the agent replies, the
-pending-comment exception ends: if the question remains open in Markdown, it
-needs the user again. See
+A pending comment bound to a question makes the planning page show *Response
+saved, waiting for agent* (derived from review state while the standalone
+checker reads only documents) and takes the question out of *Needs you*. Once
+the agent replies, the pending-comment exception ends: the card shows *Agent
+replied, question still open*, and if the question remains open in Markdown, it
+returns to *Needs you*. See
 [how a comment becomes an answer](../../userguide/guides/planning.md#a-comment-on-a-question-is-your-answer),
 [the planning answer predicates](../../frontend/src/lib/planningAnswers.ts), and
 [the ownership map](../../frontend/src/lib/questionOwnership.ts).
@@ -86,15 +87,16 @@ Three pieces of the surrounding foundation are already built
   repaired links, preserved dependency IDs, partial answers, honest metadata,
   and one-writer conflicts. Instructions alone cannot enforce an external
   agent's ordering or prove the prose is correct.
-- **Scanner-proved ownership and ledger evidence**
+- **Scanner-proved ownership, lifecycle labels, and ledger evidence**
   ([`evidence.ts`](../../packages/vantage-md/src/planning/evidence.ts),
   [`planning-ownership.md`](../reference/planning-ownership.md)
   [§3](../reference/planning-ownership.md#3-the-scanner-bridge)–[§5](../reference/planning-ownership.md#5-lifecycle-labels)):
   root comments carry scanner-proved `question_id`, the shared planning scan
   extracts `ledgerIds` from tables under a `Decision Ledger` heading, and the
-  page derives *Compacted*, *Id appears more than once*, *Id outside a
-  directive*, and *Question removed from document* over coherent readings
-  (`LastCoherent`).
+  page derives *Agent replied, question still open*, *Ruling recorded*,
+  *Compacted*, *Checking*, *Not checked — scan refused / too large to scan /
+  scan failed*, *Id appears more than once*, *Id outside a directive*, and
+  *Question removed from document* over coherent readings (`LastCoherent`).
 - **Reply wording coverage** ([`inbox.go`](../../internal/review/inbox.go),
   [`commands.go`](../../internal/review/commands.go),
   [`review-state-architecture.md`](review-state-architecture.md#62-agent-responses-become-deliveries)):
@@ -115,30 +117,47 @@ reply outcomes plus document evidence.** An ordinary reply is too ambiguous to
 determine whether the human owes another answer.
 
 For responses to planning questions, extend the inbox delivery and stored agent
-reaction with one optional **outcome** field. The exact field name is the
-implementer's choice; the meanings are not. Question identity continues to come
+reaction with one optional **outcome** field. The exact field name and lowercase
+wire tokens are the implementer's choice (documented in
+[`review-inbox.md`](../../userguide/guides/review-inbox.md) and the clipboard
+payload when shipped); the meanings are not. Question identity continues to come
 exclusively from the comment's scanner-proved `question_id`
 ([`planning-ownership.md` §1](../reference/planning-ownership.md#1-the-one-rule))
 rather than a delivery-supplied ID that could drift from or bypass scanner
-proof; a reply to an unbound comment is never credited to a question.
+proof; a reply to an unbound comment may persist a valid outcome on its
+reaction, but is never credited to a question.
 
 | Outcome | Meaning | What the planning page does |
 | :--- | :--- | :--- |
 | Recorded | The agent says it incorporated the ruling into the saved document | Check the current document evidence before treating the ruling as recorded |
-| Clarification | The agent needs another human decision; the summary asks the narrower question | An open question needs the human again |
+| Clarification | The agent needs another human decision; the summary asks the narrower question | An open question needs the human again (*Needs you*) |
 | Deferred | The agent has not incorporated the ruling; the summary states the obstacle | Keep the original answer as work owed by the agent, not a new human question |
-| Absent | A legacy delivery or a response to ordinary prose | Preserve today's behavior; do not infer an outcome from summary text |
+| Absent | A legacy delivery, an omitted/empty outcome, or a response to ordinary prose | Preserve today's behavior; do not infer an outcome from summary text |
 
 Partial rulings that leave a human decision use Clarification after recording
 the settled part. An unanswered engineering investigation is not a new human
 question: use Deferred and name the useful next agent action or real obstacle.
 
-The review store owns reply outcomes and scanner-proved comment bindings. The
-document owns whether the question is open, answered, or compacted. The planning
-page combines those sources over a coherent reading; a reply must never
-overwrite document state or fabricate a stage.
+### 3.1 Pure decision, effectful shell, and one-writer rules
 
-### 3.1 Document evidence
+- **Review store (`internal/review`) — effectful shell, single writer of
+  reactions and outcomes.** Under the per-document store lock, `ConsumeInbox` /
+  `ApplyResponses` validates the optional outcome (omitted or empty string `""`
+  normalizes to absent without logging; any other unrecognized value logs at
+  `slog.Warn` and is stored as absent without failing the delivery), applies
+  nonce and outcome-aware content deduplication, and persists reactions
+  atomically.
+- **Markdown files on disk — single writer of question and ledger state.** The
+  document alone owns whether a question is open (`💬`), blocked (`🔒`),
+  answered (`✅`), or compacted into a `Decision Ledger`. Neither the server
+  nor the planning page ever edits Markdown on a reply or fabricates a stage.
+- **Planning evaluator (`frontend/`) — pure decision over coherent readings.**
+  Given one `LastCoherent` reading `(question, boundComments, replyCoverage,
+  scanEvidence)`, a pure function with no I/O derives the card's status label,
+  whether the question leaves *Needs you*, and whether it stays eligible for
+  **Copy answers**.
+
+### 3.2 Document evidence
 
 A Recorded claim on a bound comment is structurally supported only when the
 current, coherent document scan contains either:
@@ -152,8 +171,8 @@ current, coherent document scan contains either:
 An ID occurring in unrelated prose, deleting the question without a ledger,
 renaming it, setting the document's stage to `done`, or changing another section
 is not evidence. Duplicate IDs (`ambiguous`), IDs outside a directive,
-unreadable or unscanned documents (`unknown`), and unpaired readings never
-produce a successful verification.
+unreadable or unscanned documents (`refused`, `skipped`, `unreadable`), and
+unpaired readings never produce a successful verification.
 
 An answered marker is an intermediate state, not completed compaction. On the
 planning page a ✅ question leaves *Needs you* and is listed as agent-owned
@@ -168,33 +187,63 @@ Reuse the existing shared scan evidence (`ledgerIds`, `directiveIds`, and
 out per card, or give the standalone checker access to machine-local reviews.
 
 Structural evidence is not semantic validation: the ruling could still be
-misstated in the body. The page must say *Recorded in document*, not *Decision
-verified correct* or *Implemented*.
+misstated in the body. Keep the existing factual labels — *Ruling recorded* (for
+`✅`) and *Compacted* (for a ledger ID with no directive) — and never say
+*Decision verified correct* or *Implemented*.
 
-### 3.2 When a reply and the document disagree
+### 3.3 When a reply and the document disagree
 
 A Recorded claim on a bound comment whose question is still open or blocked
-shows *Agent replied — document still open*. A Deferred reply shows *Waiting on
-the agent* and its stated obstacle. An unknown scan shows *Document update not
-checked*. None of these states counts as a new ruling owed by the user.
+shows *Agent replied — document still open* and stays agent-owned (out of
+*Needs you*). A Deferred reply shows *Waiting on the agent* with its stated
+obstacle and stays agent-owned. When the document is unscanned or unpaired,
+reuse the existing `DocumentCondition` labels (*Not checked — scan refused /
+too large to scan / scan failed*) and *Checking*
+([`planning-ownership.md` §5](../reference/planning-ownership.md#5-lifecycle-labels));
+never invent *Unknown* and never count an unchecked scan as a new ruling owed by
+the user.
 
-Reply outcomes compose with existing `reply_coverage`
+**Multiple reactions and multiple bound comments.** On a single comment, only
+the **latest** agent reaction for the comment's current round governs its
+outcome; a later reaction with an absent outcome supersedes an earlier reaction
+rather than reviving a stale `Deferred` or `Recorded` value. When an open
+question carries more than one unresolved bound comment, the pure evaluator
+resolves precedence in this order:
+
+1. Any bound comment still pending for the agent → *Response saved, waiting for
+   agent* (agent-owned; existing behavior).
+2. Else any bound comment whose governing reply is `Clarification` → returns to
+   *Needs you* (human owes the narrower decision).
+3. Else any bound comment whose governing reply is `Recorded` (unsettled in
+   Markdown) or `Deferred` → stays agent-owned (out of *Needs you*, eligible for
+   **Copy answers**).
+4. Else (absent-outcome replies only) → existing behavior (*Agent replied,
+   question still open*, returns to *Needs you*).
+
+**Composition with `reply_coverage`.** Reply outcomes compose with existing
+`reply_coverage`
 ([`planning-ownership.md` §6](../reference/planning-ownership.md#6-editing-sessions)):
 `reply_coverage` reports whether the reply addressed the current comment wording,
-while the outcome reports what the agent claimed to do with it. A Recorded
-outcome whose coverage is `other` (the user edited the answer after the reply)
-never settles the newer wording.
+while the outcome reports what the agent claimed to do with it.
 
-Keep these entries discoverable in their current question section. They remain
-eligible for Copy answers, which includes the original answer and the latest
-reply, explicitly asking the agent to finish recording it. Do not automatically
-resend requests, start an agent, or infer a timeout. The user controls copying.
+- `covers === "other"` (the user edited the answer after the reply): the stale
+  reply never settles or governs the newer wording, regardless of whether its
+  outcome was `Recorded`, `Deferred`, or `Clarification`.
+- `covers === "unknown"` (no `root_text_version` echoed, or legacy root): the
+  outcome still applies for its round, while the existing *"coverage unknown"*
+  cue remains visible beside the reply rather than being promoted to `"current"`.
+
+Keep agent-owned disagreement and Deferred entries discoverable in their current
+question section. They remain eligible for **Copy answers**, which includes the
+original answer and the latest reply, explicitly asking the agent to finish
+recording it. Do not automatically resend requests, start an agent, or infer a
+timeout. The user controls copying.
 
 Once current document evidence supports compaction, the question leaves the
 planning list through the normal document-derived update. Its review thread
 remains available in the document's review history.
 
-### 3.3 Ordering, follow-ups, and failure
+### 3.4 Ordering, follow-ups, and failure
 
 Evaluate evidence when either the document's planning scan or its reviews change,
 using the page's coherent reading (`LastCoherent`,
@@ -209,18 +258,20 @@ Recorded response never settles a newer user request. Dismissal and deletion
 (`deleted_ids`) remain explicit human actions; reopening returns the question to
 the normal unanswered state unless another current answer exists.
 
-Store outcomes atomically with reactions. Preserve nonce deduplication. Content
-deduplication (`hasAgentAnswer` in [`commands.go`](../../internal/review/commands.go))
-must include outcome, so correcting Deferred to Recorded is not discarded merely
-because the summary text and round are unchanged. A retry of an identical
-delivery remains a no-op. Unknown outcome values are logged and treated as
+Store outcomes atomically with reactions under the per-document lock. Preserve
+nonce deduplication. Content deduplication (`hasAgentAnswer` in
+[`commands.go`](../../internal/review/commands.go)) must include outcome, so
+correcting Deferred to Recorded is not discarded merely because the summary text
+and round are unchanged. A retry of an identical delivery remains a no-op.
+Unknown non-empty outcome values are logged via `slog.Warn` and treated as
 absent.
 
 A batch is processed per response, not all-or-nothing: one unsupported Recorded
-claim must not discard successful updates for another document. With no replies
-or no planning questions, existing review behavior is unchanged.
+claim or unknown outcome must not discard successful updates for another
+document. With no replies or no planning questions, existing review behavior is
+unchanged.
 
-### 3.4 Compatibility and scope
+### 3.5 Compatibility and scope
 
 Old deliveries and stored reviews have no outcome; no migration assigns them
 one. A newer viewer preserves their current interpretation. New clipboard
@@ -241,7 +292,7 @@ record; it cannot stop an external agent from launching downstream work.
 | Approach | Added cost | What it cannot fix | Verdict |
 | :--- | :--- | :--- | :--- |
 | Shared instructions only | Already built (`618f86ed`); no stored-state change | An agent can still postpone or ignore it | Built |
-| Advisory notice after any reply to an open question | Derived UI check; no new delivery field | Cannot distinguish a valid clarification from a postponed edit | Smaller fallback, but ambiguous |
+| Factual label only (today's *Agent replied, question still open*) | Already built in [`questionOwnership.ts`](../../frontend/src/lib/questionOwnership.ts); no new delivery field | Cannot distinguish a valid clarification from a postponed edit; returns the question to *Needs you* | Built fallback, but ambiguous |
 | Explicit outcomes plus document evidence | One optional `outcome` on inbox deliveries and stored reactions; outcome-aware content dedup; planning UI states and tests (`question_id` binding and `ledgerIds` scan evidence are already built) | Cannot prove the body faithfully records the ruling or force agent scheduling | Recommended follow-up |
 | Automatically copy comments into Markdown | A new competing document writer and interpretation rules | Cannot safely distinguish questions, partial rulings, and decisions | Reject |
 | Hold all work until a full rewrite passes review | No new schema, but latency remains the whole work wave | Recreates the reported experience | Reject |
@@ -266,31 +317,39 @@ unknown evidence under those limits must stay visible as unknown.
 - A newer user follow-up remains pending despite an older Recorded delivery.
 - A removed ID, duplicate ID, hidden document, unreadable document, or skipped
   scan never provides successful evidence.
+- Unknown non-empty outcome values log a `slog.Warn` entry and degrade to
+  absent without failing the delivery or sibling entries in the batch.
 - Legacy responses, non-question comments, dismissal, nonce retries, and
   independent responses within a batch preserve their stated behavior.
 
 ## Open Questions
 
-1. 💬 **OQ-AP1: Should Vantage distinguish reply outcomes, or only warn about stale documents?**
+1. 💬 **OQ-AP1: Should Vantage distinguish reply outcomes, or keep only today's "question still open" label?**
 
-   [The proposed safeguard](#3-the-proposed-safeguard) prevents a postponed
-   document update from becoming another decision owed by the user. Scanner-proved
-   `question_id` binding and `ledgerIds` evidence are already built
-   ([`planning-ownership.md`](../reference/planning-ownership.md)), so the choice
-   is specifically whether to add an optional reply outcome to the inbox and
-   review contract.
+   Maya answers three open questions on the planning page and copies them to her
+   coding agent. The agent replies to each comment with "Got it, updating the
+   design and running the test suite now" before editing the Markdown file. Today
+   that reply ends the pending state: each card shows *Agent replied, question
+   still open*, and all three questions jump back into *Needs you* —
+   indistinguishable from an agent genuinely asking Maya for a clarification.
+   That leaves a choice between keeping today's factual label or extending the
+   reply contract so Vantage knows whether the agent still owes the edit.
 
-   - **A — Advisory notice only.** Smaller change with no new delivery field,
-     but a notice cannot tell a valid clarification from an agent postponing an
+   - **A — Keep today's factual label only.** Every reply to an open question
+     shows *Agent replied, question still open* and returns the question to
+     *Needs you* until Markdown changes. No new delivery or storage field, but
+     Maya has to read each reply to tell a clarification apart from a postponed
      update.
-   - **B — Explicit outcomes plus document evidence.** Distinguishes those
-     cases and keeps unfinished recording agent-owned, at the cost of adding an
-     optional `outcome` field to inbox deliveries and stored reactions.
+   - **B — Explicit reply outcomes plus document evidence.** Agents tag planning
+     replies as recorded, clarification, or deferred. Only clarification returns
+     the question to *Needs you*; a deferred reply or a recorded claim whose
+     question is still open stays agent-owned and ready for **Copy answers**.
+     Adds one optional outcome field to inbox deliveries and stored reactions.
 
-   <!-- vantage: question id=OQ-AP1 leaning="B — explicit outcomes plus document evidence; a reply alone cannot distinguish clarification from postponed recording." -->
+   <!-- vantage: question id=OQ-AP1 leaning="B (Explicit reply outcomes plus document evidence) — a reply alone cannot distinguish clarification from postponed recording." -->
 
-   _Leaning:_ B — explicit outcomes plus document evidence; a reply alone cannot
-   distinguish clarification from postponed recording.
+   _Leaning:_ B (Explicit reply outcomes plus document evidence) — a reply alone
+   cannot distinguish clarification from postponed recording.
 
    **Answer:**
 
