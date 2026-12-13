@@ -7,14 +7,14 @@ next: "Rule OQ-PM2, then run the idle-machine verification pass and close each m
 tags: [planning, performance, measurement]
 summary: "Every scale target of the planning index was run against 46c4091 on 2026-10-01. Held document first renders are excluded from D6 (designer decision, subject to owner overturn), leaving one policy ruling (OQ-PM2) on this repository's D2/D4/D9 column and an idle-machine run for D3's cold slope, D6's post-p tasks, and T2 at page size 50."
 design-audit:
-  content-sha256: "54af0b3dfef104124a089bdbbc7c726143a3d4381b72b001a78a858416ccaa46"
+  content-sha256: "f67f5d4dcf02cac1c85a96e62d9d68d93c6d72ad5b884bc062b12aa0fe5ce97c"
   open-oqs:
     - OQ-PM2
 ---
 
 # Measuring the planning index at scale
 
-**Status:** 2026-12-12. Audited against `086be5e6` ([OQ-PM1](#decision-ledger)
+**Status:** 2026-12-13. Audited against `c4c617fe` ([OQ-PM1](#decision-ledger)
 settled as a designer decision, subject to owner overturn; [OQ-PM2](#OQ-PM2)
 open). Measurements on record were taken 2026-10-01 against `46c4091` in
 [§18 of the planning reference](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured).
@@ -111,18 +111,25 @@ runs each, non-overlapping ranges), while its D2 gap (122 / 110 / 106 against
 
 Since 2026-10-01, two things have moved on `main`:
 
-1. **This repository has grown:** running
-   `bun packages/vantage-check/src/main.ts index --format json` on 2026-12-12 at
-   `086be5e6` reported **33 planning documents** (`.index.documents | length`)
-   and **60 candidates** (`.index.candidateCount`), up from 19 planning
-   documents and 47 candidates on 2026-10-01 — illustrating that "this
-   repository" is a moving input whose size increases over time, unlike the
-   pinned scale fixture.
-2. **The planning page layout changed** to the to-do list design (`f9bbf14b`,
-   2026-10-09), replacing pages and the character budget with a configurable
-   page size (10–50) and folded groups, and adding typing targets T1–T4 to
+1. **This repository's size moves as designs open and graduate:** running
+   `vantage-check index --format json` on 2026-12-13 at `c4c617fe` reported
+   **31 planning documents** (`.index.documents | length`) and
+   **58 candidates** (`.index.candidateCount`) — after reaching 33 planning
+   documents and 60 candidates at `086be5e6` on 2026-12-12 before three design
+   docs graduated — up from 19 planning documents and 47 candidates on
+   2026-10-01. Unlike the pinned scale fixture, "this repository" is a moving
+   input.
+2. **The planning page layout and filter changed** — first to the to-do list
+   design (`f9bbf14b`, 2026-10-09), replacing pages and the character budget
+   with a configurable page size (10–50) and folded groups and adding typing
+   targets T1–T4 to
    [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
-   (leaving page size 50 on a quiet machine unmeasured for T2 at 60 documents).
+   (leaving page size 50 on a quiet machine unmeasured for T2 at 60 documents),
+   and then with the `section:` filter term (`9487117b`), roadmap-first Overview
+   / By-stage mode (`e37f5d48`), milestone-grouped *Needs you* with live
+   progress and section focus (`d31332f8`), and headline selection anchoring
+   (`f0db2061`). The idle-machine verification pass will measure this current
+   build.
 
 ## What is left
 
@@ -159,8 +166,9 @@ Since 2026-10-01, two things have moved on `main`:
 - **The hold** stays, and
   [§12.3](../reference/planning-index.md#123-the-hold) records why.
 - **When every miss is closed and every target resolved,** the reference holds
-  the record, and this document is deleted, with its roadmap entry and the
-  reference's two links to it.
+  the record, and this document is deleted, with its roadmap entry, the
+  reference's two links to it, and the link in
+  [`frontend/perf/planning/README.md`](../../frontend/perf/planning/README.md).
 
 ## Decision Ledger
 
@@ -174,9 +182,9 @@ Since 2026-10-01, two things have moved on `main`:
 
    On 2026-10-01, this repository missed D2 (cold and revisit), D4's cards, and
    D9 — and the reference build `9507cac` missed D2's revisit and D9 too, while
-   `46c4091` added 0.17 MiB to D9. Since then, this repository grew from 19 to
-   33 planning documents (47 to 60 candidates), so its column tracks a growing
-   tree rather than a fixed benchmark.
+   `46c4091` added 0.17 MiB to D9. Since then, this repository moved from 19 to
+   31 planning documents (47 to 58 candidates, peaking at 33 / 60), so its
+   column tracks a moving tree rather than a fixed benchmark.
 
    - **A — Re-baseline the column** from an idle-machine alternating run against
      `9507cac` (with room), and fix any regression the current build adds over it.
@@ -185,11 +193,11 @@ Since 2026-10-01, two things have moved on `main`:
    - **C — Drop this repository's D2, D4, and D9 targets** and hold only the
      fixed-mix scale fixture's column.
 
-   <!-- vantage: question id=OQ-PM2 leaning="A (Re-baseline the column) — D4 and D9 had never been run before and 9507cac misses too, though C is stronger now that this repository has grown from 19 to 33 planning documents." -->
+   <!-- vantage: question id=OQ-PM2 leaning="A (Re-baseline the column) — D4 and D9 had never been run before and 9507cac misses too, though C is stronger now that this repository has grown from 19 to 31 planning documents and fluctuates as designs graduate." -->
 
    _Leaning:_ A (Re-baseline the column) — D4 and D9 had never been run before
    and `9507cac` misses too, though C is stronger now that this repository has
-   grown from 19 to 33 planning documents.
+   grown from 19 to 31 planning documents and fluctuates as designs graduate.
 
    **Answer:**
 
