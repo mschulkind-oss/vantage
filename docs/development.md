@@ -67,8 +67,8 @@ just setup        # go mod download + build vantage-md + npm ci
 ```
 
 `just setup` also points git at the tracked hooks directory
-(`scripts/hooks`), so every commit runs the checks its staged files call for.
-That is not the whole gate; see [Code Quality](#code-quality).
+(`scripts/hooks`), wiring the lightweight `commit-msg` and `pre-push` message
+checks (there is no `pre-commit` hook). See [Code Quality](#code-quality).
 
 ## Running in Development
 
@@ -107,21 +107,21 @@ Bug fixes must include a regression test that demonstrates the bug.
 just format      # format Go + frontend (gofmt + prettier), no tests — run before committing
 just check       # format, then lint, type-check, and test (the full local gate)
 just check-ci    # the whole gate, read-only: errors on unformatted/lint issues, never rewrites
-just check-fast  # what the pre-commit hook runs: only the checks the staged files call for
+just check-fast  # optional fast local check: only the checks the staged files call for
 just done        # finish a task: assert nothing is uncommitted, then run all of check-ci
 ```
 
-Run `just format` before committing. None of the pre-commit hook,
-`just check-ci` or CI rewrites anything: each *fails* on unformatted or
+Run `just format` before committing. Neither `just check-fast`,
+`just check-ci` nor CI rewrites anything: each *fails* on unformatted or
 lint-dirty code rather than rewriting it (only `just format` and `just check`
 rewrite) — so formatting stays an explicit, staged step (no surprise reformats
 showing up after a commit).
 
-### What a commit runs, and what finishes the work
+### Fast local checks vs. finishing the work
 
-The pre-commit hook runs `just check-fast`, not the whole gate. It picks, from
-the staged paths, the checks those paths can affect, and runs them side by
-side, so a commit takes seconds rather than the gate's minute:
+Commits do not run a `pre-commit` test hook. While iterating, you can run
+`just check-fast` manually — it picks, from the staged paths, the checks those
+paths can affect and runs them side by side:
 
 - every commit runs `vantage-check` over every document the gate checks. A
   renamed heading breaks links in documents nobody staged, and a document can

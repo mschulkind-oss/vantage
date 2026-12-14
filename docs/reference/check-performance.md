@@ -432,7 +432,7 @@ fails each shard rather than hanging.
 > since none of them starts a thread, and dies in the compiled binary, which the
 > gate runs with threads twice: in its agreement check
 > ([§5.5](#55-determinism-is-structural-not-sorted)) always, and in its document
-> check, which the pre-commit hook also runs whenever a document is staged, on
+> check, which `just check-fast` also runs whenever a document is staged, on
 > any machine with more than one core.
 
 ### 5.4 Sharding: contiguous, and weighted by bytes
@@ -574,7 +574,7 @@ table is the only place most of the numbers are stated.
 | An unreadable file's failure | `document/read` | `checkFiles` in `core/runner.ts` |
 | Extensions given anchors | `.md`, `.markdown`, any case | `isMarkdown` in `core/workspace.ts` |
 | The gate's agreement check | `--jobs 1` against `--jobs 4`, `--format json`, over `doc_paths` and `CHANGELOG.md`, with `markdown/hygiene` at `warning` and `exit-code = 0` | `_self-check` in the `Justfile` |
-| The gate's document check | no `--jobs`, so `auto`, over `doc_paths`; run by `_self-check`, and by the pre-commit hook when a document is staged | `_check-docs` in the `Justfile`; `scripts/check-fast.sh` |
+| The gate's document check | no `--jobs`, so `auto`, over `doc_paths`; run by `_self-check`, and by `just check-fast` when a document is staged | `_check-docs` in the `Justfile`; `scripts/check-fast.sh` |
 
 ---
 

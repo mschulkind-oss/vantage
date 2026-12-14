@@ -202,7 +202,7 @@ select_path() {
         emit script:test-changelog-section ;;
     scripts/check-commit-messages.sh | scripts/test-commit-messages.sh | scripts/hooks/commit-msg | scripts/hooks/pre-push)
         emit script:test-commit-messages ;;
-    scripts/check-fast.sh | scripts/test-check-fast.sh | scripts/hooks/pre-commit)
+    scripts/check-fast.sh | scripts/test-check-fast.sh)
         emit script:test-check-fast ;;
 
     frontend/src/*) frontend_src ;;

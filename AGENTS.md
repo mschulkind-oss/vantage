@@ -54,11 +54,11 @@ Never kill it; run test instances on other ports.
 
 ## What the gate does not tell you
 
-- **A commit runs part of the gate, and `just done` runs all of it.** The
-  pre-commit hook runs `just check-fast`, which picks from the staged paths the
-  checks they can affect and runs them side by side, so a commit takes seconds
-  (the slowest, a `vantage-md` change, about 15 s on 32 threads and 25 s on 8)
-  rather than the gate's minute. It is not the gate, and passing it finishes
+- **There is no `pre-commit` hook; `just check-fast` is optional and `just done`
+  is the gate.** `just check-fast` picks from the staged paths the checks they
+  can affect and runs them side by side for quick local feedback, while commits
+  themselves only run the lightweight message checks (`commit-msg` and
+  `pre-push`). `just check-fast` is not the gate, and passing it finishes
   nothing: **`just done` must pass before work is finished**. It refuses a tree
   with anything uncommitted and then runs all of `just check-ci`, so it checks
   exactly what was committed, and CI runs `check-ci` on every push to `main`

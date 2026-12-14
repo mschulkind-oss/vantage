@@ -178,24 +178,22 @@ check-ci: _deps-match
     # publish.yml's create-release job share one script, and neither is reachable
     # from the gate — a release happens on a tag, not on a commit. Its tests are.
     sh scripts/test-changelog-section.sh
-    # And for the choice the pre-commit hook makes: which staged paths call for
-    # which checks. A wrong entry there passes a commit this recipe would fail,
-    # and nothing but its tests would notice before CI did.
+    # And for the choice `just check-fast` makes: which staged paths call for
+    # which checks. A wrong entry there misses a check a local run would expect.
     sh scripts/test-check-fast.sh
     # Then the artifact, not just the source it was built from.
     just _self-check
 
-# The pre-commit hook runs this, not check-ci: the checks the staged paths call
-# for, run side by side, which takes a typical commit seconds where the whole
-# gate takes a minute. It reads the files on disk, so it refuses to run when a
-# staged path is not on disk as staged. scripts/check-fast.sh says which paths
-# call for which checks, and why.
+# Optional fast local check: runs only the checks the staged paths call for,
+# side by side, taking seconds where the whole gate takes a minute. It reads the
+# files on disk, so it refuses to run when a staged path is not on disk as
+# staged. scripts/check-fast.sh says which paths call for which checks, and why.
 #
 # It is not the gate, and passing it does not finish anything: `just done` runs
 # check-ci over a clean tree and must pass before work is called done, and CI
 # runs check-ci on every push to main and every pull request against it.
 
-# The pre-commit hook's checks: what the staged files call for; `--plan` prints the choice. Not the gate — run `just done`.
+# Fast local checks for staged files (`--plan` prints the choice). Not the gate — run `just done`.
 check-fast *args:
     @sh scripts/check-fast.sh {{args}}
 
@@ -468,7 +466,7 @@ _published-package:
 _hooks:
     #!/usr/bin/env bash
     set -euo pipefail
-    chmod +x scripts/hooks/pre-commit scripts/hooks/commit-msg scripts/hooks/pre-push
+    chmod +x scripts/hooks/commit-msg scripts/hooks/pre-push
     # Both message hooks exec this, so a non-executable copy breaks every commit.
     chmod +x scripts/check-commit-messages.sh scripts/test-commit-messages.sh
     git config core.hooksPath scripts/hooks

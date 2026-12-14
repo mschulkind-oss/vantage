@@ -190,7 +190,6 @@ expect_checks "the commit-message policy" "M scripts/check-commit-messages.sh" "
 expect_checks "the commit-msg hook" "M scripts/hooks/commit-msg" "docs script:test-commit-messages"
 expect_checks "the changelog policy" "M scripts/changelog-section.sh" "docs script:test-changelog-section"
 expect_checks "this script" "M scripts/check-fast.sh" "docs script:test-check-fast"
-expect_checks "the pre-commit hook" "M scripts/hooks/pre-commit" "docs script:test-check-fast"
 expect_checks "a script the gate never runs" "M scripts/build-site.sh" "docs"
 
 # What every check reads, and what the table has never met: the whole gate.
