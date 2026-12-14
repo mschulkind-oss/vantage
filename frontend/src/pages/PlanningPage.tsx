@@ -321,11 +321,14 @@ import { OQ_DEFAULT_LEANING } from "../hooks/useOpenQuestionButtons";
 
 /** No marks: one object, so a card's props stay equal render to render. */
 const NO_MARKS: readonly Mark[] = Object.freeze([]);
+/** No comments: one array, so a card painted with zero comments keeps it. */
+const NO_COMMENTS: readonly ReviewComment[] = Object.freeze([]);
 
 /** A card painted again from the live scan when the reader opened it. */
 interface RefreshedCard {
   question: PlanningQuestion;
   block: CardBlock;
+  hash: string;
 }
 const NO_REFRESHED: ReadonlyMap<string, RefreshedCard> = new Map();
 
@@ -2633,7 +2636,7 @@ export const PlanningPage: React.FC = () => {
           layout: input.layout,
           cards: new Map(prev.layout === input.layout ? prev.cards : []).set(
             key,
-            { question: live, block: answer.block },
+            { question: live, block: answer.block, hash },
           ),
         }));
         return true;
@@ -3595,6 +3598,12 @@ export const PlanningPage: React.FC = () => {
           ? NO_MARKS
           : marks
         : marks.filter((m) => m !== "ruled" && m !== "gone");
+    const paintedHash =
+      again !== undefined ? again.hash : shown?.inputs.hashes[question.path];
+    const paintedRevision =
+      paintedHash !== undefined && paintedHash !== ""
+        ? paintedHash.slice(0, 8)
+        : undefined;
     return (
       <PlanningQuestionCard
         key={key}
@@ -3608,10 +3617,13 @@ export const PlanningPage: React.FC = () => {
         comments={reviews.byPath[question.path]}
         lifecycle={cardLifecycle}
         checking={checkingPaths.has(question.path)}
+        paintedRevision={paintedRevision}
         listComments={
-          current?.inPlace.opened.has(item.key)
+          current?.inPlace.opened.has(item.key) || refreshedCards.has(item.key)
             ? undefined
-            : current?.painted[question.path]
+            : shown?.reviewed.has(question.path) === true
+              ? (current?.painted[question.path] ?? NO_COMMENTS)
+              : current?.painted[question.path]
         }
         commentsLate={shown?.reviewed.has(question.path) !== true}
         href={buildPath(question.path)}

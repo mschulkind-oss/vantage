@@ -295,6 +295,11 @@ interface PlanningQuestionCardProps {
    * Without it, the list shows `comments`.
    */
   listComments?: readonly ReviewComment[];
+  /**
+   * Short revision of the document that painted this card's body, shown as
+   * "as of <revision>" when the card carries the Newer than shown mark (§6).
+   */
+  paintedRevision?: string;
   /** Late data's marks on it, as text in its top line (§6.4). */
   marks?: readonly Mark[];
   /**
@@ -736,6 +741,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
   onExpand,
   folds,
   listComments,
+  paintedRevision,
   marks = NO_MARKS,
   newReply = false,
   onNewReply,
@@ -1205,7 +1211,10 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
     pane?.style.setProperty("overflow-anchor", "none");
     folds?.set(cardKey, next);
     setFold({ folds, unfolded: next });
-    if (next) onExpand?.(cardKey);
+    if (next) {
+      if (open === null && listComments !== undefined) setOpen(listOpen);
+      onExpand?.(cardKey);
+    }
   };
 
   /** The anchor and fallback text the in-page button would send, from the card. */
@@ -1300,6 +1309,12 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
     : open === null && listComments !== undefined
       ? listComments.filter((c) => state.scoped.includes(c.id) && stillThere(c))
       : liveListed;
+  const countsDisagree =
+    held === null &&
+    open === null &&
+    listComments !== undefined &&
+    !commentsLate &&
+    listed.length !== counted.length;
   // Moves a deletion the server refused from `deletions` to `refused`.
   const watchDeletion = (id: string, deletion: AnswerDeletion) => {
     const stop = deletion.subscribe(() => {
@@ -1435,14 +1450,14 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
       style={grown ? { height: 0, overflow: "hidden" } : undefined}
     >
       {newReply && <NewReplyBar />}
-      <div className="mb-1 flex flex-wrap items-baseline gap-x-2 text-xs text-slate-500 dark:text-slate-400">
+      <div className="mb-1 flex h-5 flex-nowrap items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
         {/* This tab, which the page saves its place in first. */}
         <AppLink
           to={href}
           onBeforeNavigate={() => {
             onOpenHere?.();
           }}
-          className="font-medium text-blue-600 no-underline hover:underline dark:text-blue-400"
+          className="min-w-0 truncate font-medium text-blue-600 no-underline hover:underline dark:text-blue-400"
         >
           {question.path}
         </AppLink>
@@ -1453,13 +1468,23 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
           newReply={newReply}
           onNewReply={pressNewReply}
         />
+        {marks.includes("changed") &&
+          paintedRevision !== undefined &&
+          paintedRevision !== "" && (
+            <span
+              data-planning-as-of
+              className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+            >
+              as of {paintedRevision}
+            </span>
+          )}
         {onCollapse !== undefined && (
           <button
             type="button"
             aria-label={`Hide ${question.title}`}
             disabled={answering !== null || editing !== null}
             onClick={onCollapse}
-            className="ml-auto rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="ml-auto shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             Hide
           </button>
@@ -1715,17 +1740,19 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
           data-planning-comment-slot
           className="ml-auto inline-flex w-28 justify-end"
         >
-          {counted.length > 0 && (
+          {(counted.length > 0 || countsDisagree) && (
             <button
               type="button"
               aria-expanded={listOpen}
               data-planning-comment-count
               onClick={() => setOpen(!listOpen)}
-              className="rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
             >
-              {counted.length === 1
-                ? "1 comment"
-                : `${counted.length} comments`}
+              {countsDisagree
+                ? `${listed.length} shown of current ${counted.length}`
+                : counted.length === 1
+                  ? "1 comment"
+                  : `${counted.length} comments`}
             </button>
           )}
         </span>

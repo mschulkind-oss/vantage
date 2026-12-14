@@ -1,6 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -222,12 +222,13 @@ test.describe("a planning link naming a space, in daemon mode", () => {
 
   let server: ChildProcess | null = null;
   let scratch = "";
+  let clones = "";
   let backend = "";
 
   test.beforeAll(async () => {
     test.setTimeout(180_000);
     scratch = mkdtempSync(path.join(tmpdir(), "vantage-e2e-spaces-"));
-    const clones = path.join(scratch, "clones");
+    clones = path.join(scratch, "clones");
     makeClone(path.join(clones, "alpha"), cloneFiles("alpha"), ALPHA);
     makeClone(path.join(clones, "beta"), cloneFiles("beta"), BETA);
     makeClone(path.join(clones, "gamma"), cloneFiles("gamma"), COPIED);
@@ -495,4 +496,57 @@ test.describe("a planning link naming a space, in daemon mode", () => {
       expect(seen.shifts, JSON.stringify(seen.shifts)).toEqual([]);
     });
   }
+
+  test("the first visible card's top does not move when 'as of <revision>' appears", async ({
+    page,
+  }) => {
+    let wsClient: WebSocketRoute | null = null;
+    await page.routeWebSocket(/\/api\/ws$/, (ws) => {
+      wsClient = ws;
+    });
+    await watchPaint(page);
+    await page.goto(`/.vantage/planning?${QUERY}&space=${BETA}`);
+    const firstCard = page
+      .getByRole("region", { name: /^Needs you/ })
+      .getByRole("article")
+      .first();
+    await expect(firstCard).toBeVisible();
+    await expect(firstCard).toContainText("OQ-B1");
+    const boxBefore = await firstCard.boundingBox();
+    expect(boxBefore).not.toBeNull();
+    await page.evaluate(() => {
+      const w = window as unknown as { __shifts: unknown[] };
+      w.__shifts.length = 0;
+    });
+
+    const betaDoc = path.join(clones, "beta/designs/beta.md");
+    const original = readFileSync(betaDoc, "utf8");
+    try {
+      const updated = original.replace("_Leaning:_ yes.", "_Leaning:_ maybe.");
+      expect(updated).not.toBe(original);
+      writeFileSync(betaDoc, updated);
+      expect(wsClient).not.toBeNull();
+      wsClient!.send(
+        JSON.stringify({
+          type: "files_changed",
+          repo: "beta",
+          paths: ["designs/beta.md"],
+        }),
+      );
+      await expect(firstCard.getByText("Newer than shown")).toBeVisible();
+      await expect(firstCard.locator("[data-planning-as-of]")).toHaveText(
+        /^as of [0-9a-f]{8}$/,
+      );
+      const boxAfter = await firstCard.boundingBox();
+      expect(boxAfter).not.toBeNull();
+      expect(boxAfter!.y).toBe(boxBefore!.y);
+      const seen = (await recorded(page)) as {
+        shifts: unknown[];
+        chooser: string[];
+      };
+      expect(seen.shifts, JSON.stringify(seen.shifts)).toEqual([]);
+    } finally {
+      writeFileSync(betaDoc, original);
+    }
+  });
 });

@@ -2199,7 +2199,13 @@ describe("Newer than shown and opening one card (planning-question-state.md §5,
     setLoad(readyOf(after));
     await settle();
     expect(chip("OQ-T1")).toBeTruthy();
+    expect(
+      within(cardFor("OQ-T1")).getByText(
+        `as of ${contentHash(tree["plans/todo.md"]!).slice(0, 8)}`,
+      ),
+    ).toBeTruthy();
     expect(chip("OQ-T2")).toBeNull();
+    expect(within(cardFor("OQ-T2")).queryByText(/^as of /)).toBeNull();
     expect(cardFor("OQ-T1")).toHaveTextContent("Yes.");
     expect(cardFor("OQ-T1")).not.toHaveTextContent("Yes!");
     expect(bodyOf()).toBe(bodyBefore);
@@ -2229,6 +2235,77 @@ describe("Newer than shown and opening one card (planning-question-state.md §5,
     await settle();
     await show("OQ-T1");
     expect(chip("OQ-T1")).toBeNull();
+    expect(within(cardFor("OQ-T1")).queryByText(/^as of /)).toBeNull();
+  });
+
+  it("shows 'N shown of current M' when a painted card's live comment count disagrees, and clears it when opened", async () => {
+    pageSize(2);
+    const tree = todoTree(2);
+    seed(tree);
+    const first = typedOnTitle(tree, "OQ-T1", { resolved: true });
+    reviews[first.path] = [first.comment];
+    await renderPage();
+
+    const second = typedOnTitle(tree, "OQ-T1", {
+      id: "c-second",
+      comment: "A second comment arrived late.",
+      resolved: true,
+    });
+    reviews[first.path] = [first.comment, second.comment];
+    await reviewPushed(first.path);
+
+    const card = cardFor("OQ-T1");
+    const countButton = within(card).getByRole("button", {
+      name: "1 shown of current 2",
+    });
+    expect(countButton).toBeTruthy();
+    expect(
+      within(card).getByRole("list", { name: "Comments on this question" }),
+    ).not.toHaveTextContent("A second comment arrived late.");
+
+    // Clicking the count opens/toggles the comment list from live data and clears the label.
+    await act(async () => {
+      fireEvent.click(countButton);
+    });
+    await settle();
+    expect(
+      within(card).queryByRole("button", { name: /shown of current/ }),
+    ).toBeNull();
+    expect(
+      within(card).getByRole("button", { name: "2 comments" }),
+    ).toBeTruthy();
+  });
+
+  it("opening a row with a changed body and new comment clears both 'as of <revision>' and 'N shown of current M'", async () => {
+    pageSize(2);
+    const tree = todoTree(2);
+    seed(tree);
+    answer(tree, "OQ-T1");
+    await renderPage();
+    expect(rowIds()).toEqual(["OQ-T1"]);
+
+    const after = editedUnits(tree, "OQ-T1");
+    serveTree(after);
+    setLoad(readyOf(after));
+    const second = typedOnTitle(after, "OQ-T1", {
+      id: "c-second",
+      comment: "A second comment on the edited unit.",
+    });
+    reviews[second.path] = [...(reviews[second.path] ?? []), second.comment];
+    await reviewPushed(second.path);
+
+    await show("OQ-T1");
+    const card = cardFor("OQ-T1");
+    expect(chip("OQ-T1")).toBeNull();
+    expect(within(card).queryByText(/^as of /)).toBeNull();
+    expect(
+      within(card).queryByRole("button", { name: /shown of current/ }),
+    ).toBeNull();
+    expect(
+      within(card).getByRole("button", { name: "2 comments" }),
+    ).toBeTruthy();
+    expect(card).toHaveTextContent("Yes!");
+    expect(card).toHaveTextContent("A second comment on the edited unit.");
   });
 });
 
