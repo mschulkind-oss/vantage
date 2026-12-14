@@ -103,15 +103,6 @@ question for the human.
 
 ## The server
 
-9. **The guarded config read follows a symlink swapped in after its stat.** The
-   server `Lstat`s `.vantage.toml`, opens it, and re-checks the type through the
-   handle. The open follows a symlink, and the re-check refuses only what is not
-   a regular file, so a symlink to a regular file put in place between the two
-   calls is read. [`OQ-RC6`](../reference/repo-config.md#why-its-this-way) ruled
-   that the read never follows a symlink. Fixed when the handle is proved to be
-   the file the `Lstat` saw, with a test that swaps the file between the two.
-   Described in
-   [`repo-config.md` §8](../reference/repo-config.md#8-known-gaps).
 10. **A clone made later can mean a different project in `serve` than in the
     daemon.** `serve` holds the loose project's name in the list its rescan
     names new clones against, so a clone created after startup whose name is the

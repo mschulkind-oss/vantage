@@ -2,7 +2,7 @@
 title: "Repository config — one .vantage.toml, two readers, and the documents it promotes into Starred"
 status: accepted
 stage: CURRENT
-verified: 2026-10-01
+verified: 2026-12-14
 verified_commit: fced33d
 covers:
   - internal/repoconfig/repoconfig.go
@@ -37,12 +37,12 @@ unchanged. `covers:` names every file a claim below rests on, the large shared
 ones in `internal/server`, `internal/config`, `internal/live` and `internal/api`
 included, so a perimeter diff flags them when they change for unrelated reasons
 too. MEASURED: both readers' test suites parse the shared fixtures in every
-`just check-ci`. UNMEASURED: the swap window in
-[§3.3](#33-the-servers-read-is-guarded) was read from the code, not raced.
-[§8](#8-known-gaps) lists where the code breaks a ruling below. Amended
+`just check-ci`. Amended
 2026-10-01, in the commit after `936e24b`, for the server's unknown keys
 ([§3.4](#34-a-file-the-server-cannot-use-is-ignored-whole)), read from that
-commit's code and its tests.
+commit's code and its tests. Amended 2026-12-14 for the guarded config read fix:
+[§3.3](#33-the-servers-read-is-guarded), the symlink row of
+[§5](#5-failure-modes), [§8](#8-known-gaps), and [OQ-RC6](#why-its-this-way).
 
 `.vantage.toml`, committed at a repository's root, is the one file in which a
 repository configures Vantage. Two programs read it. `vantage-check` reads its rule
@@ -216,13 +216,12 @@ the read refuses what a config file cannot be, before and while opening it
   checked from an `Lstat`, and anything but a regular file is refused. A plain read of
   `<root>/.vantage.toml` would follow a link to `~/.ssh/config` and echo a fragment of
   it back in the parse error.
-- **It re-checks the type through the opened handle,** because the `Lstat` and the
-  open are two system calls and the file can be replaced between them. The open
-  follows a symlink, and the re-check refuses whatever it reached that is not a
-  regular file: a directory, a device, a FIFO. It does not compare that file with the
-  one the `Lstat` saw, so **a symlink to a regular file, swapped in between the two
-  calls, is read**, up to the size cap; a later re-stat that notices the change
-  refuses it ([§8](#8-known-gaps)).
+- **It re-checks the type and identity through the opened handle,** because the
+  `Lstat` and the open are two system calls and the file can be replaced between
+  them. The open follows a symlink, so the re-check refuses both anything that is
+  not a regular file (a directory, a device, a FIFO) and anything that is not the
+  same file (`os.SameFile`) the `Lstat` saw, refusing a symlink to a regular file
+  swapped in between the two calls.
 - **It caps the size,** before reading and again while reading, one byte past the
   cap, so a file that grew in between is refused rather than truncated into a
   misleading parse error. Without the cap, a committed multi-gigabyte file costs the
@@ -241,8 +240,9 @@ the theme route from being a path traversal.
 > symlinks and reads any length for a hostile one.
 
 > [!WARNING]
-> **Do not take the re-check through the handle for proof that no symlink was
-> followed.** It proves only that what the open reached is a regular file.
+> **Do not drop the `os.SameFile` check through the handle.** Checking only that the
+> opened handle is a regular file lets a symlink to a regular file swapped in between
+> `Lstat` and open be read.
 
 ### 3.4 A file the server cannot use is ignored whole
 
@@ -549,7 +549,7 @@ every `starred_changed` push, which every bookmark change in any browser sends.
 | No `.vantage.toml` at the repository root | No settings and no warning: the normal case |
 | A key the server does not know in `[starred]` or `[planning]` | The server ignores the key, logs one warning for it when it parses that version of the file, and applies the rest. The checker warns about one in `[planning]` or `[check]` and reads on, and steps over `[starred]` |
 | A syntax error, a wrong type, a bad `[planning]` value, or `theme`, `target` or `starred` written inside `[starred]` or `[planning]` | The server ignores the whole file and logs a warning per request that reads it: no promotions, no theme offer, the default `[planning]`. In the run's own file, the checker exits `2` for a syntax error, or a bad value in `[check]`, `[planning]` or `target`; in another project root's file, the same problems are a `planning` failure for that root's files, exit `3`, except a bad `target`, which exits `2` ([§3.6](#36-how-the-checker-reads-it)). It reads nothing else in `[starred]` and never reads `theme`, so a bad value or an unknown key there passes it silently, a `target` misplaced in `[starred]` aside |
-| The file is a symlink or not a regular file, or past the size cap | The server ignores it whole, as above, except a symlink to a regular file swapped in between its stat and its open, which it reads ([§8](#8-known-gaps)). The checker exits `2` for a run's own file past the cap |
+| The file is a symlink or not a regular file, or past the size cap | The server ignores it whole, as above, including a symlink to a regular file swapped in between its stat and its open. The checker exits `2` for a run's own file past the cap |
 | A literal `promote` line that is absolute, holds `..`, names `.git` or `.vantage`, or resolves outside the repository | That line is dropped and logged; every other line still promotes. A path a pattern matched that fails the same checks is dropped without a log line |
 | A pattern that matches more rows than the cap | The first rows by path are kept, and the overflow is logged as one refused line |
 | A repository's literal line naming a file that does not exist | The row is listed; opening it lands in the viewer's not-found notice, which offers no remove for a promoted row |
@@ -612,12 +612,7 @@ Where the code breaks a ruling in [Why it's this way](#why-its-this-way). It is 
 defect, not a ruling, and fixing it is
 [`as-built-defects.md`](../design/as-built-defects.md)'s work.
 
-- **The guarded read follows a symlink swapped in after its stat.**
-  [OQ-RC6](#why-its-this-way) rules that the read never follows a symlink. The
-  server's open does, and its re-check through the handle refuses only what is not
-  a regular file, so a symlink to a regular file put in place between the `Lstat`
-  and the open is read, up to the size cap
-  ([§3.3](#33-the-servers-read-is-guarded)).
+None.
 
 ---
 
@@ -661,7 +656,7 @@ were absorbed into the text above or are in git.
 | OQ-RC3 | Neither reader validates the other's tables; shared fixtures pin that each reads a file holding both. The one exception is the checker refusing the viewer's own names misplaced in a table, `starred.target` included ([§3.6](#36-how-the-checker-reads-it), [§3.7](#37-where-the-readers-part-and-what-pins-them)) | 2026-09-20 |
 | OQ-RC4 | The server reads the repository root's file only, with no upward walk ([§3.2](#32-the-server-reads-the-repository-roots-file-only)) | 2026-09-20 |
 | OQ-RC5 | A file the server cannot use is ignored whole: logged, and the repository served as though it had none. Never fatal, never half applied. An unknown key in the server's own tables is not such a file: it is warned about and ignored, and the rest applies ([OQ-VS5](../design/checker-version-skew.md#decision-ledger), [§3.4](#34-a-file-the-server-cannot-use-is-ignored-whole)) | 2026-09-20; amended 2026-10-01 |
-| OQ-RC6 | The read is guarded: regular files only, size-capped, and never following a symlink. The code holds the last only for a symlink in place when it stats the file ([§3.3](#33-the-servers-read-is-guarded), [§8](#8-known-gaps)) | 2026-09-20 |
+| OQ-RC6 | The read is guarded: regular files only, size-capped, and never following a symlink, including one swapped in between `Lstat` and open ([§3.3](#33-the-servers-read-is-guarded)) | 2026-09-20 |
 | OQ-RC7 | The server re-stats the file at most once per reload interval and re-parses only on a change, rather than reading once or per request. The file's edit is pushed, and the planning endpoints read past the interval; Starred and the theme offer pick an edit up at their next request ([§3.5](#35-reload-and-the-change-push)) | 2026-09-20 |
 | OQ-RC8 | A promoted row exists only on the wire; the stored entry and the bookmark file's format are unchanged ([§4.4](#44-the-starred-response)) | 2026-09-20 |
 | OQ-RC9 | A filled star means the user starred the document: `isStarred` counts `user` rows only ([§4.5](#45-the-star-and-the-starred-section)) | 2026-09-20 |

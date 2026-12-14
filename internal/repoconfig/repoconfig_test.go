@@ -248,6 +248,26 @@ func TestReadRefusesWhatIsNotARegularFile(t *testing.T) {
 	})
 }
 
+// A symlink swapped in between Lstat and Open must be refused: f.Stat()
+// follows the open handle to a regular file, so only os.SameFile against the
+// Lstat info catches the swap.
+func TestReadRefusesASymlinkSwappedInAfterLstat(t *testing.T) {
+	root := write(t, "[starred]\npromote = [\"safe.md\"]\n")
+	path := filepath.Join(root, FileName)
+	info, err := os.Lstat(path)
+	require.NoError(t, err)
+
+	secret := filepath.Join(t.TempDir(), "secret.toml")
+	require.NoError(t, os.WriteFile(secret, []byte("[starred]\npromote = [\"leaked.md\"]\n"), 0o600))
+	require.NoError(t, os.Remove(path))
+	require.NoError(t, os.Symlink(secret, path))
+
+	data, err := readGuarded(path, info)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "changed while opening")
+	require.Nil(t, data)
+}
+
 func TestReadRefusesAnOversizedFile(t *testing.T) {
 	root := t.TempDir()
 	body := "[starred]\npromote = [\"" + strings.Repeat("x", maxSize) + "\"]\n"

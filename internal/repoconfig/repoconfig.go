@@ -691,17 +691,18 @@ func readGuarded(path string, info os.FileInfo) ([]byte, error) {
 	defer func() { _ = f.Close() }()
 
 	// Re-check through the handle: the Lstat above and this Open are two
-	// syscalls, and the file can have been replaced in between. The Open follows
-	// a symlink, so this refuses whatever it reached that is not a regular file.
-	// It does not prove the handle is the file the Lstat saw: a symlink to a
-	// regular file swapped in between is read (docs/reference/repo-config.md
-	// §3.3).
+	// syscalls, and the file can have been replaced in between. Checking
+	// SameFile against the Lstat info proves the handle is the regular file
+	// Lstat saw, so a symlink to a regular file swapped in between is refused.
 	fi, err := f.Stat()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
 	if !fi.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s: not a regular file", FileName)
+	}
+	if !os.SameFile(info, fi) {
+		return nil, fmt.Errorf("%s: file changed while opening", FileName)
 	}
 
 	// One byte past the cap, so a file that grew between the stat and the read
