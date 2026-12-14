@@ -2,8 +2,8 @@
 title: "vantage-check — the agent-facing CLI, and how a check reaches its verdict"
 status: accepted
 stage: CURRENT
-verified: 2026-10-01
-verified_commit: 2714ee5
+verified: 2026-12-14
+verified_commit: 456048f
 covers:
   - packages/vantage-check/package.json
   - packages/vantage-check/scripts/build.ts
@@ -175,11 +175,10 @@ These are what a change breaks by accident.
   page today ([§11](#11-known-gaps)). The opt-in hygiene
   family parses with a plugin list of its own
   ([§5.3](#53-delegated-rules-and-how-each-classifies-a-throw)). The workspace
-  hoists one `mermaid` that the checker and the viewer share, and
+  hoists one `mermaid` and (through a root `overrides` entry in `package.json`)
+  one `katex` that the checker, `vantage-md`, and `rehype-katex` share, and
   `packages/vantage-check/test/deps.test.ts` asserts they resolve the same
-  file. KaTeX is not shared: the viewer renders math with a separate copy, so
-  the checker's KaTeX can accept a formula the viewer's rejects
-  ([§11](#11-known-gaps)).
+  file.
 - **The Go binary never checks documents.** Checking is TypeScript's, because
   the renderer is. A check in Go would be a second implementation that drifts
   from the viewer without anything noticing ([R3](#why-its-this-way)).
@@ -567,8 +566,9 @@ delegate needs its own classification.
   `$` is text, as in the viewer), goes to KaTeX with errors thrown and KaTeX's
   strict warnings off, since the viewer does not hold anyone to them. Only
   KaTeX's parse error is a finding, `katex/parse`; anything else KaTeX throws is
-  a failure. The KaTeX this rule runs is the workspace's hoisted copy, which is
-  not the copy the viewer renders math with ([§11](#11-known-gaps)).
+  a failure. The KaTeX this rule runs is the workspace's hoisted copy, which
+  `rehype-katex` also resolves through the root `overrides` entry in
+  `package.json`.
 - **Mermaid.** `mermaid/parse` hands every Mermaid fence to Mermaid's own
   parser. A grammar error, an unrecognized diagram type, and a parse failure
   from the newer grammars are findings, positioned on the diagram line the
@@ -799,20 +799,11 @@ checker handed to other people's agents has to pass the tree it ships from.
 
 ## 11. Known gaps
 
-Where the checker's verdict and the rendered page disagree. The first three
+Where the checker's verdict and the rendered page disagree. The first two
 break invariants in [§1.2](#12-invariants), and fixing them is
-[`as-built-defects.md`](../design/as-built-defects.md)'s work; the fourth is the
+[`as-built-defects.md`](../design/as-built-defects.md)'s work; the third is the
 price of a deliberate choice. Each says how to reproduce it.
 
-- **KaTeX: the checker and the viewer run different copies.** `katex/parse`
-  checks with the workspace's hoisted `katex`, which the checker and
-  `vantage-md` both resolve. The viewer renders math through `rehype-katex`,
-  which depends on an older KaTeX range and so resolves a separate copy nested
-  under it. A command only the newer KaTeX knows passes the check and renders as
-  red error text: `$$a \mapsfrom b$$` checks clean and renders `\mapsfrom` as
-  an error, and `\reflectbox` does the same. `deps.test.ts` does not catch it,
-  because it resolves `katex` from the two packages' roots and not from
-  `rehype-katex`'s. `npm ls katex` lists every copy.
 - **Slugs after a question heading.** A heading that a question directive
   marks takes the question's id as its own, and `rehype-slug`
   leaves any element that already has an id alone, so that heading gets no slug
@@ -857,7 +848,7 @@ table is the only place most of them are stated.
 | `dompurify` methods stubbed for Mermaid | `addHook`, `removeHook`, `setConfig`, `clearConfig`; `sanitize` when missing | `ensureMermaid` in `src/rules/mermaid.ts` |
 | Alert labels hygiene accepts | `!NOTE`, `!TIP`, `!IMPORTANT`, `!WARNING`, `!CAUTION` | `ALERT_LABELS` in `src/rules/markdown.ts` |
 | The failure for an unreadable file | rule `document/read` | `checkFiles` in `src/core/runner.ts` |
-| The KaTeX each side runs | the checker: the workspace's hoisted `katex`; the viewer's math: the `katex` that `rehype-katex` resolves, a separate nested copy ([§11](#11-known-gaps)) | `checkMath` in `src/rules/math.ts`; `rehypeKatex` in `packages/vantage-md/src/pipeline.ts`; `npm ls katex` for the versions |
+| The KaTeX each side runs | one hoisted `katex`, shared by the checker and `rehype-katex` via root `overrides` | `package.json`, `packages/vantage-check/test/deps.test.ts` |
 | The Mermaid each side runs | one hoisted `mermaid`, shared | `packages/vantage-check/test/deps.test.ts` |
 | Versions the headless Mermaid behavior was last measured against | `mermaid` 12.0.0 and `@mermaid-js/parser` 2.0.0, on 2026-10-01 | the workspace's `package-lock.json`; `npm ls mermaid` |
 | Build | `bun build --compile` of `src/main.ts` to `dist/vantage-check` | `packages/vantage-check/scripts/build.ts`; `just cli` |

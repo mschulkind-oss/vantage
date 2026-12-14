@@ -305,4 +305,16 @@ describe("katex", () => {
 
     expect(ruleIds(await checkTree(root))).toEqual([]);
   });
+
+  it("agrees with the renderer on commands added in newer KaTeX, such as \\mapsfrom", async () => {
+    const doc = "$$a \\mapsfrom b$$\n";
+    const root = makeTree({ "index.md": doc });
+
+    expect(ruleIds(await checkTree(root))).toEqual([]);
+
+    const rendered = await renderMarkdown(doc);
+    expect(rendered.html).not.toContain("#cc0000");
+    expect(rendered.html).not.toContain("katex-error");
+    expect(rendered.html).toContain("katex");
+  });
 });

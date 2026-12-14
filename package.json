@@ -13,5 +13,8 @@
   },
   "devDependencies": {
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "katex": "^0.18.7"
   }
 }

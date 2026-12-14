@@ -24,14 +24,12 @@ all discoverable, so they are deliberately not here.
 - The three packages are **one npm workspace** with a single root
   [`package-lock.json`](package-lock.json). `npm ci` at the root installs all of them; there is no
   per-package lockfile and no per-package install. This is what makes
-  `mermaid` resolve to one hoisted copy shared by the viewer and the CLI —
-  the checker's whole claim is that it validates with the engines the viewer
-  renders with, and [`packages/vantage-check/test/deps.test.ts`](packages/vantage-check/test/deps.test.ts) asserts they are
-  literally the same file, not merely the same version string. **`katex` is not
-  shared:** the checker and `vantage-md` resolve the hoisted copy, but the viewer
-  renders math through `rehype-katex`, which brings an older copy of its own,
-  and the test does not resolve from there
-  ([`docs/reference/agent-cli.md` §11](docs/reference/agent-cli.md#11-known-gaps)).
+  `mermaid` and `katex` (the latter through a root `overrides` entry in
+  [`package.json`](package.json)) each resolve to one hoisted copy shared by
+  the viewer, `rehype-katex`, and the CLI — the checker's whole claim is that it
+  validates with the engines the viewer renders with, and
+  [`packages/vantage-check/test/deps.test.ts`](packages/vantage-check/test/deps.test.ts)
+  asserts they are literally the same file, not merely the same version string.
 - `packages/vantage-check` ships as one compiled binary (~92 MB per platform)
   and is never published to npm. How it works: [`docs/reference/agent-cli.md`](docs/reference/agent-cli.md);
   what a run spends its time on: [`docs/reference/check-performance.md`](docs/reference/check-performance.md).

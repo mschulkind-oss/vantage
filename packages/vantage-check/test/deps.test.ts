@@ -44,3 +44,11 @@ for (const pkg of ["katex", "mermaid"]) {
     expect(resolved).not.toContain(path.join("vantage-md", "node_modules"));
   });
 }
+
+it("the CLI and rehype-katex resolve one shared katex", () => {
+  const requireFromMd = createRequire(path.join(mdRoot, "noop.js"));
+  const rehypeKatexRoot = path.dirname(requireFromMd.resolve("rehype-katex"));
+  expect(resolvedFrom(rehypeKatexRoot, "katex")).toBe(
+    resolvedFrom(checkRoot, "katex"),
+  );
+});

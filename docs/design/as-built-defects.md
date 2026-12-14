@@ -42,16 +42,6 @@ question for the human.
 
 ## The checker
 
-1. **The checker and the viewer run different KaTeX copies.** `katex/parse`
-   checks formulas with the workspace's hoisted `katex`, and the viewer renders
-   them through `rehype-katex`, which resolves an older copy nested under it.
-   `$$a \mapsfrom b$$` checks clean and renders as red error text. It breaks the
-   rule that the checker validates with the engines the viewer renders with
-   ([`agent-cli.md` §1.2](../reference/agent-cli.md#12-invariants)). Fixed when
-   `packages/vantage-check/test/deps.test.ts` also resolves `katex` from
-   `rehype-katex`'s own location and finds the same file, and the check and the
-   page agree about that formula. Described in
-   [`agent-cli.md` §11](../reference/agent-cli.md#11-known-gaps).
 2. **The checker slugs a heading the page does not.** `rehype-slug` skips a
    heading that already carries a question anchor and does not count it toward
    the `-1`, `-2` suffixes; the checker's heading pass slugs it anyway. So after
