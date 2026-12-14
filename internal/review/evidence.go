@@ -10,7 +10,7 @@ import (
 )
 
 // Evidence is what the server can say about a document right now, for the
-// coherent-pair protocol of docs/design/planning-question-state.md §4: the boot
+// coherent-pair protocol of docs/reference/planning-ownership.md §2: the boot
 // id says whether two readings come from one server run, the generation orders
 // the document's observed contents, and the content hash says which contents.
 type Evidence struct {

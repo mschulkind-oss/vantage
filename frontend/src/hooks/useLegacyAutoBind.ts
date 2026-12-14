@@ -1,6 +1,6 @@
 /**
  * Binds a legacy comment to its question when the shared scan proves it
- * (`docs/design/planning-question-state.md` §4, "Legacy backfill"): the
+ * (`docs/reference/planning-ownership.md` §4.3, "Legacy auto-bind"): the
  * comment's block hash is one block of its whole document, that block lies in
  * exactly one question's unit, and that unit's id is unique. The ownership map
  * names such a comment's question (`CommentOwnership.candidate`); this asks the

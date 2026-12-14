@@ -2170,7 +2170,7 @@ describe("a card a row opens into (§6.4)", () => {
   });
 });
 
-describe("Newer than shown and opening one card (planning-question-state.md §5, §6)", () => {
+describe("Newer than shown and opening one card (planning-ownership.md §5)", () => {
   /** `tree` with a same-length edit inside each of `ids`' units. */
   const editedUnits = (
     tree: Record<string, string>,
@@ -9892,7 +9892,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
   });
 });
 
-describe("ownership under a filter (planning-question-state.md §4)", () => {
+describe("ownership under a filter (planning-ownership.md §4.3)", () => {
   beforeEach(() => seed(ROUTED));
 
   it("never shows a comment on a question the filter hides as unresolved: it belongs to that question", async () => {

@@ -1,6 +1,6 @@
 /**
  * The client half of a server-held editing session
- * (`docs/design/planning-question-state.md` §7). A box that edits an answer
+ * (`docs/reference/planning-ownership.md` §6). A box that edits an answer
  * opens a session with the server, which snapshots what the box opened on;
  * every text write names the session; Save closes it (`finish`), and
  * Escape/× undoes everything the session did (`restore`).

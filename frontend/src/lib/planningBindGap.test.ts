@@ -2,7 +2,7 @@
  * Measures how many legacy comments (no `question_id`) stay Unassigned under
  * the auto-binding rule (`classifyComment` / `legacyBindCandidate`) across a
  * small, pinned representative synthetic fixture covering math, raw-HTML, and
- * hidden-content blocks (`docs/design/planning-question-state-plan.md` q1).
+ * hidden-content blocks (`docs/reference/planning-ownership.md` §9).
  */
 import { describe, expect, it } from "vitest";
 import { renderMarkdown } from "vantage-md";

@@ -1,6 +1,6 @@
 /**
  * The ownership map against the real planning scan
- * (`docs/design/planning-question-state.md` §4, §5, §9 scenarios 1-4, 13).
+ * (`docs/reference/planning-ownership.md` §4, §5).
  */
 import { describe, expect, it } from "vitest";
 import { indexOf, questionDirective } from "../test/planning";

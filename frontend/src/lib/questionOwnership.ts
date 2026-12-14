@@ -1,5 +1,5 @@
 /**
- * The ownership map of the planning page (`docs/design/planning-question-state.md`
+ * The ownership map of the planning page (`docs/reference/planning-ownership.md`
  * §4, §5): for one reading of the reviews against one scan, which question each
  * comment belongs to, and for the comments that belong to none, why not.
  *

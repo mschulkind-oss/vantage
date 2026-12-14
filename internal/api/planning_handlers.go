@@ -270,7 +270,7 @@ type planningReview struct {
 	Path   string            `json:"path"`
 	Review *model.ReviewData `json:"review"`
 	// Evidence is the document's evidence sampled before and after this
-	// batch's reads (planning-question-state.md §4).
+	// batch's reads (planning-ownership.md §2).
 	Evidence planningReviewEvidence `json:"evidence"`
 }
 

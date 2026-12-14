@@ -399,9 +399,9 @@ type ReviewData struct {
 	DeletedIDs []string `json:"deleted_ids,omitempty"`
 	// MutationRevision increments on every persisted change to this review and
 	// never decreases. With the server boot id and the document's generation it
-	// is the coherent-pair evidence (planning-question-state.md §4).
+	// is the coherent-pair evidence (planning-ownership.md §2).
 	MutationRevision int64 `json:"mutation_revision,omitempty"`
-	// Sessions are the persisted comment-editing sessions (§7), kept without
+	// Sessions are the persisted comment-editing sessions (§6), kept without
 	// expiry. A closed session keeps only its id, comment and outcome.
 	Sessions []CommentSession `json:"comment_sessions,omitempty"`
 }

@@ -314,7 +314,7 @@ export interface ReviewData {
   deleted_ids?: string[];
   /** Increments on every persisted change to the review. */
   mutation_revision?: number;
-  /** Persisted comment-editing sessions (planning-question-state.md §7). */
+  /** Persisted comment-editing sessions (planning-ownership.md §6). */
   comment_sessions?: CommentSession[];
 }
 

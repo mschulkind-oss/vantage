@@ -1,6 +1,6 @@
 /**
  * What the user sees of a server-held editing session
- * (`lib/commentSession.ts`, `docs/design/planning-question-state.md` §7): the
+ * (`lib/commentSession.ts`, `docs/reference/planning-ownership.md` §6): the
  * confirmation before Escape/× undoes a session, the report of a restore that
  * is retrying, refused or in conflict (it outlives the box, so it is drawn by
  * the app shell), and the buffer a stale begin set apart.

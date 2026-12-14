@@ -8,7 +8,7 @@ import (
 )
 
 // Server-held editing sessions and validated question binding:
-// docs/design/planning-question-state.md §4 and §7. Every command here runs
+// docs/reference/planning-ownership.md §4 and §6. Every command here runs
 // under the document's lock, like every other review command.
 
 // ErrSessionNotFound is returned for a session the review does not hold under
@@ -257,7 +257,7 @@ func (s *Store) FinishSession(filePath, repo, commentID, sessionID string) (*mod
 }
 
 // RestoreSession undoes everything the session did to the root, per
-// planning-question-state.md §7, in this order:
+// planning-ownership.md §6, in this order:
 //
 //  1. a closed session replays its stored outcome;
 //  2. an unknown session, or a root deleted elsewhere, is not found;

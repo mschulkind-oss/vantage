@@ -41,7 +41,7 @@ export type SessionsByPath = Readonly<
 
 /**
  * What a `planning/reviews` entry says its reading was made against
- * (`docs/design/planning-question-state.md` §4): the server boot, the
+ * (`docs/reference/planning-ownership.md` §2): the server boot, the
  * document's generation and content hash, the review's mutation revision, and
  * whether the document changed while the batch was read (`sample_changed`:
  * the pair is then not coherent).

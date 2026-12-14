@@ -2570,7 +2570,7 @@ export const PlanningPage: React.FC = () => {
   const [own, setOwn] = useState<ReadonlySet<string>>(() => new Set());
 
   // Cards the reader opened since the layout, each painted again from the
-  // live scan, by `itemKey` (planning-question-state.md §6): only that card's
+  // live scan, by `itemKey` (planning-ownership.md §5): only that card's
   // body and chip, never another's. A new layout (Apply updates) empties it.
   const [refreshed, setRefreshed] = useState<{
     layout: string;

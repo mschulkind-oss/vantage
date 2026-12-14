@@ -12,9 +12,7 @@ Ship 0.8.0 with forward-compatible notation, real scale measurements, and reliab
 
 1. [Measuring the planning index at scale](docs/design/planning-index-measurement.md), ahead of the rest, because 0.8.0 is the first release to carry the index and it has not been measured at scale.
 
-2. [Remaining planning reader-state handling](docs/design/planning-question-state.md), ahead of broader refresh changes, because a reader must know whether the answer and the text on screen concern the same decision.
-
-3. [Document evidence for recorded answers](docs/design/answer-publication.md#OQ-AP1), before changing how an agent reply affects what the user owes, because an acknowledgment can currently turn an already-given answer back into work owed by the user. Ownership repairs and explicit review actions do not choose that reply-outcome contract.
+2. [Document evidence for recorded answers](docs/design/answer-publication.md#OQ-AP1), before changing how an agent reply affects what the user owes, because an acknowledgment can currently turn an already-given answer back into work owed by the user. Ownership repairs and explicit review actions do not choose that reply-outcome contract.
 
 ---
 

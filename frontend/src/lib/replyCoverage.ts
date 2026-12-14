@@ -4,7 +4,7 @@ import type { ReviewComment } from "../types";
  * Plain wording for whether a reply was written about the comment's current
  * text (`reply_coverage`, derived by the server). A fact about the wording the
  * reply read, not an outcome: `unknown` stays "coverage unknown" and is never
- * promoted to either side (planning-question-state.md §7).
+ * promoted to either side (planning-ownership.md §6).
  */
 export function replyCoverageLabel(
   comment: ReviewComment,
