@@ -608,10 +608,6 @@ and belongs in a commit that says so.
 
 ## 8. Known gaps
 
-Where the code breaks a ruling in [Why it's this way](#why-its-this-way). It is a
-defect, not a ruling, and fixing it is
-[`as-built-defects.md`](../design/as-built-defects.md)'s work.
-
 None.
 
 ---

@@ -2,9 +2,8 @@
 title: "As-built defects — remaining build plan"
 date: 2026-12-12
 status: accepted
-stage: DECIDED
+stage: GRADUATED
 planning-actions: none
-next: "Build tasks d1 to d13 one at a time; every task edits as-built-defects.md, so land them serially"
 tags: [defects, plan, vantage-check, server, viewer, releases]
 depends-on: [as-built-defects.md]
 ---

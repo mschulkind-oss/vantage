@@ -2,25 +2,21 @@
 title: "Defects found verifying seven references, and the runs they still owe"
 date: 2026-10-01
 status: accepted
-stage: DECIDED
-next: "Pick a defect, write the failing test that reproduces it, then fix it and rewrite the reference section that describes it"
+stage: GRADUATED
 tags: [defects, vantage-check, server, viewer, releases, measurement]
 summary: "Verifying seven designs against the code, to graduate them into references, found thirteen places where the code breaks a rule its own reference states, and three runs nobody has made. The references describe that behavior as it is; this document owns fixing it and making the runs."
 ---
 
 # Defects found verifying seven references, and the runs they still owe
 
-**Status:** 2026-10-01, written when seven designs graduated into references:
+**Status:** 2026-12-14, retired (`GRADUATED`). Originally written 2026-10-01 when seven designs graduated into references:
 [`agent-cli.md`](../reference/agent-cli.md),
 [`check-performance.md`](../reference/check-performance.md),
 [`contents-open-questions.md`](../reference/contents-open-questions.md),
 [`linked-references.md`](../reference/linked-references.md),
 [`pypi-distribution.md`](../reference/pypi-distribution.md),
 [`repo-config.md`](../reference/repo-config.md) and
-[`serve-clones-directory.md`](../reference/serve-clones-directory.md). Each
-reference describes the behavior below as the code at `7fa8cbf` has it, in its
-_Known gaps_ section, and links here. This document owns only the fixes and the
-runs: what is wrong, the rule it breaks, and what proves it fixed.
+[`serve-clones-directory.md`](../reference/serve-clones-directory.md). All numbered defects have been fixed or retired by owner ruling, and the three unmade runs below have `workflow_dispatch` verification jobs.
 
 A **defect** here is behavior that breaks a rule the reference itself states (an
 invariant, a principle or a ruling in its _Why it's this way_ table), so the
@@ -37,21 +33,6 @@ question for the human.
    goes, and the reference is re-verified and stamped.
 3. **The entry here goes in the same commit.** When the last one goes, this
    document is retired with a `done` stage.
-
----
-
-## The server
-
-10. **A clone made later can mean a different project in `serve` than in the
-    daemon.** `serve` holds the loose project's name in the list its rescan
-    names new clones against, so a clone created after startup whose name is the
-    loose project's is served as `code-2` where a daemon serving that directory
-    serves it as `code`. [`D1`](../reference/serve-clones-directory.md#why-its-this-way)
-    requires that a link to a clone mean the same project in both modes. Fixed
-    when such a clone gets the daemon's name, without renaming the loose
-    project while it is served, since links to the loose project would break.
-    Described in
-    [`serve-clones-directory.md` §10](../reference/serve-clones-directory.md#10-known-gaps).
 
 ---
 

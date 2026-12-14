@@ -558,10 +558,6 @@ same four things; npm's names the same workflow file.
 
 ## 9. Known gaps
 
-Where the release breaks a rule this document states. Each is a defect, not a
-ruling, and fixing it is [`as-built-defects.md`](../design/as-built-defects.md)'s
-work.
-
 None.
 
 ---

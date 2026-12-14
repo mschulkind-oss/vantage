@@ -383,10 +383,6 @@ Review toggle and no buttons, the tally counts no one-click answer.
 
 ## 8. Known gaps
 
-Behavior that breaks an invariant in [§1.1](#11-invariants). It is a defect in
-the code, not a ruling, and fixing it is
-[`as-built-defects.md`](../design/as-built-defects.md)'s work.
-
 None.
 
 ---
