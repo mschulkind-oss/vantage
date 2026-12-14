@@ -1,0 +1,450 @@
+name: Kernel limits
+
+# Opt-in verification of the banner's degradations against real kernel limits
+# (sysctl for inotify on Linux, ulimit -n for kqueue on macOS) and the §9.1
+# comparison between --one-project and separate projects over a directory of
+# clones.
+#
+# Reference: docs/reference/serve-clones-directory.md
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-inotify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # buildinfo reads vcs metadata
+
+      - name: Install mise
+        uses: jdx/mise-action@v4
+
+      - name: Install the npm workspace
+        run: npm ci
+
+      - name: Build vantage-md package
+        run: npm exec --workspace vantage-md -- tsdown
+
+      - name: Download Go modules
+        run: go mod download
+
+      - name: Build vantage
+        run: just build
+
+      - name: Save original inotify limits
+        run: |
+          echo "ORIG_WATCHES=$(sysctl -n fs.inotify.max_user_watches)" >> "$GITHUB_ENV"
+          echo "ORIG_INSTANCES=$(sysctl -n fs.inotify.max_user_instances)" >> "$GITHUB_ENV"
+
+      - name: Exercise watch_limit via sysctl fs.inotify.max_user_watches
+        run: |
+          set -euo pipefail
+          WORK=$(mktemp -d)
+          SERVER_PID=""
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+            sudo sysctl -w "fs.inotify.max_user_watches=$ORIG_WATCHES" >/dev/null || true
+            rm -rf "$WORK"
+          }
+          trap cleanup EXIT
+
+          git init -q "$WORK/repo"
+          for i in $(seq -w 1 40); do
+            mkdir -p "$WORK/repo/d$i"
+            printf '# Doc %s\n' "$i" > "$WORK/repo/d$i/doc.md"
+          done
+          git -C "$WORK/repo" config user.email "ci@example.com"
+          git -C "$WORK/repo" config user.name "CI"
+          git -C "$WORK/repo" add -A
+          git -C "$WORK/repo" commit -q -m "init"
+
+          sudo sysctl -w fs.inotify.max_user_watches=8
+
+          ./vantage serve --no-open --port 18201 "$WORK/repo" >"$WORK/server.log" 2>&1 &
+          SERVER_PID=$!
+
+          for _ in $(seq 1 40); do
+            DEGRADED=$(curl -sf http://127.0.0.1:18201/api/degraded || true)
+            if echo "$DEGRADED" | grep -q '"kind":"watch_limit"'; then
+              echo "watch_limit triggered: $DEGRADED"
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo "watch_limit was not reported; last /api/degraded: ${DEGRADED:-empty}" >&2
+          cat "$WORK/server.log" >&2 || true
+          exit 1
+
+      - name: Exercise watcher_failed via sysctl fs.inotify.max_user_instances
+        run: |
+          set -euo pipefail
+          WORK=$(mktemp -d)
+          SERVER_PID=""
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+            sudo sysctl -w "fs.inotify.max_user_instances=$ORIG_INSTANCES" >/dev/null || true
+            rm -rf "$WORK"
+          }
+          trap cleanup EXIT
+
+          mkdir -p "$WORK/clones"
+          for i in $(seq -w 1 8); do
+            git init -q "$WORK/clones/repo-$i"
+            printf '# Repo %s\n' "$i" > "$WORK/clones/repo-$i/README.md"
+            git -C "$WORK/clones/repo-$i" config user.email "ci@example.com"
+            git -C "$WORK/clones/repo-$i" config user.name "CI"
+            git -C "$WORK/clones/repo-$i" add -A
+            git -C "$WORK/clones/repo-$i" commit -q -m "init"
+          done
+
+          sudo sysctl -w fs.inotify.max_user_instances=2
+
+          ./vantage serve --no-open --port 18202 "$WORK/clones" >"$WORK/server.log" 2>&1 &
+          SERVER_PID=$!
+
+          for _ in $(seq 1 40); do
+            DEGRADED=$(curl -sf http://127.0.0.1:18202/api/degraded || true)
+            if echo "$DEGRADED" | grep -q '"kind":"watcher_failed"'; then
+              echo "watcher_failed triggered: $DEGRADED"
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo "watcher_failed was not reported; last /api/degraded: ${DEGRADED:-empty}" >&2
+          cat "$WORK/server.log" >&2 || true
+          exit 1
+
+      - name: Exercise walk_timeout
+        run: |
+          set -euo pipefail
+          WORK=$(mktemp -d)
+          SERVER_PID=""
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+            rm -rf "$WORK"
+          }
+          trap cleanup EXIT
+
+          git init -q "$WORK/repo"
+          printf '# Tracked\n' > "$WORK/repo/README.md"
+          git -C "$WORK/repo" config user.email "ci@example.com"
+          git -C "$WORK/repo" config user.name "CI"
+          git -C "$WORK/repo" add -A
+          git -C "$WORK/repo" commit -q -m "init"
+          printf '# Untracked\n' > "$WORK/repo/untracked.md"
+
+          ./vantage serve --no-open --port 18203 --walk-timeout 0.000001 "$WORK/repo" >"$WORK/server.log" 2>&1 &
+          SERVER_PID=$!
+
+          for _ in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:18203/api/degraded >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.25
+          done
+
+          curl -sf http://127.0.0.1:18203/api/git/recent >/dev/null || true
+
+          for _ in $(seq 1 40); do
+            DEGRADED=$(curl -sf http://127.0.0.1:18203/api/degraded || true)
+            if echo "$DEGRADED" | grep -q '"kind":"walk_timeout"'; then
+              echo "walk_timeout triggered: $DEGRADED"
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo "walk_timeout was not reported; last /api/degraded: ${DEGRADED:-empty}" >&2
+          cat "$WORK/server.log" >&2 || true
+          exit 1
+
+      - name: Compare --one-project vs separate projects (§9.1)
+        run: |
+          set -euo pipefail
+          WORK=$(mktemp -d)
+          SERVER_PID=""
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+            sudo sysctl -w "fs.inotify.max_user_watches=$ORIG_WATCHES" >/dev/null || true
+            rm -rf "$WORK"
+          }
+          trap cleanup EXIT
+
+          mkdir -p "$WORK/clones"
+          for c in $(seq -w 1 6); do
+            repo="$WORK/clones/clone-$c"
+            git init -q "$repo"
+            for d in a b c; do
+              mkdir -p "$repo/docs/$d"
+              printf '# Clone %s %s\n' "$c" "$d" > "$repo/docs/$d/doc.md"
+            done
+            for s in $(seq -w 1 15); do
+              mkdir -p "$repo/vendor/sub$s"
+              printf '# Ignored %s\n' "$s" > "$repo/vendor/sub$s/doc.md"
+            done
+            printf 'vendor/\n' > "$repo/.vantageignore"
+            git -C "$repo" config user.email "ci@example.com"
+            git -C "$repo" config user.name "CI"
+            git -C "$repo" add -A
+            git -C "$repo" commit -q -m "init"
+          done
+
+          in_use=$( { grep -h "^inotify wd:" /proc/*/fdinfo/* 2>/dev/null || true; } | wc -l | tr -d ' ' )
+          limit=$((in_use + 45))
+          sudo sysctl -w "fs.inotify.max_user_watches=$limit"
+
+          ./vantage serve --no-open --one-project --port 18210 "$WORK/clones" >"$WORK/one.log" 2>&1 &
+          SERVER_PID=$!
+          for _ in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:18210/api/degraded >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.25
+          done
+          sleep 2
+          ONE_DEGRADED=$(curl -sf http://127.0.0.1:18210/api/degraded || echo "[]")
+          kill "$SERVER_PID" 2>/dev/null || true
+          wait "$SERVER_PID" 2>/dev/null || true
+          SERVER_PID=""
+
+          ./vantage serve --no-open --port 18211 "$WORK/clones" >"$WORK/split.log" 2>&1 &
+          SERVER_PID=$!
+          for _ in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:18211/api/degraded >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.25
+          done
+          sleep 2
+          SPLIT_DEGRADED=$(curl -sf http://127.0.0.1:18211/api/degraded || echo "[]")
+          kill "$SERVER_PID" 2>/dev/null || true
+          wait "$SERVER_PID" 2>/dev/null || true
+          SERVER_PID=""
+
+          echo "=== §9.1 comparison (Linux, max_user_watches=$limit, baseline_in_use=$in_use) ==="
+          echo "one-project /api/degraded: $ONE_DEGRADED"
+          echo "separate-projects /api/degraded: $SPLIT_DEGRADED"
+
+      - name: Restore inotify limits
+        if: always()
+        run: |
+          if [ -n "${ORIG_WATCHES:-}" ]; then
+            sudo sysctl -w "fs.inotify.max_user_watches=$ORIG_WATCHES" >/dev/null || true
+          fi
+          if [ -n "${ORIG_INSTANCES:-}" ]; then
+            sudo sysctl -w "fs.inotify.max_user_instances=$ORIG_INSTANCES" >/dev/null || true
+          fi
+
+  macos-kqueue:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # buildinfo reads vcs metadata
+
+      - name: Install mise
+        uses: jdx/mise-action@v4
+
+      - name: Install the npm workspace
+        run: npm ci
+
+      - name: Build vantage-md package
+        run: npm exec --workspace vantage-md -- tsdown
+
+      - name: Download Go modules
+        run: go mod download
+
+      - name: Build vantage
+        run: just build
+
+      - name: Exercise watch_limit via ulimit -n
+        run: |
+          set -euo pipefail
+          WORK=$(mktemp -d)
+          SERVER_PID=""
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+            rm -rf "$WORK"
+          }
+          trap cleanup EXIT
+
+          git init -q "$WORK/repo"
+          for i in $(seq -w 1 80); do
+            mkdir -p "$WORK/repo/d$i"
+            printf '# Doc %s\n' "$i" > "$WORK/repo/d$i/doc.md"
+          done
+          git -C "$WORK/repo" config user.email "ci@example.com"
+          git -C "$WORK/repo" config user.name "CI"
+          git -C "$WORK/repo" add -A
+          git -C "$WORK/repo" commit -q -m "init"
+
+          (
+            ulimit -n 320
+            exec ./vantage serve --no-open --port 18201 "$WORK/repo"
+          ) >"$WORK/server.log" 2>&1 &
+          SERVER_PID=$!
+
+          for _ in $(seq 1 40); do
+            DEGRADED=$(curl -sf http://127.0.0.1:18201/api/degraded || true)
+            if echo "$DEGRADED" | grep -q '"kind":"watch_limit"'; then
+              echo "watch_limit triggered: $DEGRADED"
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo "watch_limit was not reported; last /api/degraded: ${DEGRADED:-empty}" >&2
+          cat "$WORK/server.log" >&2 || true
+          exit 1
+
+      - name: Exercise watcher_failed via ulimit -n
+        run: |
+          set -euo pipefail
+          WORK=$(mktemp -d)
+          SERVER_PID=""
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+            rm -rf "$WORK"
+          }
+          trap cleanup EXIT
+
+          mkdir -p "$WORK/clones"
+          for i in $(seq -w 1 20); do
+            git init -q "$WORK/clones/repo-$i"
+            printf '# Repo %s\n' "$i" > "$WORK/clones/repo-$i/README.md"
+            git -C "$WORK/clones/repo-$i" config user.email "ci@example.com"
+            git -C "$WORK/clones/repo-$i" config user.name "CI"
+            git -C "$WORK/clones/repo-$i" add -A
+            git -C "$WORK/clones/repo-$i" commit -q -m "init"
+          done
+
+          (
+            ulimit -n 48
+            exec ./vantage serve --no-open --port 18202 "$WORK/clones"
+          ) >"$WORK/server.log" 2>&1 &
+          SERVER_PID=$!
+
+          for _ in $(seq 1 40); do
+            DEGRADED=$(curl -sf http://127.0.0.1:18202/api/degraded || true)
+            if echo "$DEGRADED" | grep -q '"kind":"watcher_failed"'; then
+              echo "watcher_failed triggered: $DEGRADED"
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo "watcher_failed was not reported; last /api/degraded: ${DEGRADED:-empty}" >&2
+          cat "$WORK/server.log" >&2 || true
+          exit 1
+
+      - name: Exercise walk_timeout
+        run: |
+          set -euo pipefail
+          WORK=$(mktemp -d)
+          SERVER_PID=""
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+            rm -rf "$WORK"
+          }
+          trap cleanup EXIT
+
+          git init -q "$WORK/repo"
+          printf '# Tracked\n' > "$WORK/repo/README.md"
+          git -C "$WORK/repo" config user.email "ci@example.com"
+          git -C "$WORK/repo" config user.name "CI"
+          git -C "$WORK/repo" add -A
+          git -C "$WORK/repo" commit -q -m "init"
+          printf '# Untracked\n' > "$WORK/repo/untracked.md"
+
+          ./vantage serve --no-open --port 18203 --walk-timeout 0.000001 "$WORK/repo" >"$WORK/server.log" 2>&1 &
+          SERVER_PID=$!
+
+          for _ in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:18203/api/degraded >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.25
+          done
+
+          curl -sf http://127.0.0.1:18203/api/git/recent >/dev/null || true
+
+          for _ in $(seq 1 40); do
+            DEGRADED=$(curl -sf http://127.0.0.1:18203/api/degraded || true)
+            if echo "$DEGRADED" | grep -q '"kind":"walk_timeout"'; then
+              echo "walk_timeout triggered: $DEGRADED"
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo "walk_timeout was not reported; last /api/degraded: ${DEGRADED:-empty}" >&2
+          cat "$WORK/server.log" >&2 || true
+          exit 1
+
+      - name: Compare --one-project vs separate projects (§9.1)
+        run: |
+          set -euo pipefail
+          WORK=$(mktemp -d)
+          SERVER_PID=""
+          cleanup() {
+            if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
+            rm -rf "$WORK"
+          }
+          trap cleanup EXIT
+
+          mkdir -p "$WORK/clones"
+          for c in $(seq -w 1 6); do
+            repo="$WORK/clones/clone-$c"
+            git init -q "$repo"
+            for d in a b c; do
+              mkdir -p "$repo/docs/$d"
+              printf '# Clone %s %s\n' "$c" "$d" > "$repo/docs/$d/doc.md"
+            done
+            for s in $(seq -w 1 15); do
+              mkdir -p "$repo/vendor/sub$s"
+              printf '# Ignored %s\n' "$s" > "$repo/vendor/sub$s/doc.md"
+            done
+            printf 'vendor/\n' > "$repo/.vantageignore"
+            git -C "$repo" config user.email "ci@example.com"
+            git -C "$repo" config user.name "CI"
+            git -C "$repo" add -A
+            git -C "$repo" commit -q -m "init"
+          done
+
+          (
+            ulimit -n 400
+            exec ./vantage serve --no-open --one-project --port 18210 "$WORK/clones"
+          ) >"$WORK/one.log" 2>&1 &
+          SERVER_PID=$!
+          for _ in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:18210/api/degraded >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.25
+          done
+          sleep 2
+          ONE_DEGRADED=$(curl -sf http://127.0.0.1:18210/api/degraded || echo "[]")
+          kill "$SERVER_PID" 2>/dev/null || true
+          wait "$SERVER_PID" 2>/dev/null || true
+          SERVER_PID=""
+
+          (
+            ulimit -n 400
+            exec ./vantage serve --no-open --port 18211 "$WORK/clones"
+          ) >"$WORK/split.log" 2>&1 &
+          SERVER_PID=$!
+          for _ in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:18211/api/degraded >/dev/null 2>&1; then
+              break
+            fi
+            sleep 0.25
+          done
+          sleep 2
+          SPLIT_DEGRADED=$(curl -sf http://127.0.0.1:18211/api/degraded || echo "[]")
+          kill "$SERVER_PID" 2>/dev/null || true
+          wait "$SERVER_PID" 2>/dev/null || true
+          SERVER_PID=""
+
+          echo "=== §9.1 comparison (macOS, ulimit -n 400) ==="
+          echo "one-project /api/degraded: $ONE_DEGRADED"
+          echo "separate-projects /api/degraded: $SPLIT_DEGRADED"
