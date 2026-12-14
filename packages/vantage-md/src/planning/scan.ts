@@ -91,6 +91,12 @@ export interface PlanningQuestion {
    * the question (Plan Q5).
    */
   id: string | null;
+  /**
+   * Present and `true` when this unit's directive declared an `id=` that is
+   * claimed by more than one distinct question run in the document (so `id`
+   * above is `null`). Absent otherwise.
+   */
+  duplicateId?: true;
   /** The status marker's meaning; a question with no marker is open. */
   state: QuestionState;
   /** `💬 🤷`: open, and flagged as a matter of preference. */
@@ -1668,10 +1674,12 @@ export function scanPlanningDocument(
       (state.runKeys[index] ?? []).includes(declaredBy)
         ? raw
         : null;
+    const isDuplicate = raw !== undefined && (claims.get(raw)?.size ?? 0) > 1;
     const cardChars = chars.get(`${q.block.startLine}:${q.block.endLine}`) ?? 0;
     return {
       path,
       id,
+      ...(isDuplicate ? { duplicateId: true as const } : {}),
       ...q,
       unitFingerprint: unitFingerprint(source, q.unitLine, q.unitEndLine),
       cardChars,

@@ -8,7 +8,7 @@
  * sub-heading.
  *
  * The rows are the layout's (§6.4): a row whose item has gone since is marked
- * *Done* and stays, and the counts are the data in hand's, changing live in
+ * *No longer listed* and stays, and the counts are the data in hand's, changing live in
  * slots kept for them, so a new item counts before it is listed.
  */
 import React, { useState } from "react";
@@ -23,7 +23,7 @@ import {
   type PlanningRequestId,
 } from "vantage-md/planning";
 import { isPlanningCopyKind } from "../lib/planningCopy";
-import { MARK_LABELS, idProblemKey, itemKey } from "../lib/planningLayout";
+import { idProblemKey, itemKey } from "../lib/planningLayout";
 import {
   MAINTENANCE_TITLES,
   type MaintenanceKind,
@@ -75,13 +75,16 @@ function builtOrDecided(index: PlanningIndex, path: string): string {
 const ROW =
   "flex min-w-0 items-baseline gap-x-2 overflow-hidden py-0.5 text-sm whitespace-nowrap";
 
+/** A group row whose key left the live layout: it says only that, never why. */
+const ROW_GONE_LABEL = "No longer listed";
+
 const Done: React.FC<{ gone: boolean }> = ({ gone }) =>
   gone ? (
     <span
-      data-planning-mark="done"
+      data-planning-mark="no-longer-listed"
       className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400"
     >
-      {MARK_LABELS.done}
+      {ROW_GONE_LABEL}
     </span>
   ) : null;
 

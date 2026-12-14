@@ -27,7 +27,7 @@ const clock = (at: number) =>
 export const PlanningUpdates: React.FC<{
   /** The held updates' count; `0` hides the button and keeps its room. */
   count: number;
-  /** The updates by kind, as *2 new replies, 1 done*. */
+  /** The updates by kind, as *2 new replies, 1 ruling recorded*. */
   title: string;
   onRefresh: () => void;
   /**

@@ -140,12 +140,24 @@ describe("which files are planning documents (§3.1)", () => {
       "# X\n\n<!-- vantage: question id=OQ-1 -->\n\nA?\n\n<!-- vantage: question id=OQ-1 -->\n\nB?\n",
     );
     expect(twice.directiveClaims).toEqual({ "OQ-1": 2 });
+    expect(twice.questions.map((q) => [q.id, q.duplicateId])).toEqual([
+      [null, true],
+      [null, true],
+    ]);
     const thrice = planning(
       "# X\n\n<!-- vantage: question id=OQ-1 -->\n\nA?\n\n<!-- vantage: question id=OQ-1 -->\n\nB?\n\n<!-- vantage: question id=OQ-1 -->\n\nC?\n",
     );
     expect(thrice.directiveClaims).toEqual({ "OQ-1": 3 });
-    const once = planning("# X\n\n<!-- vantage: question id=OQ-1 -->\n\nA?\n");
+    expect(thrice.questions.map((q) => q.duplicateId)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    const once = planning(
+      "# X\n\n<!-- vantage: question id=OQ-1 -->\n\nA?\n\n<!-- vantage: question -->\n\nMentions OQ-1?\n",
+    );
     expect("directiveClaims" in once).toBe(false);
+    expect(once.questions.every((q) => !("duplicateId" in q))).toBe(true);
   });
 
   it("counts the roadmap whatever it holds", () => {

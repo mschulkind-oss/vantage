@@ -288,13 +288,16 @@ export function rowAnswers(
 }
 
 /** A mark late data puts on an item (§6.4). */
-export type Mark = "done" | "answered-elsewhere" | "changed";
+export type Mark =
+  "ruled" | "gone" | "answered-elsewhere" | "changed" | "duplicate-id";
 
 /** What a mark says, in the item's own line. */
 export const MARK_LABELS: Readonly<Record<Mark, string>> = {
-  done: "Done",
+  ruled: "Ruling recorded",
+  gone: "Question removed from document",
   "answered-elsewhere": "Answered elsewhere",
   changed: "Newer than shown",
+  "duplicate-id": "duplicate id",
 };
 
 /** The New reply mark's words (§6.4). */
@@ -389,23 +392,25 @@ export const unitChanged = (
   now.unitFingerprint !== "" &&
   painted.unitFingerprint !== now.unitFingerprint;
 
-/** Whether a question is gone, ✅, or no longer one that needs a ruling. */
-const isDone = (facts: QuestionFacts): boolean =>
-  facts.now === undefined || facts.now.state === "answered";
+/** Whether a question is ✅ (ruling recorded). */
+const isRuled = (facts: QuestionFacts): boolean =>
+  facts.now !== undefined && facts.now.state === "answered";
 
 /**
  * The marks on one item of *Needs you* drawn `as` a row or a card (§6.4):
- * *Done* when it became ✅ or left the index; *Answered elsewhere* on a card
- * a comment now answers that this page did not file; *Changed in the
- * document* when the text its card painted is not the document's now. And
- * whether it carries the New reply mark: the agent replied since it painted.
+ * *Ruling recorded* when it became ✅, *Question removed from document* when
+ * it left the index; *Answered elsewhere* on a card a comment now answers
+ * that this page did not file; *Changed in the document* when the text its
+ * card painted is not the document's now. And whether it carries the New
+ * reply mark: the agent replied since it painted.
  */
 export function marksOf(
   facts: QuestionFacts,
   as: "row" | "card",
 ): { marks: Mark[]; newReply: boolean } {
   const marks: Mark[] = [];
-  if (isDone(facts)) marks.push("done");
+  if (facts.now === undefined) marks.push("gone");
+  else if (isRuled(facts)) marks.push("ruled");
   else {
     if (as === "card" && facts.answeredNow && !facts.answeredThen) {
       marks.push("answered-elsewhere");
@@ -427,7 +432,8 @@ export type UpdateKind =
   | "new reply"
   | "new question"
   | "answered elsewhere"
-  | "done"
+  | "ruling recorded"
+  | "question removed from document"
   | "changed"
   | "needs you again"
   | "moved"
@@ -447,9 +453,11 @@ export const updatesTotal = (updates: HeldUpdates): number =>
 const PLURALS: Partial<Record<UpdateKind, string>> = {
   "new reply": "new replies",
   "new question": "new questions",
+  "ruling recorded": "rulings recorded",
+  "question removed from document": "questions removed from document",
 };
 
-/** The updates slot's title: *2 new replies, 1 new question, 1 done*. */
+/** The updates slot's title: *2 new replies, 1 new question, 1 ruling recorded*. */
 export function updatesTitle(updates: HeldUpdates): string {
   return [...updates]
     .filter(([, n]) => n > 0)
@@ -581,19 +589,24 @@ export function heldUpdates(input: UpdatesInput): HeldUpdates {
       (joined.has(key) && will === null) ||
       (was === "row" && input.own?.has(key) === true);
     if (was !== will && !own) {
-      const done = marks?.marks.includes("done") === true;
+      const ruled = marks?.marks.includes("ruled") === true;
+      const gone = marks?.marks.includes("gone") === true;
       if (was === null) {
         if (!known.has(key)) add("new question");
         else if (!reordered) add("moved");
       } else if (will === null) {
-        if (done) add("done");
+        if (ruled) add("ruling recorded");
+        else if (gone) add("question removed from document");
         else if (!reordered) add("moved");
       } else if (will === "card") {
         add(marks?.newReply ? "new reply" : "needs you again");
       } else add("answered elsewhere");
     } else if (was !== null && marks !== null) {
-      if (marks.marks.includes("done") && was !== will) add("done");
-      else if (marks.newReply) add("new reply");
+      if (marks.marks.includes("ruled") && was !== will) {
+        add("ruling recorded");
+      } else if (marks.marks.includes("gone") && was !== will) {
+        add("question removed from document");
+      } else if (marks.newReply) add("new reply");
       else if (marks.marks.includes("changed")) add("changed");
     }
   }

@@ -5,11 +5,13 @@
 import { describe, expect, it } from "vitest";
 import { indexOf, questionDirective } from "../test/planning";
 import {
+  carriesDuplicateId,
   lifecycleFor,
   lifecycleOf,
   ownershipMap,
   questionQuote,
   unassignedRequestsText,
+  UNRESOLVED_TITLES,
   unresolvedGroups,
   unresolvedCount,
 } from "./questionOwnership";
@@ -157,7 +159,8 @@ describe("ownershipMap", () => {
     );
   });
 
-  it("keeps a comment on a deleted question as Removed, readable", () => {
+  it("keeps a comment on a deleted question as Removed questions, readable", () => {
+    expect(UNRESOLVED_TITLES.removed).toBe("Removed questions");
     const index = indexOf({ "a.md": doc(q("OQ-Z1")) }, STAGES);
     const c = comment({ question_id: "OQ-G1" });
     const map = ownershipMap(index, { "a.md": [c] });
@@ -556,5 +559,53 @@ describe("a reappearing id (the server's absent mark)", () => {
     const map = ownershipMap(index(), { "a.md": [c] });
     expect(map.entries[0]).toMatchObject({ kind: "bound" });
     expect(map.unresolved.ambiguous).toEqual([]);
+  });
+});
+
+describe("carriesDuplicateId", () => {
+  it("flags every unit carrying a repeated directive id even when the title omits it, and never flags id-less or prefix-matched units", () => {
+    const body = [
+      "---",
+      "title: Doc",
+      "stage: DESIGN",
+      "---",
+      "",
+      questionDirective("", "OQ-1"),
+      "",
+      "First question without id in title?",
+      "",
+      questionDirective("", "OQ-1"),
+      "",
+      "Second question without id in title?",
+      "",
+      questionDirective("", "OQ-10"),
+      "",
+      "About OQ-1 vs OQ-10?",
+      "",
+      "<!-- vantage: question -->",
+      "",
+      "Id-less question mentioning OQ-1?",
+      "",
+    ].join("\n");
+    const index = indexOf({ "a.md": body }, STAGES);
+    const questions = index.documents[0].questions;
+    expect(questions.map((q) => carriesDuplicateId(index, q))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("reads duplication from the live scan for a unit painted before the duplication, and clears when fixed", () => {
+    const single = indexOf({ "a.md": doc(own("OQ-A1")) }, STAGES);
+    const paintedBefore = single.documents[0].questions[0];
+    const duplicated = indexOf(
+      { "a.md": doc(own("OQ-A1"), "", own("OQ-A1")) },
+      STAGES,
+    );
+    expect(carriesDuplicateId(duplicated, paintedBefore)).toBe(true);
+    const paintedTwin = duplicated.documents[0].questions[0];
+    expect(carriesDuplicateId(single, paintedTwin)).toBe(false);
   });
 });

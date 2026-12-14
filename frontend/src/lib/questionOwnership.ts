@@ -98,7 +98,7 @@ export const UNRESOLVED_TITLES: Readonly<Record<UnresolvedKind, string>> = {
   unassigned: "Unassigned",
   note: "Notes",
   ambiguous: "Ambiguous",
-  removed: "Removed",
+  removed: "Removed questions",
   unknown: "Unknown",
   compacted: "Compacted",
 };
@@ -521,4 +521,33 @@ export function lifecycleFor(
   if (document.ledgerIds.includes(id)) return "Compacted";
   if (document.ids.includes(id)) return "Id outside a directive";
   return "Question removed from document";
+}
+
+/**
+ * Whether `painted` is a unit that carries a repeated directive id in the live
+ * scan: either `painted` was painted with a unique `id` that is now claimed
+ * more than once in `document.directiveClaims`, or `painted` was painted with
+ * `id: null` and its live unit in the scan carries `duplicateId: true`.
+ */
+export function carriesDuplicateId(
+  index: PlanningIndex | null,
+  painted: PlanningQuestion,
+): boolean {
+  const document = index?.documents.find((d) => d.path === painted.path);
+  if (document === undefined) return false;
+  if (painted.id !== null) {
+    return document.directiveClaims?.[painted.id] !== undefined;
+  }
+  const live =
+    document.questions.find(
+      (q) =>
+        q.unitLine === painted.unitLine &&
+        q.unitEndLine === painted.unitEndLine,
+    ) ??
+    (painted.unitFingerprint !== ""
+      ? document.questions.find(
+          (q) => q.unitFingerprint === painted.unitFingerprint,
+        )
+      : undefined);
+  return live?.duplicateId === true;
 }

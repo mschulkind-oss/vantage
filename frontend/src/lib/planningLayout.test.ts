@@ -15,6 +15,7 @@ import {
   itemKey,
   layoutItemKeys,
   layoutNeedsYou,
+  MARK_LABELS,
   marksOf,
   openRow,
   rowAnswers,
@@ -222,11 +223,15 @@ describe("marks (§6.4)", () => {
     expect(marksOf(facts({ answeredNow: true }), "row").marks).toEqual([]);
   });
 
-  it("marks Done a question that became ✅ or left the index", () => {
-    expect(marksOf(facts({ now: undefined }), "card").marks).toEqual(["done"]);
+  it("marks Ruling recorded a question that became ✅, and Question removed from document one that left the index, never Done", () => {
+    expect(marksOf(facts({ now: undefined }), "card").marks).toEqual(["gone"]);
     expect(
       marksOf(facts({ now: { ...painted, state: "answered" } }), "card").marks,
-    ).toEqual(["done"]);
+    ).toEqual(["ruled"]);
+    expect(MARK_LABELS.ruled).toBe("Ruling recorded");
+    expect(MARK_LABELS.gone).toBe("Question removed from document");
+    expect(MARK_LABELS["duplicate-id"]).toBe("duplicate id");
+    expect(Object.values(MARK_LABELS)).not.toContain("Done");
   });
 
   it("marks Newer than shown when its text changed, not when it moved", () => {
@@ -357,7 +362,7 @@ describe("held updates (§6.4)", () => {
     ).toBe(0);
   });
 
-  it("counts a question that became ✅ as done", () => {
+  it("counts a question that became ✅ as ruling recorded", () => {
     const after = indexOf(
       {
         ...treeOf(),
@@ -368,9 +373,31 @@ describe("held updates (§6.4)", () => {
       { stages: STAGES },
     );
     const held = updates(after);
-    expect(held.get("done")).toBe(1);
+    expect(held.get("ruling recorded")).toBe(1);
+    expect(held.has("done" as never)).toBe(false);
     // ✅ joins Maintenance's ledger kind.
     expect(held.get("new under Maintenance")).toBe(1);
+  });
+
+  it("counts a question removed from the document as question removed from document, both for row/card and opened row", () => {
+    for (const gone of ["OQ-T1", "OQ-T2"]) {
+      const after = indexOf(treeOf(IDS.filter((id) => id !== gone)), {
+        stages: STAGES,
+      });
+      const held = updates(after);
+      expect(held.get("question removed from document")).toBe(1);
+      expect(held.has("done" as never)).toBe(false);
+    }
+    const openedRow = openRow(
+      NOTHING_IN_PLACE,
+      itemKey(before.documents[0].questions[0]),
+    );
+    const afterRowGone = indexOf(treeOf(IDS.filter((id) => id !== "OQ-T1")), {
+      stages: STAGES,
+    });
+    const heldOpened = updates(afterRowGone, { inPlace: openedRow });
+    expect(heldOpened.get("question removed from document")).toBe(1);
+    expect(heldOpened.has("done" as never)).toBe(false);
   });
 
   it("counts a reply on a row that would need you again as a new reply", () => {
@@ -446,10 +473,21 @@ describe("held updates (§6.4)", () => {
         new Map([
           ["new reply", 2],
           ["new question", 1],
-          ["done", 1],
+          ["ruling recorded", 1],
+          ["question removed from document", 1],
         ]),
       ),
-    ).toBe("2 new replies, 1 new question, 1 done");
+    ).toBe(
+      "2 new replies, 1 new question, 1 ruling recorded, 1 question removed from document",
+    );
+    expect(
+      updatesTitle(
+        new Map([
+          ["ruling recorded", 2],
+          ["question removed from document", 2],
+        ]),
+      ),
+    ).toBe("2 rulings recorded, 2 questions removed from document");
   });
 });
 

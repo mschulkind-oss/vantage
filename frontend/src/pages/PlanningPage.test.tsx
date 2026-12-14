@@ -2506,7 +2506,7 @@ describe("what arrives late (planning-index.md §6.4)", () => {
     expect(cardIds()).toEqual(["OQ-T2", "OQ-T3"]);
   });
 
-  it("marks Done a question that became ✅, keeps it, and the next layout lists it under Maintenance", async () => {
+  it("marks Ruling recorded a question that became ✅, keeps it, and the next layout lists it under Maintenance", async () => {
     pageSize(2);
     const tree = todoTree(3);
     seed(tree);
@@ -2531,7 +2531,7 @@ describe("what arrives late (planning-index.md §6.4)", () => {
     expect(within(cardFor("OQ-T1")).queryByText("Done")).toBeNull();
     expect(updatesButton()).toHaveAttribute(
       "data-tip",
-      expect.stringContaining("1 done"),
+      expect.stringContaining("1 ruling recorded"),
     );
     // Maintenance, which the layout did not have, waits for the next one;
     // its item is counted in the updates slot meanwhile.
@@ -2545,6 +2545,52 @@ describe("what arrives late (planning-index.md §6.4)", () => {
     expect(listedIn("To fold into the ledger")).toEqual([
       "OQ-T1: Question OQ-T1?",
     ]);
+  });
+
+  it("marks answered rows Ruling recorded or Question removed from document, never Done", async () => {
+    pageSize(3);
+    const tree = todoTree(3);
+    answer(tree, "OQ-T1", "OQ-T2");
+    seed(tree);
+    await renderPage();
+    expect(rowIds()).toEqual(["OQ-T1", "OQ-T2"]);
+
+    const after = {
+      ...tree,
+      "plans/todo.md": doc(
+        "stage: DESIGN",
+        q("OQ-T1", ANSWERED),
+        q("OQ-T3", OPEN),
+      ),
+    };
+    serveTree(after);
+    setLoad(readyOf(after, { stages: STAGES }));
+    await settle();
+
+    const row1 = section("Needs you").querySelector(
+      '[data-planning-row][aria-label="OQ-T1: Question OQ-T1?"]',
+    )! as HTMLElement;
+    const row2 = section("Needs you").querySelector(
+      '[data-planning-row][aria-label="OQ-T2: Question OQ-T2?"]',
+    )! as HTMLElement;
+    expect(within(row1).getByText("Ruling recorded")).toBeTruthy();
+    expect(within(row1).queryByText("Done")).toBeNull();
+    expect(
+      within(row2).getByText("Question removed from document"),
+    ).toBeTruthy();
+    expect(within(row2).queryByText("Done")).toBeNull();
+    expect(updatesButton()).toHaveAttribute(
+      "data-tip",
+      expect.stringContaining("1 ruling recorded"),
+    );
+    expect(updatesButton()).toHaveAttribute(
+      "data-tip",
+      expect.stringContaining("1 question removed from document"),
+    );
+    expect(updatesButton()).toHaveAttribute(
+      "data-tip",
+      expect.not.stringContaining("done"),
+    );
   });
 
   describe("the status band of a card the layout painted", () => {
@@ -2664,6 +2710,56 @@ describe("what arrives late (planning-index.md §6.4)", () => {
         ),
       }));
       expect(statusOf("OQ-T1")).toBe("Id appears more than once");
+      expect(
+        cardFor("OQ-T1").querySelector('[data-planning-mark="duplicate-id"]'),
+      ).toHaveTextContent("duplicate id");
+    });
+
+    it("shows a duplicate id chip on every unit that carries the repeated id, even when the title omits it, and on no other", async () => {
+      pageSize(5);
+      const tree = {
+        ...todoTree(3),
+        "plans/todo.md": [
+          "---",
+          "title: Todo",
+          "stage: DESIGN",
+          "---",
+          "",
+          "<!-- vantage: question id=OQ-T1 -->",
+          "",
+          "First twin without id?",
+          "",
+          "<!-- vantage: question id=OQ-T1 -->",
+          "",
+          "Second twin without id?",
+          "",
+          q("OQ-T3", OPEN),
+          "",
+          "<!-- vantage: question -->",
+          "",
+          "Id-less mentioning OQ-T1?",
+          "",
+        ].join("\n"),
+      };
+      seed(tree);
+      await renderPage();
+      for (const title of [
+        "First twin without id?",
+        "Second twin without id?",
+      ]) {
+        const card = screen.getByRole("article", { name: title });
+        expect(
+          card.querySelector('[data-planning-mark="duplicate-id"]'),
+        ).toHaveTextContent("duplicate id");
+      }
+      expect(
+        cardFor("OQ-T3").querySelector('[data-planning-mark="duplicate-id"]'),
+      ).toBeNull();
+      expect(
+        screen
+          .getByRole("article", { name: "Id-less mentioning OQ-T1?" })
+          .querySelector('[data-planning-mark="duplicate-id"]'),
+      ).toBeNull();
     });
 
     it("reserves one height for the band whatever it says", async () => {
@@ -2747,7 +2843,7 @@ describe("what arrives late (planning-index.md §6.4)", () => {
     expect(cardIds()).toEqual(["OQ-B1", "OQ-A1"]);
   });
 
-  it("changes a group's count when a maintenance item comes or goes, marking a gone row Done", async () => {
+  it("changes a group's count when a maintenance item comes or goes, marking a gone row No longer listed", async () => {
     seed();
     await renderPage();
     const after = { ...TREE };
@@ -2762,11 +2858,13 @@ describe("what arrives late (planning-index.md §6.4)", () => {
       "OQ-X1: Question OQ-X1?",
       "OQ-U1: Question OQ-U1?",
     ]);
+    const goneRow = screen.getByRole("listitem", {
+      name: "OQ-U1: Question OQ-U1?",
+    });
     expect(
-      screen
-        .getByRole("listitem", { name: "OQ-U1: Question OQ-U1?" })
-        .querySelector('[data-planning-mark="done"]'),
-    ).not.toBeNull();
+      goneRow.querySelector('[data-planning-mark="no-longer-listed"]'),
+    ).toHaveTextContent("No longer listed");
+    expect(within(goneRow).queryByText("Done")).toBeNull();
     expect(section("Not on a roadmap")).toHaveAccessibleName(
       /^Not on a roadmap 3/,
     );

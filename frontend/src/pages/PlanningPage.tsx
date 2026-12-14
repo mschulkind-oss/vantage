@@ -139,6 +139,7 @@ import { LastCoherent } from "../lib/coherentReadings";
 import { useLingering } from "../hooks/useLingering";
 import { useLegacyAutoBind } from "../hooks/useLegacyAutoBind";
 import {
+  carriesDuplicateId,
   lifecycleFor,
   ownershipMap,
   questionQuote,
@@ -3482,10 +3483,14 @@ export const PlanningPage: React.FC = () => {
   const needsYouItemBody = (item: NeedsYouItem) => {
     const { question } = item.entry;
     const facts = factsOf(item.key);
-    const { marks, newReply } =
+    const { marks: layoutMarks, newReply } =
       facts === undefined
         ? { marks: NO_MARKS, newReply: false }
         : marksOf(facts, item.as);
+    const duplicateId = carriesDuplicateId(readings.index, question);
+    const marks: readonly Mark[] = duplicateId
+      ? [...layoutMarks, "duplicate-id"]
+      : layoutMarks;
     if (item.as === "row") {
       const now = liveQuestions.get(item.key);
       // The answers it shows: live for a question the reader answered here
@@ -3581,14 +3586,15 @@ export const PlanningPage: React.FC = () => {
       readings.byPath[question.path] !== undefined,
     );
     // The card's status band says what became of the question exactly, so the
-    // generic *Done* mark is not drawn beside it saying less (and, for a
-    // question gone from the scan, something it cannot know).
+    // generic *Ruling recorded* / *Question removed from document* mark is not
+    // drawn beside it saying less.
     const cardMarks =
-      cardLifecycle === null || !marks.includes("done")
+      cardLifecycle === null ||
+      !(marks.includes("ruled") || marks.includes("gone"))
         ? marks.length === 0
           ? NO_MARKS
           : marks
-        : marks.filter((m) => m !== "done");
+        : marks.filter((m) => m !== "ruled" && m !== "gone");
     return (
       <PlanningQuestionCard
         key={key}
