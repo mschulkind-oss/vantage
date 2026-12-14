@@ -117,11 +117,9 @@ jobs:
           # second build. Its manylinux floor (2_17, manylinux2014's, the oldest
           # that covers aarch64) is a choice, not a requirement: nothing is
           # linked. `cli_pytag` is higher (2_28) because bun's runtime does link
-          # glibc. macOS claims 11_0 on both arches, and that is too low: the
-          # 0.7.1 binaries declare a minimum of macOS 12.0 (the server, Go's
-          # floor) and 13.0 (the CLI, bun's), so these wheels install on Macs
-          # the binaries do not support. Raising them is outstanding
-          # (docs/reference/pypi-distribution.md §6.3).
+          # glibc. macOS tags match the minimums the binaries declare in
+          # LC_BUILD_VERSION: 12.0 for the server (Go's floor) and 13.0 for the
+          # CLI (bun's), which `scripts/build-wheel.py` enforces.
           - goos: linux
             goarch: amd64
             bun_target: bun-linux-x64
@@ -135,13 +133,13 @@ jobs:
           - goos: darwin
             goarch: amd64
             bun_target: bun-darwin-x64
-            server_pytags: "macosx_11_0_x86_64"
-            cli_pytag: macosx_11_0_x86_64
+            server_pytags: "macosx_12_0_x86_64"
+            cli_pytag: macosx_13_0_x86_64
           - goos: darwin
             goarch: arm64
             bun_target: bun-darwin-arm64
-            server_pytags: "macosx_11_0_arm64"
-            cli_pytag: macosx_11_0_arm64
+            server_pytags: "macosx_12_0_arm64"
+            cli_pytag: macosx_13_0_arm64
     steps:
       - uses: actions/checkout@v7
         with:

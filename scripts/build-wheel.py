@@ -42,12 +42,65 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import re
 import stat
+import struct
 import zipfile
 from pathlib import Path
 
 HOMEPAGE = "https://github.com/mschulkind-oss/vantage"
 LICENSE = "Apache-2.0"
+
+MH_MAGIC = 0xFEEDFACE
+MH_MAGIC_64 = 0xFEEDFACF
+LC_BUILD_VERSION = 0x32
+PLATFORM_MACOS = 1
+
+
+def read_macho_minos(binary: Path) -> tuple[int, int, int]:
+    """Read the macOS LC_BUILD_VERSION minos (major, minor, patch) from a Mach-O binary."""
+    with binary.open("rb") as f:
+        header = f.read(32)
+        if len(header) < 28:
+            raise ValueError(f"{binary}: file too small to be a Mach-O binary")
+        (magic,) = struct.unpack("<I", header[:4])
+        if magic == MH_MAGIC_64:
+            if len(header) < 32:
+                raise ValueError(f"{binary}: truncated 64-bit Mach-O header")
+            _, _, _, _, ncmds, sizeofcmds, _ = struct.unpack("<IiiIIII", header[:28])
+            cmds_offset = 32
+        elif magic == MH_MAGIC:
+            _, _, _, _, ncmds, sizeofcmds, _ = struct.unpack("<IiiIIII", header[:28])
+            cmds_offset = 28
+        else:
+            raise ValueError(f"{binary}: not a Mach-O binary (magic 0x{magic:08x})")
+        f.seek(cmds_offset)
+        cmds = f.read(sizeofcmds)
+
+    if len(cmds) < sizeofcmds:
+        raise ValueError(f"{binary}: truncated Mach-O load commands")
+
+    offset = 0
+    for _ in range(ncmds):
+        if offset + 8 > len(cmds):
+            raise ValueError(f"{binary}: truncated Mach-O load command header")
+        cmd, cmdsize = struct.unpack("<II", cmds[offset : offset + 8])
+        if cmdsize < 8 or offset + cmdsize > len(cmds):
+            raise ValueError(f"{binary}: invalid Mach-O load command size {cmdsize}")
+        if cmd == LC_BUILD_VERSION:
+            if cmdsize < 24:
+                raise ValueError(f"{binary}: truncated LC_BUILD_VERSION command")
+            platform, minos, _, _ = struct.unpack(
+                "<IIII", cmds[offset + 8 : offset + 24]
+            )
+            if platform == PLATFORM_MACOS:
+                major = (minos >> 16) & 0xFFFF
+                minor = (minos >> 8) & 0xFF
+                patch = minos & 0xFF
+                return (major, minor, patch)
+        offset += cmdsize
+
+    raise ValueError(f"{binary}: no macOS LC_BUILD_VERSION load command found")
 
 
 def record_line(archive_path: str, data: bytes) -> str:
@@ -61,7 +114,7 @@ def main() -> int:
     parser.add_argument(
         "--platform-tag",
         required=True,
-        help="wheel platform tag, e.g. manylinux_2_17_x86_64 or macosx_11_0_arm64",
+        help="wheel platform tag, e.g. manylinux_2_17_x86_64 or macosx_12_0_arm64",
     )
     parser.add_argument("--version", required=True)
     parser.add_argument("--out-dir", default=Path("dist"), type=Path)
@@ -128,6 +181,29 @@ def main() -> int:
             "target. Re-adding one means restoring the .exe script naming here "
             "and in the release workflow."
         )
+
+    if args.platform_tag.startswith("macosx_"):
+        match = re.fullmatch(r"macosx_(\d+)_(\d+)_.+", args.platform_tag)
+        if not match:
+            parser.error(
+                f"--platform-tag {args.platform_tag}: invalid macOS platform tag"
+            )
+        tag_version = (int(match.group(1)), int(match.group(2)), 0)
+        try:
+            minos = read_macho_minos(binary)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if tag_version < minos:
+            minos_str = (
+                f"{minos[0]}.{minos[1]}"
+                if minos[2] == 0
+                else f"{minos[0]}.{minos[1]}.{minos[2]}"
+            )
+            parser.error(
+                f"--platform-tag {args.platform_tag} declares macOS "
+                f"{match.group(1)}.{match.group(2)}, which is lower than the "
+                f"binary's LC_BUILD_VERSION minimum ({minos_str})"
+            )
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     wheel_path = args.out_dir / f"{package}-{version}-{tag}.whl"

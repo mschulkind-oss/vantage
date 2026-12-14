@@ -47,8 +47,10 @@ server binary being statically linked, which was checked, not on a run under mus
 [§9](#9-known-gaps) lists where the release breaks a rule below. Amended
 2026-12-14 for the root command name fix:
 [§6.2](#62-vantage-is-the-command-vantage-md-is-an-alias),
-[§9](#9-known-gaps), and the root-command-name value, and for the `publish.yml`
-refusal messages fix: [§4.1](#41-cutting-the-tag) and [§9](#9-known-gaps).
+[§9](#9-known-gaps), and the root-command-name value, for the `publish.yml`
+refusal messages fix: [§4.1](#41-cutting-the-tag) and [§9](#9-known-gaps), and
+for the macOS wheel tags fix: [§6.3](#63-platforms), [§9](#9-known-gaps), and
+[Current values](#current-values).
 
 Vantage ships two programs and a library. The **server** is `vantage`, the Go
 binary with the frontend embedded. The **CLI** is `vantage-check`, the
@@ -451,14 +453,13 @@ between the two programs because their binaries do:
   PyPI would accept lower on x86-64.
 - **The CLI links glibc**, through bun's runtime, so its Linux wheels claim a
   higher `manylinux` floor and there is no `musllinux` wheel.
-- **macOS** wheels of both programs carry one tag, and it is lower than either
-  binary supports. A macOS binary records the oldest macOS it runs on in its
-  header, and the published binaries record a higher one: for the server, the
-  floor of the Go toolchain it is built with, and for the CLI, bun's
-  ([Current values](#current-values)). So `uvx` installs these wheels on a Mac
-  older than that, where the binary is not supported ([§9](#9-known-gaps)).
-  Both floors move when `mise.toml`'s Go or bun pin does, and nothing in the
-  release compares a wheel's tag with its binary's floor.
+- **macOS** wheels of both programs carry tags matching the minimum macOS
+  each binary declares in its `LC_BUILD_VERSION` header: `macosx_12_0` for the
+  server (the floor of the Go toolchain it is built with) and `macosx_13_0` for
+  the CLI (bun's floor; [Current values](#current-values)). Both floors move when
+  `mise.toml`'s Go or bun pin does, and [`scripts/build-wheel.py`](../../scripts/build-wheel.py)
+  reads the binary's `LC_BUILD_VERSION` minimum and refuses any `macosx_*`
+  tag lower than it.
 
 There is no Windows build of either program. The builder refuses a Windows
 platform tag outright rather than keep a code path nothing exercises: bun
@@ -561,10 +562,7 @@ Where the release breaks a rule this document states. Each is a defect, not a
 ruling, and fixing it is [`as-built-defects.md`](../design/as-built-defects.md)'s
 work.
 
-- **macOS wheels claim a lower macOS than their binaries run on.** Both
-  programs' macOS wheels are tagged below the minimum their binaries declare,
-  so `uvx` installs them on Macs the binaries do not support
-  ([§6.3](#63-platforms)).
+None.
 
 ---
 
@@ -578,10 +576,10 @@ table is the only place most of the exact values are stated.
 | Release trigger | push of a tag matching `v[0-9]*`; manual dispatch with a `version` input re-runs only `brew` | `on:` in `publish.yml` |
 | Build targets | `linux`, `darwin` × `amd64`, `arm64` | the `build` matrix |
 | Archive | `vantage_<version>_<os>_<arch>.tar.gz`, holding `vantage`, `vantage-check`, `LICENSE`, `README.md` | the archive step |
-| Server wheel tags | `manylinux_2_17_x86_64` and `musllinux_1_2_x86_64`; `manylinux_2_17_aarch64` and `musllinux_1_2_aarch64`; `macosx_11_0_x86_64`; `macosx_11_0_arm64` (the macOS tags undercut the binary's minimum, [§6.3](#63-platforms)) | `server_pytags` in the matrix |
-| CLI wheel tags | `manylinux_2_28_x86_64`, `manylinux_2_28_aarch64`, `macosx_11_0_x86_64`, `macosx_11_0_arm64` (the macOS tags undercut the binary's minimum, [§6.3](#63-platforms)) | `cli_pytag` in the matrix |
+| Server wheel tags | `manylinux_2_17_x86_64` and `musllinux_1_2_x86_64`; `manylinux_2_17_aarch64` and `musllinux_1_2_aarch64`; `macosx_12_0_x86_64`; `macosx_12_0_arm64` | `server_pytags` in the matrix |
+| CLI wheel tags | `manylinux_2_28_x86_64`, `manylinux_2_28_aarch64`, `macosx_13_0_x86_64`, `macosx_13_0_arm64` | `cli_pytag` in the matrix |
 | Minimum macOS the binaries declare | server 12.0, CLI 13.0 (measured on the published 0.7.1 wheels) | the Go toolchain and bun, both pinned in `mise.toml` |
-| Wheel tag form | `py3-none-<platform tag>`; a tag containing `win` is refused | `build-wheel.py` |
+| Wheel tag form | `py3-none-<platform tag>`; a tag containing `win` is refused, and a `macosx_*` tag lower than the binary's `LC_BUILD_VERSION` minimum is refused | `build-wheel.py` |
 | Installed commands | `vantage` and the alias `vantage-md`; `vantage-check` | the wheel step's `--script` and `--alias` |
 | `Requires-Python` | `>=3.8` | `--requires-python` default |
 | License | `Apache-2.0` | `LICENSE` in `build-wheel.py`; both `package.json` files; the formula |

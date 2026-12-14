@@ -53,18 +53,6 @@ question for the human.
     Described in
     [`serve-clones-directory.md` §10](../reference/serve-clones-directory.md#10-known-gaps).
 
-## The release
-
-12. **macOS wheels claim a lower macOS than their binaries run on.** Both
-    programs' macOS wheels are tagged `macosx_11_0`, and the published 0.7.1
-    binaries declare macOS 12.0 (the server) and 13.0 (the CLI) as their minimum,
-    so `uvx` installs them on Macs the binaries do not support. Fixed when no
-    wheel's tag is lower than the minimum its binary declares, and something in
-    the release checks that, since the minimum moves with the Go and bun
-    pins. Described in
-    [`pypi-distribution.md` §6.3](../reference/pypi-distribution.md#63-platforms)
-    and [§9](../reference/pypi-distribution.md#9-known-gaps).
-
 ---
 
 ## Runs nobody has made

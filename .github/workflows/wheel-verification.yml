@@ -31,13 +31,13 @@ jobs:
           - goos: darwin
             goarch: amd64
             bun_target: bun-darwin-x64
-            server_pytags: "macosx_11_0_x86_64"
-            cli_pytag: macosx_11_0_x86_64
+            server_pytags: "macosx_12_0_x86_64"
+            cli_pytag: macosx_13_0_x86_64
           - goos: darwin
             goarch: arm64
             bun_target: bun-darwin-arm64
-            server_pytags: "macosx_11_0_arm64"
-            cli_pytag: macosx_11_0_arm64
+            server_pytags: "macosx_12_0_arm64"
+            cli_pytag: macosx_13_0_arm64
     steps:
       - uses: actions/checkout@v7
         with:
