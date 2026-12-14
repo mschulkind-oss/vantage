@@ -111,17 +111,6 @@ question for the human.
    `link/dead-section-anchor`. Described in
    [`linked-references.md`](../reference/linked-references.md#known-gaps).
 
-## The viewer
-
-8. **A static export's tally promises a click it cannot take.** The contents
-   column's tally says how many questions *can be answered in one click* in a
-   static export too, which has no review mode and no button. It breaks the
-   invariant that the tally never promises a button the document does not have
-   ([`contents-open-questions.md` §1.1](../reference/contents-open-questions.md#11-invariants)).
-   Fixed when the export's tally counts no one-click answer, and a test renders
-   the tally in static mode. Described in
-   [`contents-open-questions.md` §8](../reference/contents-open-questions.md#8-known-gaps).
-
 ## The server
 
 9. **The guarded config read follows a symlink swapped in after its stat.** The

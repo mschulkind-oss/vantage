@@ -14,6 +14,7 @@ import {
 } from "vantage-md";
 
 import { COLLAPSED_ATTR } from "../lib/collapseSections";
+import { isStaticMode } from "../lib/staticMode";
 import { documentQuestions, offersTake } from "./useOpenQuestionButtons";
 
 /**
@@ -47,7 +48,8 @@ export interface OutlineEntry {
   /**
    * Whether review mode offers Take this leaning on it (`offersTake`): an open
    * question, or one with no marker, whichever name declared it. Always
-   * `false` for a heading. It says what the question's state offers, before
+   * `false` for a heading, and always `false` in a static export, which has no
+   * review mode or button. It says what the question's state offers, before
    * any comment: the tally must not promise a button the page lacks, and
    * review mode's row is that button until a comment answers the question.
    */
@@ -150,7 +152,7 @@ export function collectOutline(container: HTMLElement): OutlineEntry[] {
       text,
       marker,
       status: vantageOqStatus(marker) ?? vantageOqStatus(text),
-      oneClick: offersTake(el),
+      oneClick: !isStaticMode() && offersTake(el),
       // One step under the heading it falls beneath, so the outline stays
       // truthful about where in the document the question lives. A question
       // before any heading sits at the top level, because it is under nothing.

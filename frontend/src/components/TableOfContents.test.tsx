@@ -802,6 +802,23 @@ describe("TableOfContents", () => {
     expect(screen.queryByTestId("toc-question-count")).toBeNull();
   });
 
+  it("counts no one-click answer in the tally in static mode", () => {
+    window.__VANTAGE_STATIC__ = true;
+    try {
+      render(<Harness html={documentWithQuestionsHTML()} />);
+      const tally = screen.getByTestId("toc-question-count");
+      expect(tally.textContent?.replace(/\s+/g, " ")).toBe("💬 1✅ 1");
+      expect(tally.getAttribute("title")).toBe(
+        "2 questions here — 1 open, 1 answered",
+      );
+      expect(tally.getAttribute("aria-label")).toBe(
+        "2 questions here — 1 open, 1 answered",
+      );
+    } finally {
+      delete window.__VANTAGE_STATIC__;
+    }
+  });
+
   it("scrolls to the question, not to the leaning the anchor sits on", () => {
     render(<Harness html={documentWithQuestionsHTML()} />);
     const item = document.querySelector("li")!;

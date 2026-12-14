@@ -2,7 +2,7 @@
 title: "Open questions in the contents column — what a document still owes its reader, beside its headings"
 status: accepted
 stage: CURRENT
-verified: 2026-10-01
+verified: 2026-12-14
 verified_commit: fced33d
 covers:
   - frontend/src/components/TableOfContents.tsx
@@ -31,6 +31,9 @@ question-directive row of [§2](#2-terms), the first bullet of
 in [Why it's this way](#why-its-this-way); nothing else was re-verified.
 MEASURED: CI's end-to-end suite drives the column in a real browser
 (`frontend/e2e/toc.spec.ts`); nobody watched it by hand for this verification.
+Amended 2026-12-14 for the static-export tally fix: [§1.1](#11-invariants)'s
+one-click invariant, [§5](#5-the-tally), the static-export row of
+[§6](#6-failure-modes), and [§8](#8-known-gaps).
 [§8](#8-known-gaps) lists where the code breaks an invariant below.
 
 The **contents column** is the table of contents Vantage draws in the margin to
@@ -92,8 +95,7 @@ These are what a maintainer breaks by accident. Each is held by a test.
 - **The tally's one-click count is the Review toggle's count.** Both are the
   questions `offersTake` accepts, so wherever the toggle exists the column never
   promises a button the document does not have ([§5](#5-the-tally)). A static
-  export has no toggle and no buttons, and its tally still states the count
-  ([known gaps](#8-known-gaps)).
+  export has no toggle and no buttons, so its tally counts no one-click answer.
 - **A question's state is the marker its author wrote, and is never inferred from
   its directive.** An `oq` left on a question marked ✅ is listed as answered and
   offers no button. `vantage-check` reports that `oq` as `vantage/question-name`,
@@ -342,8 +344,7 @@ can be answered in one click*. Its shape follows what there is to say:
 The one-click number is the one the Review toggle's tooltip gives. The column may
 list more questions than review mode has buttons, and the tooltip says so instead
 of implying that all of them can be answered. In a static export, which has no
-Review toggle and no buttons, the tooltip still states that number
-([known gaps](#8-known-gaps)).
+Review toggle and no buttons, the tally counts no one-click answer.
 
 ---
 
@@ -358,7 +359,7 @@ Review toggle and no buttons, the tooltip still states that number
 | A question in a closed collapsed section | Lists it; skips it when finding the active entry; a click opens the section on the way |
 | Live reload, or a Mermaid diagram arriving late | Rebuilds the outline on the next frame |
 | A document with no headings and no questions | Says so, in place of the list |
-| A static export | Lists and tallies every question, with links that name the route before the anchor; the tally's tooltip still states a one-click count though the export offers no button ([known gaps](#8-known-gaps)) |
+| A static export | Lists and tallies every question, with links that name the route before the anchor, and counts no one-click answer |
 
 ---
 
@@ -386,12 +387,7 @@ Behavior that breaks an invariant in [§1.1](#11-invariants). It is a defect in
 the code, not a ruling, and fixing it is
 [`as-built-defects.md`](../design/as-built-defects.md)'s work.
 
-- **A static export's tally promises a click it cannot take.** The column renders
-  in a static export, and its tally's tooltip and accessible name still say how
-  many questions *can be answered in one click*, but the export has no Review
-  toggle, no review mode and no button. The one-click count (`offersTake`, as
-  `collectOutline` records it) is not gated on static mode, while everything that
-  would act on it is, and no test renders the tally in an export.
+None.
 
 ---
 
