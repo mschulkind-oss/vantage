@@ -631,7 +631,15 @@ func TestPlanningSinglePathAnswersEachKind(t *testing.T) {
 	} {
 		w := e.get(target)
 		require.Equal(t, http.StatusOK, w.Code, target)
-		require.JSONEq(t, want, w.Body.String(), target)
+		var got map[string]any
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got), target)
+		require.NotEmpty(t, got["boot_id"], target)
+		require.Contains(t, got, "document_generation", target)
+		delete(got, "boot_id")
+		delete(got, "document_generation")
+		stripped, err := json.Marshal(got)
+		require.NoError(t, err, target)
+		require.JSONEq(t, want, string(stripped), target)
 	}
 }
 
