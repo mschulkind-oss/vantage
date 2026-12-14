@@ -48,6 +48,78 @@ export function readRepoFile(rel: string): string {
 }
 
 /**
+ * A frozen multi-question planning document with four open questions in one
+ * loose ordered list, plus a section heading for same-document links. Used by
+ * planning card and page tests so they never depend on mutable design docs.
+ */
+export const FROZEN_MULTI_QUESTION_PATH =
+  "docs/design/frozen-multi-question.md";
+
+export const FROZEN_MULTI_QUESTION_DOC = [
+  "---",
+  "status: in-review",
+  "stage: DESIGN",
+  "---",
+  "",
+  "# Frozen multi-question fixture",
+  "",
+  "## 3. Section three",
+  "",
+  "Reference target for same-document section links.",
+  "",
+  "## Open questions",
+  "",
+  "1. \u{1F4AC} **OQ-M1: First frozen question?**",
+  "",
+  "   Background for the first frozen question.",
+  "",
+  '   <!-- vantage: question id=OQ-M1 leaning="First leaning." -->',
+  "",
+  "   _Leaning:_ first leaning.",
+  "",
+  "   **Answer:**",
+  "",
+  "   > _(empty — fill in when decided)_",
+  "",
+  "2. \u{1F4AC} **OQ-M2: Second frozen question?**",
+  "",
+  "   Background linking to [§3](#3-section-three) in this document.",
+  "",
+  '   <!-- vantage: question id=OQ-M2 leaning="Second leaning." -->',
+  "",
+  "   _Leaning:_ second leaning.",
+  "",
+  "   **Answer:**",
+  "",
+  "   > _(empty — fill in when decided)_",
+  "",
+  "3. \u{1F4AC} **OQ-M3: Third frozen question?**",
+  "",
+  "   Background for the third frozen question, with enough prose for selection tests to pick spans.",
+  "",
+  '   <!-- vantage: question id=OQ-M3 leaning="Third leaning, and stop there." -->',
+  "",
+  "   _Leaning:_ third leaning, and stop there.",
+  "",
+  "   **Answer:**",
+  "",
+  "   > _(empty — fill in when decided)_",
+  "",
+  "4. \u{1F4AC} **OQ-M4: Fourth frozen question?**",
+  "",
+  "   Background for the fourth frozen question, long enough to test clamping when measured.",
+  "",
+  '   <!-- vantage: question id=OQ-M4 leaning="Fourth leaning." -->',
+  "",
+  "   _Leaning:_ fourth leaning.",
+  "",
+  "   **Answer:**",
+  "",
+  "   > _(empty — fill in when decided)_",
+  "",
+].join("\n");
+
+/**
  * A directive for a question marked `marker`: `question`, the one name for a
  * question in every state, restating `leaning` on an open or unmarked one. A
  * 🔒 or ✅ one gets none, which nothing would offer to take. `blockedOn`, when

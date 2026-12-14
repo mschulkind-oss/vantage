@@ -7,7 +7,7 @@
  * the whole document, rendered by the app's `MarkdownViewer` in review mode,
  * and once from its card — and holds the two comments equal: the same
  * `anchor`, the same `comment` and the same `fallback_text`. The corpus is
- * every question in `agent-bootstrap.md`, each host shape the gallery shows,
+ * every question in the frozen multi-question fixture, each host shape the gallery shows,
  * fixtures whose block holds a reference-style link and a footnote, the
  * two things a slice of a document can render differently from the document,
  * and a dense question of the kind the card lays out to be read: a paragraph
@@ -62,7 +62,12 @@ import {
   clearMermaidCache,
   setCachedSvg,
 } from "../../../packages/vantage-md/src/mermaidCache";
-import { readRepoFile, sourcesOf } from "../test/planning";
+import {
+  FROZEN_MULTI_QUESTION_DOC,
+  FROZEN_MULTI_QUESTION_PATH,
+  readRepoFile,
+  sourcesOf,
+} from "../test/planning";
 import { planningCardId } from "../lib/planningCardId";
 import {
   REVIEW_UI_SELECTOR,
@@ -204,9 +209,7 @@ const DENSE = [
 ].join("\n");
 
 const CORPUS: Record<string, string> = {
-  "docs/design/agent-bootstrap.md": readRepoFile(
-    "docs/design/agent-bootstrap.md",
-  ),
+  [FROZEN_MULTI_QUESTION_PATH]: FROZEN_MULTI_QUESTION_DOC,
   "docs/gallery/open-questions.md": readRepoFile(
     "docs/gallery/open-questions.md",
   ),
@@ -435,23 +438,23 @@ describe("an answer from the card is the in-page button's (§6.7)", () => {
  * The card itself
  * ------------------------------------------------------------------ */
 
-const bootstrap = questionsOf("docs/design/agent-bootstrap.md");
-const byId = (id: string) => bootstrap.find((q) => q.id === id)!;
+const frozen = questionsOf(FROZEN_MULTI_QUESTION_PATH);
+const byId = (id: string) => frozen.find((q) => q.id === id)!;
 
 describe("the card shows its question, and only its question", () => {
   it("hides the question's siblings and keeps its number from the document", () => {
-    const { container } = renderCard(byId("OQ-B3"));
+    const { container } = renderCard(byId("OQ-M3"));
     const unit = container.querySelector<HTMLElement>(
       "[data-planning-card-unit]",
     )!;
     expect(unit.tagName).toBe("LI");
-    expect(unit.textContent).toContain("OQ-B3: Which formats");
-    // The list is one block holding all six items; the card shows the third.
+    expect(unit.textContent).toContain("OQ-M3: Third frozen question?");
+    // The list is one block holding all four items; the card shows the third.
     expect(unit.getAttribute("value")).toBe("3");
     const list = unit.parentElement!;
     expect(list).toHaveAttribute("data-planning-card-path");
     const others = Array.from(list.children).filter((li) => li !== unit);
-    expect(others.length).toBe(5);
+    expect(others.length).toBe(3);
     for (const li of others) {
       expect(li).not.toHaveAttribute("data-planning-card-unit");
       expect(li).not.toHaveAttribute("data-planning-card-path");
@@ -471,24 +474,24 @@ describe("the card shows its question, and only its question", () => {
   });
 
   it("names its document, with the document's badge", () => {
-    renderCard(byId("OQ-B1"), {
+    renderCard(byId("OQ-M1"), {
       badge: {
         kind: "document",
-        path: "docs/design/agent-bootstrap.md",
+        path: FROZEN_MULTI_QUESTION_PATH,
         status: "in-review",
         stage: "DESIGN",
         stageInVocabulary: true,
-        open: 5,
+        open: 4,
         blocked: 1,
       },
     });
     const article = screen.getByRole("article");
     expect(
-      screen.getByRole("link", { name: "docs/design/agent-bootstrap.md" }),
-    ).toHaveAttribute("href", "/docs/design/agent-bootstrap.md");
+      screen.getByRole("link", { name: FROZEN_MULTI_QUESTION_PATH }),
+    ).toHaveAttribute("href", `/${FROZEN_MULTI_QUESTION_PATH}`);
     expect(
       screen.getByRole("img", {
-        name: "in review, design, 5 open questions, 1 blocked question",
+        name: "in review, design, 4 open questions, 1 blocked question",
       }),
     ).toBeTruthy();
     expect(article).toBeTruthy();
@@ -498,15 +501,15 @@ describe("the card shows its question, and only its question", () => {
   // section of the document has to go there: the section is not on the page.
   it("sends a same-document section link to its document", () => {
     navigate.mockClear();
-    renderCard(byId("OQ-B2"));
+    renderCard(byId("OQ-M2"));
     const link = screen.getByRole("link", { name: "§3" });
     expect(link).toHaveAttribute(
       "href",
-      "/docs/design/agent-bootstrap.md#3-fixative-and-proactive",
+      `/${FROZEN_MULTI_QUESTION_PATH}#3-section-three`,
     );
     fireEvent.click(link);
     expect(navigate).toHaveBeenCalledWith(
-      "/docs/design/agent-bootstrap.md#3-fixative-and-proactive",
+      `/${FROZEN_MULTI_QUESTION_PATH}#3-section-three`,
     );
   });
 
@@ -515,14 +518,14 @@ describe("the card shows its question, and only its question", () => {
   it("opens Open document in a new tab, at the document itself, with no fragment", () => {
     navigate.mockClear();
     const onOpenHere = vi.fn();
-    renderCard(byId("OQ-B2"), { onOpenHere });
+    renderCard(byId("OQ-M2"), { onOpenHere });
     const link = screen.getByRole("link", { name: OPEN_DOCUMENT });
     // Said to a screen reader; the eye has the icon.
     expect(link).toHaveTextContent(/^Open document/);
     expect(link.querySelector(".sr-only")).toHaveTextContent(
       "(opens in a new tab)",
     );
-    expect(link).toHaveAttribute("href", "/docs/design/agent-bootstrap.md");
+    expect(link).toHaveAttribute("href", `/${FROZEN_MULTI_QUESTION_PATH}`);
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     // The browser opens the tab; this one goes nowhere, and saves nothing.
@@ -534,14 +537,14 @@ describe("the card shows its question, and only its question", () => {
   it("opens the document in this tab from its name, once the page has saved its place", () => {
     navigate.mockClear();
     const onOpenHere = vi.fn();
-    renderCard(byId("OQ-B2"), { onOpenHere });
+    renderCard(byId("OQ-M2"), { onOpenHere });
     const link = screen.getByRole("link", {
-      name: "docs/design/agent-bootstrap.md",
+      name: FROZEN_MULTI_QUESTION_PATH,
     });
-    expect(link).toHaveAttribute("href", "/docs/design/agent-bootstrap.md");
+    expect(link).toHaveAttribute("href", `/${FROZEN_MULTI_QUESTION_PATH}`);
     expect(link).not.toHaveAttribute("target");
     expect(fireEvent.click(link)).toBe(false);
-    expect(navigate).toHaveBeenCalledWith("/docs/design/agent-bootstrap.md");
+    expect(navigate).toHaveBeenCalledWith(`/${FROZEN_MULTI_QUESTION_PATH}`);
     expect(onOpenHere).toHaveBeenCalledOnce();
     expect(onOpenHere.mock.invocationCallOrder[0]).toBeLessThan(
       navigate.mock.invocationCallOrder[0]!,
@@ -549,7 +552,7 @@ describe("the card shows its question, and only its question", () => {
   });
 
   it("says so when its document no longer has its block", () => {
-    renderCard(byId("OQ-B2"), { card: null });
+    renderCard(byId("OQ-M2"), { card: null });
     expect(
       screen.getByText(
         "This question's document is not in the planning index any more.",
@@ -853,7 +856,7 @@ describe("the card is laid out to be read", () => {
   });
 
   it("puts nothing in its row of controls for the fold", () => {
-    renderCard(byId("OQ-B3"));
+    renderCard(byId("OQ-M3"));
     expect(foldButton()).toBeNull();
     expect(
       screen.getByRole("article").querySelector("[data-planning-fold-slot]"),
@@ -896,7 +899,7 @@ describe("the card is laid out to be read", () => {
 
     it("offers Show full question when the first block runs past its lines, and fades it at the cut", () => {
       measured(200);
-      const { container } = renderCard(byId("OQ-B4"));
+      const { container } = renderCard(byId("OQ-M4"));
       // Nothing is folded away after it, so only the measurement says.
       expect(foldButton()).toBeNull();
       measureNow();
@@ -954,7 +957,7 @@ describe("the card is laid out to be read", () => {
       });
       render(
         <BrowserRouter>
-          {(["OQ-B4", "OQ-B4"] as const).map((id, i) => (
+          {(["OQ-M4", "OQ-M4"] as const).map((id, i) => (
             <PlanningQuestionCard
               key={i}
               question={byId(id)}
@@ -978,7 +981,7 @@ describe("the card is laid out to be read", () => {
 
     it("offers nothing to unfold, and fades nothing, when the question fits its lines", () => {
       measured(40);
-      const { container } = renderCard(byId("OQ-B4"));
+      const { container } = renderCard(byId("OQ-M4"));
       measureNow();
       const [clamp] = partsIn(container, "clamp");
       expect(clamp).not.toHaveAttribute("data-planning-card-overflow");
@@ -987,14 +990,14 @@ describe("the card is laid out to be read", () => {
       expect(cutIn(container)!.childNodes).toHaveLength(0);
       // Unfolded by the page, it offers no Show less either.
       cleanup();
-      renderCard(byId("OQ-B4"), { unfoldedByDefault: true });
+      renderCard(byId("OQ-M4"), { unfoldedByDefault: true });
       measureNow();
       expect(foldButton()).toBeNull();
     });
   });
 
   it("drops the question's number, which the headline makes redundant, and keeps it in the DOM", () => {
-    const { container } = renderCard(byId("OQ-B3"));
+    const { container } = renderCard(byId("OQ-M3"));
     // The stylesheet hides the marker of a headed card; the value is still
     // the document's, for what reads it.
     expect(unitIn(container)).toHaveAttribute("value", "3");
@@ -1078,14 +1081,14 @@ describe("the card is laid out to be read", () => {
   });
 
   it("carries its planningCardId as its id, with or without a question id", () => {
-    const question = byId("OQ-B2");
+    const question = byId("OQ-M2");
     const { unmount } = renderCard(question);
     expect(screen.getByRole("article")).toHaveAttribute(
       "id",
       planningCardId(question.path, question.id, question.unitLine),
     );
     expect(screen.getByRole("article").id).toBe(
-      "pq-docs%2Fdesign%2Fagent-bootstrap.md--OQ-B2",
+      "pq-docs%2Fdesign%2Ffrozen-multi-question.md--OQ-M2",
     );
     unmount();
 
@@ -1097,7 +1100,7 @@ describe("the card is laid out to be read", () => {
   });
 
   it("gives a preview card and a card whose document lost it the headline too", () => {
-    const question = byId("OQ-B2");
+    const question = byId("OQ-M2");
     const { unmount } = renderCard(question, {
       card: null,
       preview: true,
@@ -1376,7 +1379,7 @@ describe("a diagram not drawn when the card painted (planning-index.md §6.5)", 
 
 describe("a preview card (planning-index.md §6.6)", () => {
   it("shows the question as the index knows it, and only Show question and Open document", () => {
-    const question = byId("OQ-B2");
+    const question = byId("OQ-M2");
     renderCard(question, {
       card: null,
       preview: true,
@@ -1403,7 +1406,7 @@ describe("a preview card (planning-index.md §6.6)", () => {
   });
 
   it("renders the whole card in place once Show question has its block", async () => {
-    const question = byId("OQ-B2");
+    const question = byId("OQ-M2");
     let answer!: (block: CardBlock | null) => void;
     const onShowQuestion = vi.fn(
       () =>
@@ -1436,7 +1439,7 @@ describe("a preview card (planning-index.md §6.6)", () => {
     // Show question is gone, so its focus goes to the card it became.
     expect(document.activeElement).toBe(screen.getByRole("article"));
     const unit = container.querySelector("[data-planning-card-unit]");
-    expect(unit?.textContent).toContain("OQ-B2");
+    expect(unit?.textContent).toContain("OQ-M2");
     expect(container.querySelector("[data-planning-preview]")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Take this leaning" }),
@@ -1450,7 +1453,7 @@ describe("a preview card (planning-index.md §6.6)", () => {
   });
 
   it("stays a preview, and says so, when the block cannot be had", async () => {
-    renderCard(byId("OQ-B2"), {
+    renderCard(byId("OQ-M2"), {
       card: null,
       preview: true,
       onShowQuestion: async () => null,
@@ -1557,7 +1560,7 @@ describe("the card's controls follow the question's state (Plan Q5)", () => {
 
     window.__VANTAGE_STATIC__ = true;
     try {
-      renderCard(byId("OQ-B1"));
+      renderCard(byId("OQ-M1"));
       expect(screen.queryByRole("button", { name: "Take this leaning" })).toBe(
         null,
       );
@@ -1583,9 +1586,9 @@ describe("the comments already filed on a question", () => {
   }
 
   it("lists its own, marking the pending ones as waiting on the agent", async () => {
-    const onB3 = await takenOn(byId("OQ-B3"));
+    const onM3 = await takenOn(byId("OQ-M3"));
     const answered: ReviewComment = {
-      ...(await takenOn(byId("OQ-B3"))),
+      ...(await takenOn(byId("OQ-M3"))),
       id: "answered",
       comment: "Answered already",
       reactions: [
@@ -1600,9 +1603,9 @@ describe("the comments already filed on a question", () => {
       ],
     };
     const onScoped = vi.fn();
-    renderCard(byId("OQ-B3"), {
-      comments: [onB3, answered],
-      cardKey: "b3",
+    renderCard(byId("OQ-M3"), {
+      comments: [onM3, answered],
+      cardKey: "m3",
       onScoped,
     });
     const list = screen.getByRole("list", {
@@ -1610,14 +1613,14 @@ describe("the comments already filed on a question", () => {
     });
     const items = Array.from(list.querySelectorAll(":scope > li"));
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent(onB3.comment);
+    expect(items[0]).toHaveTextContent(onM3.comment);
     expect(items[0]).toHaveTextContent(WAITING_LABEL);
     expect(items[1]).toHaveTextContent("Answered already");
     expect(items[1]).not.toHaveTextContent(WAITING_LABEL);
     expect(items[1]).toHaveTextContent("Agent: Did it.");
     expect(onScoped).toHaveBeenLastCalledWith(
-      "b3",
-      expect.objectContaining({ ids: [onB3.id, "answered"] }),
+      "m3",
+      expect.objectContaining({ ids: [onM3.id, "answered"] }),
     );
     // And the take is shown as taken rather than offered twice.
     expect(screen.getByText("Leaning taken")).toBeTruthy();
@@ -1627,7 +1630,7 @@ describe("the comments already filed on a question", () => {
   });
 
   it("says plainly when ownership is unknown and a legacy reply's coverage is unknown", async () => {
-    const base = await takenOn(byId("OQ-B3"));
+    const base = await takenOn(byId("OQ-M3"));
     const unknown: ReviewComment = {
       ...base,
       id: "unk",
@@ -1651,9 +1654,9 @@ describe("the comments already filed on a question", () => {
       comment: "Proven words",
       ownership: "proven",
     };
-    renderCard(byId("OQ-B3"), {
+    renderCard(byId("OQ-M3"), {
       comments: [unknown, proven],
-      cardKey: "b3",
+      cardKey: "m3",
     });
     const items = Array.from(
       screen
@@ -1666,7 +1669,7 @@ describe("the comments already filed on a question", () => {
   });
 
   it("confirms a whole-thread Delete, defaulting to Keep answer, and counts replies", async () => {
-    const base = await takenOn(byId("OQ-B3"));
+    const base = await takenOn(byId("OQ-M3"));
     const reaction = (summary: string) => ({
       actor: "reviewer" as const,
       kind: "needs_clarification" as const,
@@ -1680,7 +1683,7 @@ describe("the comments already filed on a question", () => {
       reactions: [reaction("one"), reaction("two")],
     };
     const remove = vi.spyOn(axios, "delete").mockResolvedValue({ data: null });
-    renderCard(byId("OQ-B3"), { comments: [threaded], cardKey: "b3" });
+    renderCard(byId("OQ-M3"), { comments: [threaded], cardKey: "m3" });
 
     fireEvent.click(screen.getByRole("button", { name: "Delete answer" }));
     const dialog = screen.getByRole("alertdialog");
@@ -1705,11 +1708,11 @@ describe("the comments already filed on a question", () => {
   });
 
   it("hides Edit while a delete is retrying and restores Edit and Delete, keeping the reason, when the server refuses", async () => {
-    const base = await takenOn(byId("OQ-B3"));
+    const base = await takenOn(byId("OQ-M3"));
     const refuse = vi.spyOn(axios, "delete").mockRejectedValue({
       response: { status: 403, data: { error: "read-only review" } },
     });
-    renderCard(byId("OQ-B3"), { comments: [base], cardKey: "b3" });
+    renderCard(byId("OQ-M3"), { comments: [base], cardKey: "m3" });
     expect(screen.getByRole("button", { name: /^Edit/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Delete answer" }));
@@ -1794,9 +1797,9 @@ describe("the comments already filed on a question", () => {
     const affordance = (c: HTMLElement) => c.querySelector(AFFORDANCE);
 
     it("offers the button on a selection in the body without opening a box, and Enter's click files the exact anchor", async () => {
-      const { container } = renderCard(byId("OQ-B3"), {
+      const { container } = renderCard(byId("OQ-M3"), {
         comments: [],
-        cardKey: "b3",
+        cardKey: "m3",
       });
       const node = bodyText(container);
       const block =
@@ -1830,10 +1833,10 @@ describe("the comments already filed on a question", () => {
 
       // The same selection in the bare viewer, on the card's own markdown,
       // anchors identically but for the card's line offset.
-      const card = blockOf(byId("OQ-B3"))!;
+      const card = blockOf(byId("OQ-M3"))!;
       const bare = render(
         <BrowserRouter>
-          <MarkdownViewer content={card.markdown} currentPath="b3.md" />
+          <MarkdownViewer content={card.markdown} currentPath="m3.md" />
         </BrowserRouter>,
       );
       const bareBlock = bare.container.querySelector<HTMLElement>(
@@ -1870,9 +1873,9 @@ describe("the comments already filed on a question", () => {
     });
 
     it("ignores a selection under three characters and one that leaves the body", async () => {
-      const { container } = renderCard(byId("OQ-B3"), {
+      const { container } = renderCard(byId("OQ-M3"), {
         comments: [],
-        cardKey: "b3",
+        cardKey: "m3",
       });
       const node = bodyText(container);
       select(node, 2, node, 4);
@@ -1886,10 +1889,10 @@ describe("the comments already filed on a question", () => {
     });
 
     it("offers Open document, and no anchor, for a selection in the headline", async () => {
-      const { container } = renderCard(byId("OQ-B3"), {
+      const { container } = renderCard(byId("OQ-M3"), {
         card: null,
         comments: [],
-        cardKey: "b3",
+        cardKey: "m3",
       });
       const walker = document.createTreeWalker(
         container.querySelector("[data-planning-card-headline]")!,
@@ -2210,9 +2213,9 @@ describe("the comments already filed on a question", () => {
     });
 
     it("offers nothing, and opens no second box, for a selection settled while the answer box is open", async () => {
-      const { container } = renderCard(byId("OQ-B3"), {
+      const { container } = renderCard(byId("OQ-M3"), {
         comments: [],
-        cardKey: "b3",
+        cardKey: "m3",
       });
       const node = bodyText(container);
       select(node, 2, node, 16);
@@ -2246,10 +2249,10 @@ describe("the comments already filed on a question", () => {
     });
 
     it("offers nothing, and opens no second box, for a selection settled while the edit box is open", async () => {
-      const base = await takenOn(byId("OQ-B3"));
-      const { container } = renderCard(byId("OQ-B3"), {
+      const base = await takenOn(byId("OQ-M3"));
+      const { container } = renderCard(byId("OQ-M3"), {
         comments: [base],
-        cardKey: "b3",
+        cardKey: "m3",
       });
       fireEvent.click(screen.getByRole("button", { name: /^Edit/ }));
       expect(screen.getAllByPlaceholderText("Your comment...")).toHaveLength(1);
@@ -2271,9 +2274,9 @@ describe("the comments already filed on a question", () => {
     });
 
     it("settles a keyboard selection after 300 ms of quiet, and Escape on the button discards it", async () => {
-      const { container } = renderCard(byId("OQ-B3"), {
+      const { container } = renderCard(byId("OQ-M3"), {
         comments: [],
-        cardKey: "b3",
+        cardKey: "m3",
       });
       const node = bodyText(container);
       vi.useFakeTimers();
@@ -2328,7 +2331,7 @@ describe("the comments already filed on a question", () => {
   }
 
   it("says the question is answered where Take stood, once a comment typed on it is pending", () => {
-    const question = byId("OQ-B3");
+    const question = byId("OQ-M3");
     const typed = typedOn(question);
     // The title is not the leaning's paragraph the take anchors on.
     expect(typed.anchor!.source_line).toBe(question.unitLine);
@@ -2350,7 +2353,7 @@ describe("the comments already filed on a question", () => {
   });
 
   it("offers Take again once the agent has answered the comment", () => {
-    const question = byId("OQ-B3");
+    const question = byId("OQ-M3");
     renderCard(question, {
       comments: [
         typedOn(question, {
@@ -2374,8 +2377,8 @@ describe("the comments already filed on a question", () => {
   });
 
   it("answers no sibling with it, though its card holds the sibling", () => {
-    const typed = typedOn(byId("OQ-B3"));
-    for (const id of ["OQ-B2", "OQ-B4"]) {
+    const typed = typedOn(byId("OQ-M3"));
+    for (const id of ["OQ-M2", "OQ-M4"]) {
       const { unmount } = renderCard(byId(id), { comments: [typed] });
       expect(screen.queryByText(OQ_ANSWERED_LABEL), id).toBeNull();
       expect(
@@ -2387,7 +2390,7 @@ describe("the comments already filed on a question", () => {
   });
 
   it("shows its take as taken, never as answered, when both are on it", async () => {
-    const question = byId("OQ-B3");
+    const question = byId("OQ-M3");
     const taken = await takenOn(question);
     renderCard(question, { comments: [taken, typedOn(question)] });
     expect(screen.getByText("Leaning taken")).toBeTruthy();
@@ -2397,7 +2400,7 @@ describe("the comments already filed on a question", () => {
   it("offers the controls the document's row offers, in every state of its take", async () => {
     // One rule for both surfaces (`questionOffer`): the row's table in
     // useOpenQuestionButtons.test.ts, read here off the card.
-    const question = byId("OQ-B3");
+    const question = byId("OQ-M3");
     const taken = await takenOn(question);
     const reply = {
       actor: "agent" as const,
@@ -2452,7 +2455,7 @@ describe("the comments already filed on a question", () => {
   });
 
   it("offers no Undo where the page cannot delete", async () => {
-    const question = byId("OQ-B3");
+    const question = byId("OQ-M3");
     const taken = await takenOn(question);
     renderCard(question, { comments: [taken] });
     expect(screen.getByText(OQ_TAKEN_LABEL)).toBeTruthy();
@@ -2460,25 +2463,25 @@ describe("the comments already filed on a question", () => {
   });
 
   it("lists none of a sibling question's comments, though its card holds the sibling", async () => {
-    const onB3 = await takenOn(byId("OQ-B3"));
-    for (const id of ["OQ-B1", "OQ-B2", "OQ-B4", "OQ-B5"]) {
+    const onM3 = await takenOn(byId("OQ-M3"));
+    for (const id of ["OQ-M1", "OQ-M2", "OQ-M4"]) {
       const onScoped = vi.fn();
-      const { unmount } = renderCard(byId(id), { comments: [onB3], onScoped });
+      const { unmount } = renderCard(byId(id), { comments: [onM3], onScoped });
       expect(
         screen.queryByRole("list", { name: "Comments on this question" }),
         id,
       ).toBeNull();
       expect(onScoped).not.toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ ids: [onB3.id] }),
+        expect.objectContaining({ ids: [onM3.id] }),
       );
       unmount();
     }
   });
 
   it("keeps a count of them in its control row, which folds their list away", async () => {
-    const onB3 = await takenOn(byId("OQ-B3"));
-    renderCard(byId("OQ-B3"), { comments: [onB3] });
+    const onM3 = await takenOn(byId("OQ-M3"));
+    renderCard(byId("OQ-M3"), { comments: [onM3] });
     const count = screen.getByRole("button", { name: "1 comment" });
     expect(count).toHaveAttribute("aria-expanded", "true");
     expect(
@@ -2494,8 +2497,8 @@ describe("the comments already filed on a question", () => {
   // planning-index.md §12.2: comments that reach a painted card go
   // into a slot that was always there, and nothing inline.
   it("lists comments that came late only once the reader opens the count", async () => {
-    const onB3 = await takenOn(byId("OQ-B3"));
-    renderCard(byId("OQ-B3"), { comments: [onB3], commentsLate: true });
+    const onM3 = await takenOn(byId("OQ-M3"));
+    renderCard(byId("OQ-M3"), { comments: [onM3], commentsLate: true });
     expect(
       screen.queryByRole("list", { name: "Comments on this question" }),
     ).toBeNull();
@@ -2504,11 +2507,11 @@ describe("the comments already filed on a question", () => {
     fireEvent.click(count);
     expect(
       screen.getByRole("list", { name: "Comments on this question" }),
-    ).toHaveTextContent(onB3.comment);
+    ).toHaveTextContent(onM3.comment);
   });
 
   it("keeps the count's slot, at its width, before there is anything to count", () => {
-    renderCard(byId("OQ-B3"), { comments: undefined, commentsLate: true });
+    renderCard(byId("OQ-M3"), { comments: undefined, commentsLate: true });
     const slot = screen
       .getByRole("article")
       .querySelector("[data-planning-comment-slot]");
@@ -2517,8 +2520,8 @@ describe("the comments already filed on a question", () => {
   });
 
   it("opens the list for an answer filed from the card itself", async () => {
-    const onB3 = await takenOn(byId("OQ-B3"));
-    const { rerender, onFile } = renderCard(byId("OQ-B3"), {
+    const onM3 = await takenOn(byId("OQ-M3"));
+    const { rerender, onFile } = renderCard(byId("OQ-M3"), {
       comments: [],
       commentsLate: true,
     });
@@ -2531,10 +2534,10 @@ describe("the comments already filed on a question", () => {
     rerender(
       <BrowserRouter>
         <PlanningQuestionCard
-          question={byId("OQ-B3")}
-          card={blockOf(byId("OQ-B3"))}
+          question={byId("OQ-M3")}
+          card={blockOf(byId("OQ-M3"))}
           badge={null}
-          comments={[onB3]}
+          comments={[onM3]}
           commentsLate
           href="/x"
           onFile={onFile}
@@ -2551,31 +2554,31 @@ describe("the comments already filed on a question", () => {
   // card rendered this visit reports what it read, and leaving withdraws
   // nothing: the page keeps the report for as long as what it was read from.
   it("reports nothing exact without a rendered question, and withdraws nothing when it goes", async () => {
-    const onB3 = await takenOn(byId("OQ-B3"));
+    const onM3 = await takenOn(byId("OQ-M3"));
     const onScoped = vi.fn();
-    const preview = renderCard(byId("OQ-B3"), {
+    const preview = renderCard(byId("OQ-M3"), {
       card: null,
       preview: true,
-      comments: [onB3],
-      cardKey: "b3",
+      comments: [onM3],
+      cardKey: "m3",
       onScoped,
     });
-    expect(onScoped).toHaveBeenCalledWith("b3", null);
+    expect(onScoped).toHaveBeenCalledWith("m3", null);
     expect(onScoped.mock.calls.every(([, report]) => report === null)).toBe(
       true,
     );
     preview.unmount();
 
     onScoped.mockClear();
-    const comments = [onB3];
-    const rendered = renderCard(byId("OQ-B3"), {
+    const comments = [onM3];
+    const rendered = renderCard(byId("OQ-M3"), {
       comments,
-      cardKey: "b3",
+      cardKey: "m3",
       onScoped,
     });
-    expect(onScoped).toHaveBeenLastCalledWith("b3", {
-      ids: [onB3.id],
-      question: byId("OQ-B3"),
+    expect(onScoped).toHaveBeenLastCalledWith("m3", {
+      ids: [onM3.id],
+      question: byId("OQ-M3"),
       comments,
     });
     expect(onScoped.mock.lastCall?.[1].comments).toBe(comments);
@@ -2585,17 +2588,17 @@ describe("the comments already filed on a question", () => {
 
     // A block without the question's host in it says nothing exact either.
     const hostless = {
-      ...blockOf(byId("OQ-B3"))!,
+      ...blockOf(byId("OQ-M3"))!,
       markdown: "Nothing here.\n",
     };
     onScoped.mockClear();
-    renderCard(byId("OQ-B3"), {
+    renderCard(byId("OQ-M3"), {
       card: hostless,
-      comments: [onB3],
-      cardKey: "b3",
+      comments: [onM3],
+      cardKey: "m3",
       onScoped,
     });
-    expect(onScoped).toHaveBeenCalledWith("b3", null);
+    expect(onScoped).toHaveBeenCalledWith("m3", null);
     expect(onScoped.mock.calls.every(([, ids]) => ids === null)).toBe(true);
   });
 
@@ -2603,19 +2606,19 @@ describe("the comments already filed on a question", () => {
   // document has now, so a card on the page says again what it read, even
   // when the same comments are on its question.
   it("reports again, with what it read, when its document's comments change", async () => {
-    const onB3 = await takenOn(byId("OQ-B3"));
+    const onM3 = await takenOn(byId("OQ-M3"));
     const onScoped = vi.fn();
-    const first = [onB3];
-    const { rerender, onFile } = renderCard(byId("OQ-B3"), {
+    const first = [onM3];
+    const { rerender, onFile } = renderCard(byId("OQ-M3"), {
       comments: first,
-      cardKey: "b3",
+      cardKey: "m3",
       onScoped,
     });
     expect(onScoped.mock.lastCall?.[1].comments).toBe(first);
     const second = [
-      onB3,
+      onM3,
       {
-        ...onB3,
+        ...onM3,
         id: "elsewhere",
         anchor: undefined,
         question_id: undefined,
@@ -2624,20 +2627,20 @@ describe("the comments already filed on a question", () => {
     rerender(
       <BrowserRouter>
         <PlanningQuestionCard
-          question={byId("OQ-B3")}
-          card={blockOf(byId("OQ-B3"))}
+          question={byId("OQ-M3")}
+          card={blockOf(byId("OQ-M3"))}
           badge={null}
           comments={second}
           href="/x"
           onFile={onFile}
-          cardKey="b3"
+          cardKey="m3"
           onScoped={onScoped}
         />
       </BrowserRouter>,
     );
     expect(onScoped).toHaveBeenLastCalledWith(
-      "b3",
-      expect.objectContaining({ ids: [onB3.id] }),
+      "m3",
+      expect.objectContaining({ ids: [onM3.id] }),
     );
     expect(onScoped.mock.lastCall?.[1].comments).toBe(second);
   });
@@ -2645,7 +2648,7 @@ describe("the comments already filed on a question", () => {
   it("files Answer… as it is typed, edits it in place, and never changes the card meanwhile", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = installReviewServer([]);
-    const question = byId("OQ-B1");
+    const question = byId("OQ-M1");
     const onBoxSaved = vi.fn();
     const onAnswerClosed = vi.fn();
     const props = {
@@ -2712,7 +2715,7 @@ describe("the comments already filed on a question", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = installReviewServer([]);
     server.down = true;
-    renderCard(byId("OQ-B1"));
+    renderCard(byId("OQ-M1"));
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Answer…" }));
     });
@@ -2738,7 +2741,7 @@ describe("the comments already filed on a question", () => {
     const server = installReviewServer([]);
     server.down = true;
     const onBoxSaved = vi.fn();
-    renderCard(byId("OQ-B1"), { onBoxSaved });
+    renderCard(byId("OQ-M1"), { onBoxSaved });
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Answer…" }));
     });
@@ -2752,7 +2755,7 @@ describe("the comments already filed on a question", () => {
     expect(server.writes.at(-1)).toBe("POST /api/r/alpha/review/comments");
     expect(server.writes.some((w) => w.includes("/r/beta/"))).toBe(false);
     expect(onBoxSaved).toHaveBeenLastCalledWith(
-      { base: "/api/r/alpha", path: byId("OQ-B1").path },
+      { base: "/api/r/alpha", path: byId("OQ-M1").path },
       expect.anything(),
     );
     vi.useRealTimers();
@@ -2761,7 +2764,7 @@ describe("the comments already filed on a question", () => {
   it("follows its document to a new path, rather than editing the old one", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     installReviewServer([]);
-    const question = byId("OQ-B1");
+    const question = byId("OQ-M1");
     renderCard(question);
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Answer…" }));
@@ -2769,11 +2772,11 @@ describe("the comments already filed on a question", () => {
     const box = screen.getByPlaceholderText("Your comment...");
     fireEvent.change(box, { target: { value: "One" } });
     await act(() => vi.advanceTimersByTimeAsync(1000));
-    retargetBoxes("/api", question.path, "docs/moved/agent-bootstrap.md");
+    retargetBoxes("/api", question.path, "docs/moved/frozen-multi-question.md");
     fireEvent.change(box, { target: { value: "One, two" } });
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(vi.mocked(axios.patch).mock.calls.at(-1)![2]).toEqual({
-      params: { path: "docs/moved/agent-bootstrap.md" },
+      params: { path: "docs/moved/frozen-multi-question.md" },
     });
     vi.useRealTimers();
   });
@@ -2782,7 +2785,7 @@ describe("the comments already filed on a question", () => {
     const onFile = vi.fn(async () => {
       throw { response: { data: { error: "Document not found" } } };
     });
-    renderCard(byId("OQ-B1"), { onFile });
+    renderCard(byId("OQ-M1"), { onFile });
     await act(async () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Take this leaning" }),
@@ -2798,8 +2801,8 @@ describe("the comments already filed on a question", () => {
   it("includes question_id in the POST body for a question with an id", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = installReviewServer([]);
-    const question = byId("OQ-B1"); // OQ-B1 has id "OQ-B1"
-    expect(question.id).toBe("OQ-B1");
+    const question = byId("OQ-M1"); // OQ-M1 has id "OQ-M1"
+    expect(question.id).toBe("OQ-M1");
     renderCard(question, { comments: [] });
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Answer…" }));
@@ -2808,14 +2811,14 @@ describe("the comments already filed on a question", () => {
       target: { value: "My ruling" },
     });
     await act(() => vi.advanceTimersByTimeAsync(1000));
-    expect(server.comments[0]?.question_id).toBe("OQ-B1");
+    expect(server.comments[0]?.question_id).toBe("OQ-M1");
     vi.useRealTimers();
   });
 
   it("omits question_id from the POST body for a question with no id", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const server = installReviewServer([]);
-    const baseQuestion = byId("OQ-B1");
+    const baseQuestion = byId("OQ-M1");
     const noIdQuestion = { ...baseQuestion, id: null };
     renderCard(noIdQuestion, { comments: [] });
     act(() => {

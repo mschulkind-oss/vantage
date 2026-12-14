@@ -116,11 +116,12 @@ import { memoryScanStore } from "../planningScan/memoryStore";
 import { setPlanningLimitsForTests } from "../planningScan/limits";
 import { blockTextHash } from "../../../packages/vantage-md/src/planning/evidence";
 import {
+  FROZEN_MULTI_QUESTION_DOC,
+  FROZEN_MULTI_QUESTION_PATH,
   contentHash,
   filterForms,
   planningConfig,
   questionDirective,
-  readRepoFile,
   sourcesOf,
 } from "../test/planning";
 import { fakePlanningServer } from "../test/planningStream";
@@ -5414,34 +5415,36 @@ describe("Open document (§6.6)", () => {
   });
 });
 
-describe("scoping a comment to its question, over agent-bootstrap.md", () => {
-  // Its five open questions are items of one loose list, so every card's DOM
-  // holds all five (the trap `docs/reference/planning-index.md` §6.6 warns of).
-  const PATH = "docs/design/agent-bootstrap.md";
-  beforeEach(() => seed({ [PATH]: readRepoFile(PATH) }, { stages: null }));
+describe("scoping a comment to its question, over a shared-list document", () => {
+  // Its four open questions are items of one loose list, so every card's DOM
+  // holds all four (the trap `docs/reference/planning-index.md` §6.6 warns of).
+  const PATH = FROZEN_MULTI_QUESTION_PATH;
+  beforeEach(() =>
+    seed({ [PATH]: FROZEN_MULTI_QUESTION_DOC }, { stages: null }),
+  );
 
-  const bootstrapCard = (id: string) =>
+  const questionCard = (id: string) =>
     screen
       .getAllByRole("article")
       .find((a) => a.getAttribute("aria-label")?.startsWith(`${id}:`))!;
 
-  it("files on OQ-B3 from its card: only its card lists it, Copy answers holds it once, and it reads 3.", async () => {
+  it("files on OQ-M3 from its card: only its card lists it, Copy answers holds it once, and it reads 3.", async () => {
     await renderPage();
-    const b3 = bootstrapCard("OQ-B3");
+    const m3 = questionCard("OQ-M3");
     expect(
-      b3.querySelector("[data-planning-card-unit]")?.getAttribute("value"),
+      m3.querySelector("[data-planning-card-unit]")?.getAttribute("value"),
     ).toBe("3");
     await act(async () => {
       fireEvent.click(
-        within(b3).getByRole("button", { name: "Take this leaning" }),
+        within(m3).getByRole("button", { name: "Take this leaning" }),
       );
     });
 
     await settle();
     // Answered here, its card is a row now (planning-index.md §6.4).
-    expect(bootstrapCard("OQ-B3")).toBeUndefined();
-    for (const id of ["OQ-B1", "OQ-B2", "OQ-B4", "OQ-B5"]) {
-      const list = within(bootstrapCard(id)).queryByRole("list", {
+    expect(questionCard("OQ-M3")).toBeUndefined();
+    for (const id of ["OQ-M1", "OQ-M2", "OQ-M4"]) {
+      const list = within(questionCard(id)).queryByRole("list", {
         name: "Comments on this question",
       });
       expect(list, id).toBeNull();
@@ -5449,7 +5452,7 @@ describe("scoping a comment to its question, over agent-bootstrap.md", () => {
     // Shown again, its card lists the take.
     await act(async () => {
       fireEvent.click(
-        within(screen.getByRole("group", { name: /^OQ-B3:/ })).getByRole(
+        within(screen.getByRole("group", { name: /^OQ-M3:/ })).getByRole(
           "button",
           { name: /^Show/ },
         ),
@@ -5457,10 +5460,10 @@ describe("scoping a comment to its question, over agent-bootstrap.md", () => {
     });
     await settle();
     expect(
-      within(bootstrapCard("OQ-B3")).getByRole("list", {
+      within(questionCard("OQ-M3")).getByRole("list", {
         name: "Comments on this question",
       }),
-    ).toHaveTextContent("Both, and stop there.");
+    ).toHaveTextContent("Third leaning, and stop there.");
 
     expect(screen.getByTestId("pending-answers")).toHaveTextContent("1");
     await act(async () => {
@@ -5468,7 +5471,7 @@ describe("scoping a comment to its question, over agent-bootstrap.md", () => {
     });
     const payload = writeText.mock.calls[0][0] as string;
     expect(payload.match(/^\*\*Comment:\*\* /gm)).toHaveLength(1);
-    expect(payload).toContain("**Comment:** Both, and stop there.");
+    expect(payload).toContain("**Comment:** Third leaning, and stop there.");
   });
 });
 

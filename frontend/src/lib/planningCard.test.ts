@@ -28,7 +28,12 @@ import {
   type CardBlock,
   type PlanningQuestion,
 } from "vantage-md/planning";
-import { readRepoFile, repoPath } from "../test/planning";
+import {
+  FROZEN_MULTI_QUESTION_DOC,
+  FROZEN_MULTI_QUESTION_PATH,
+  readRepoFile,
+  repoPath,
+} from "../test/planning";
 
 /* ------------------------------------------------------------------ *
  * The oracle: the parse-based cut the scan's blocks replace
@@ -215,6 +220,7 @@ const INLINE: Record<string, string> = {
   "inline/in-a-footnote.md": IN_A_FOOTNOTE,
   "inline/reference-link.md": REFERENCE_LINK,
   "inline/directive-run.md": DIRECTIVE_RUN,
+  [FROZEN_MULTI_QUESTION_PATH]: FROZEN_MULTI_QUESTION_DOC,
 };
 
 const CORPUS: Record<string, string> = { ...ON_DISK, ...INLINE };
@@ -357,10 +363,10 @@ describe("the scan's card blocks and the parse-based cut", () => {
     },
   );
 
-  it("cuts one block for agent-bootstrap.md's five questions, which share one list", () => {
-    const path = "docs/design/agent-bootstrap.md";
+  it("cuts one block for a multi-question document's four questions, which share one list", () => {
+    const path = FROZEN_MULTI_QUESTION_PATH;
     const { questions, cards } = scanned(path, CORPUS[path] ?? "");
-    expect(questions).toHaveLength(5);
+    expect(questions).toHaveLength(4);
     expect(cards).toHaveLength(1);
     for (const question of questions) {
       expect(cardBlockFor(cards, question)).toBe(cards[0]);
@@ -435,7 +441,7 @@ describe("the scan's card blocks and the parse-based cut", () => {
   });
 
   it("slices the root-level block, so its lines round-trip", () => {
-    const path = "docs/design/agent-bootstrap.md";
+    const path = FROZEN_MULTI_QUESTION_PATH;
     const source = CORPUS[path] ?? "";
     const lines = source.split("\n");
     const { cards } = scanned(path, source);
@@ -452,7 +458,7 @@ describe("the scan's card blocks and the parse-based cut", () => {
   it.each([
     ["docs/gallery/open-questions.md"],
     ["docs/gallery/status.md"],
-    ["docs/design/agent-bootstrap.md"],
+    [FROZEN_MULTI_QUESTION_PATH],
   ])("renders every question in %s as its document does", async (path) => {
     const source = CORPUS[path] ?? "";
     const { questions, cards } = scanned(path, source);
