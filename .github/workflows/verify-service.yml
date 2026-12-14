@@ -1,0 +1,82 @@
+name: Verify background service
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-service:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # buildinfo reads vcs metadata
+
+      - name: Install mise
+        uses: jdx/mise-action@v4
+
+      - name: Install the npm workspace
+        run: npm ci
+
+      - name: Build vantage-md package
+        run: npm exec --workspace vantage-md -- tsdown
+
+      - name: Download Go modules
+        run: go mod download
+
+      - name: Build vantage
+        run: just build
+
+      - name: Enable systemd user manager (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=${XDG_RUNTIME_DIR}/bus" >> "$GITHUB_ENV"
+          export XDG_RUNTIME_DIR
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+          for _ in $(seq 1 30); do
+            if systemctl --user list-units >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "systemd user manager did not become ready" >&2
+          exit 1
+
+      - name: Create sample clone directory
+        run: |
+          SOURCE_DIR="$HOME/vantage-clones"
+          mkdir -p "$SOURCE_DIR"
+          git clone --depth 1 . "$SOURCE_DIR/sample-repo"
+          echo "SOURCE_DIR=$SOURCE_DIR" >> "$GITHUB_ENV"
+
+      - name: Install and start service via install-service --source-dir
+        run: ./vantage install-service --source-dir "$SOURCE_DIR"
+
+      - name: Verify systemd user service (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          systemctl --user is-active vantage
+          curl -sf http://localhost:8000/api/repos | grep -q '"sample-repo"'
+
+      - name: Verify launchd agent (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          launchctl print "gui/$(id -u)/io.github.mschulkind-oss.vantage"
+          curl -sf http://localhost:8000/api/repos | grep -q '"sample-repo"'
+
+      - name: Dump service logs on failure (Linux)
+        if: failure() && runner.os == 'Linux'
+        run: journalctl --user -u vantage --no-pager -n 100 || true
+
+      - name: Dump service logs on failure (macOS)
+        if: failure() && runner.os == 'macOS'
+        run: cat "$HOME/Library/Logs/vantage.log" || true
