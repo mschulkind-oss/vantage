@@ -354,12 +354,15 @@ const reviewGets = () =>
     .mock.calls.filter(([url]) => String(url).endsWith("/review"));
 
 let reviews: Record<string, ReviewComment[]>;
+let reviewSessions: Record<string, import("../types").CommentSession[]> = {};
 
 /** Every bind-comment-question the page sent, and the 409 reason to refuse with. */
 let binds: { path: string; body: Record<string, unknown> }[] = [];
 let bindRefusalReason: string | null = null;
 /** The server's reading names another version of the document than the scan's. */
 let staleEvidence = false;
+/** The document changed while its reviews were sampled. */
+let sampleChanged = false;
 
 /** The reading the server would attach to `path`'s review: the scan's hash. */
 function evidenceFor(path: string) {
@@ -371,7 +374,7 @@ function evidenceFor(path: string) {
     document_generation: 1,
     content_hash: staleEvidence ? "another-version" : (hash ?? ""),
     mutation_revision: 1,
-    sample_changed: false,
+    sample_changed: sampleChanged,
   };
 }
 
@@ -398,7 +401,13 @@ function serveReviews(): void {
               ? [
                   {
                     path,
-                    review: { file_path: path, comments: reviews[path] },
+                    review: {
+                      file_path: path,
+                      comments: reviews[path],
+                      ...(reviewSessions[path]
+                        ? { comment_sessions: reviewSessions[path] }
+                        : {}),
+                    },
                     evidence: evidenceFor(path),
                   },
                 ]
@@ -533,9 +542,11 @@ beforeEach(() => {
   });
   useReviewStore.setState({ comments: [], filePath: null });
   reviews = {};
+  reviewSessions = {};
   binds = [];
   bindRefusalReason = null;
   staleEvidence = false;
+  sampleChanged = false;
   vi.mocked(axios.get).mockReset();
   vi.mocked(axios.post).mockReset();
   serveReviews();
@@ -10287,5 +10298,254 @@ describe("Needs you under roadmap milestones", () => {
     expect(screen.queryByTestId("section-focus")).toBeNull();
     expect(decodeURIComponent(router.location)).not.toContain("section:");
     expect(cardIds()).toEqual(["OQ-A1", "OQ-A2", "OQ-B1"]);
+  });
+});
+
+describe("changed-sample pill, restored wording, and acceptance scenarios (q6)", () => {
+  it("renders the changed-sample pill text at page level without calling the page offline", async () => {
+    pageSize(10);
+    const tree = todoTree(2);
+    seed(tree);
+    sampleChanged = true;
+    const { path, comment } = typedOnTitle(tree, "OQ-T1");
+    reviews[path] = [{ ...comment, resolved: true }];
+    await renderPage();
+    const band = () => within(cardFor("OQ-T1")).getByTestId("lifecycle");
+    expect(band()).toHaveTextContent(/^Checking$/);
+    expect(document.querySelector("[data-planning-offline]")).toBeNull();
+
+    // After a coherent reading, a subsequent changed sample keeps the prior
+    // status and renders "<status> · checking" after 1 s, still not offline.
+    sampleChanged = false;
+    await reviewPushed(path);
+    expect(band()).toHaveTextContent(/^Open$/);
+
+    sampleChanged = true;
+    await reviewPushed(path);
+    await waitFor(
+      () => expect(band()).toHaveAttribute("data-planning-checking"),
+      { timeout: 3000 },
+    );
+    expect(band()).toHaveTextContent(/^Open · checking$/);
+    expect(document.querySelector("[data-planning-offline]")).toBeNull();
+  });
+
+  it("Scenario 9 & Criterion 3: a restored root card reads Restored — agent replied to discarded wording or Restored — reply coverage unknown", async () => {
+    pageSize(10);
+    const tree = todoTree(2);
+    seed(tree);
+    await renderPage();
+    const { path, comment } = typedOnTitle(tree, "OQ-T1");
+    const restoredWithDiscardedReply: ReviewComment = {
+      ...comment,
+      id: "c-restored-1",
+      root_text_version: "v1",
+      reactions: [
+        {
+          actor: "agent",
+          kind: "addressed",
+          summary: "Replied to autosave",
+          timestamp: comment.created_at + 10,
+        },
+      ],
+      reply_coverage: [
+        { reaction_index: 0, root_text_version: "v2", covers: "other" },
+      ],
+    };
+    const { comment: comment2 } = typedOnTitle(tree, "OQ-T2");
+    const restoredWithUnknownCoverage: ReviewComment = {
+      ...comment2,
+      id: "c-restored-2",
+      root_text_version: "v1",
+      reactions: [
+        {
+          actor: "agent",
+          kind: "addressed",
+          summary: "Legacy reply",
+          timestamp: comment2.created_at + 10,
+        },
+      ],
+      reply_coverage: [{ reaction_index: 0, covers: "unknown" }],
+    };
+    reviews[path] = [restoredWithDiscardedReply, restoredWithUnknownCoverage];
+    reviewSessions[path] = [
+      {
+        id: "sess-1",
+        comment_id: "c-restored-1",
+        state: "closed",
+        outcome: "restored",
+      },
+      {
+        id: "sess-2",
+        comment_id: "c-restored-2",
+        state: "closed",
+        outcome: "restored",
+      },
+    ];
+    await reviewPushed(path);
+    await act(async () => {
+      fireEvent.click(document.querySelector("[data-planning-updates]")!);
+    });
+    await settle();
+    for (const id of ["OQ-T1", "OQ-T2"]) {
+      const row = screen.getByRole("group", { name: `${id}: Question ${id}?` });
+      await act(async () => {
+        fireEvent.click(within(row).getByRole("button", { name: /^Show /i }));
+      });
+    }
+    await settle();
+
+    expect(within(cardFor("OQ-T1")).getByTestId("lifecycle")).toHaveTextContent(
+      /^Restored — agent replied to discarded wording$/,
+    );
+    expect(
+      within(cardFor("OQ-T1")).getByTestId("reply-coverage"),
+    ).toHaveTextContent("(reply to discarded wording)");
+    expect(within(cardFor("OQ-T2")).getByTestId("lifecycle")).toHaveTextContent(
+      /^Restored — reply coverage unknown$/,
+    );
+  });
+
+  it("Scenario 3: deleting a question without checkmark shows Question removed from document, keeps comments readable, and never shows Done", async () => {
+    pageSize(10);
+    const tree = todoTree(2);
+    seed(tree);
+    await renderPage();
+    const { path, comment } = typedOnTitle(tree, "OQ-T1");
+    reviews[path] = [comment];
+    await reviewPushed(path);
+
+    const after = {
+      ...tree,
+      "plans/todo.md": doc("stage: DESIGN", q("OQ-T2", OPEN)),
+    };
+    serveTree(after);
+    setLoad(readyOf(after, { stages: STAGES }));
+    await reviewPushed(path);
+
+    expect(within(cardFor("OQ-T1")).getByTestId("lifecycle")).toHaveTextContent(
+      /^Question removed from document$/,
+    );
+    expect(within(cardFor("OQ-T1")).queryByText("Done")).toBeNull();
+    expect(screen.queryByText("Done")).toBeNull();
+    const removed = screen.getByTestId("unresolved-removed");
+    expect(within(removed).getByText(/Removed questions/)).toBeInTheDocument();
+    expect(within(removed).getByText(comment.comment)).toBeInTheDocument();
+  });
+
+  it("Scenario 17: stale-clipboard and coverage-unknown replies keep the card waiting and never flip it to covered", async () => {
+    pageSize(10);
+    const tree = todoTree(2);
+    seed(tree);
+    await renderPage();
+    const { path, comment } = typedOnTitle(tree, "OQ-T1");
+    const staleReply: ReviewComment = {
+      ...comment,
+      id: "c-stale",
+      root_text_version: "v2",
+      reactions: [
+        {
+          actor: "agent",
+          kind: "addressed",
+          summary: "Answered old clipboard",
+          timestamp: comment.created_at + 10,
+        },
+      ],
+      reply_coverage: [
+        { reaction_index: 0, root_text_version: "v1", covers: "other" },
+      ],
+    };
+    const { comment: comment2 } = typedOnTitle(tree, "OQ-T2");
+    const legacyReply: ReviewComment = {
+      ...comment2,
+      id: "c-legacy",
+      root_text_version: "v2",
+      reactions: [
+        {
+          actor: "agent",
+          kind: "addressed",
+          summary: "Legacy answer",
+          timestamp: comment2.created_at + 10,
+        },
+      ],
+      reply_coverage: [{ reaction_index: 0, covers: "unknown" }],
+    };
+    reviews[path] = [staleReply, legacyReply];
+    await reviewPushed(path);
+    await act(async () => {
+      fireEvent.click(document.querySelector("[data-planning-updates]")!);
+    });
+    await settle();
+    for (const id of ["OQ-T1", "OQ-T2"]) {
+      const row = screen.getByRole("group", { name: `${id}: Question ${id}?` });
+      await act(async () => {
+        fireEvent.click(within(row).getByRole("button", { name: /^Show /i }));
+      });
+    }
+    await settle();
+
+    expect(within(cardFor("OQ-T1")).getByTestId("lifecycle")).toHaveTextContent(
+      /^Response saved, waiting for agent$/,
+    );
+    expect(
+      within(cardFor("OQ-T1")).getByTestId("reply-coverage"),
+    ).toHaveTextContent("(reply to earlier wording)");
+    expect(within(cardFor("OQ-T2")).getByTestId("lifecycle")).toHaveTextContent(
+      /^Response saved, waiting for agent$/,
+    );
+    expect(
+      within(cardFor("OQ-T2")).getByTestId("reply-coverage"),
+    ).toHaveTextContent("(coverage unknown)");
+  });
+
+  it("Scenario 13: duplicate ids flag both units, group threads with q7 wording, credit no card, exclude from Copy answers, and expose via Copy unassigned requests", async () => {
+    pageSize(10);
+    const dupTree = {
+      ...TREE,
+      "plans/todo.md": doc("stage: DESIGN", q("OQ-T1", OPEN), q("OQ-T1", OPEN)),
+    };
+    seed(dupTree);
+    const comment: ReviewComment = {
+      id: "c-dup-1",
+      file_path: "plans/todo.md",
+      line: 10,
+      comment: "My answer for OQ-T1",
+      fallback_text: "Question OQ-T1?",
+      question_id: "OQ-T1",
+      created_at: 1000,
+    };
+    reviews["plans/todo.md"] = [comment];
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    await renderPage();
+
+    const cards = Array.from(
+      document.querySelectorAll("[data-planning-question]"),
+    ).filter((el) =>
+      (el.getAttribute("aria-label") ?? "").includes("Question OQ-T1?"),
+    );
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      expect(card).toHaveTextContent("duplicate id");
+      expect(card).not.toHaveTextContent("Response saved, waiting for agent");
+    }
+
+    const ambiguous = screen.getByTestId("unresolved-ambiguous");
+    expect(ambiguous).toHaveTextContent("id OQ-T1 appears 2 times");
+    expect(ambiguous).toHaveTextContent("My answer for OQ-T1");
+
+    expect(screen.getByTestId("pending-answers")).toHaveTextContent("0");
+    const copyAnswersBtn = screen
+      .getByTestId("pending-answers")
+      .closest("button");
+    expect(copyAnswersBtn).toBeDisabled();
+
+    const copyUnassignedBtn = screen.getByTestId("copy-unassigned");
+    await act(async () => {
+      fireEvent.click(copyUnassignedBtn);
+    });
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain("My answer for OQ-T1");
   });
 });

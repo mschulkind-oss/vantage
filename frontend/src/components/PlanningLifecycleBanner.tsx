@@ -34,6 +34,14 @@ const LOOKS: Readonly<Record<CardStatus, { Icon: LucideIcon; tone: string }>> =
       Icon: MessageSquareReply,
       tone: "border-2 border-blue-600 dark:border-blue-400",
     },
+    "Restored — agent replied to discarded wording": {
+      Icon: Clock,
+      tone: "border-2 border-amber-600 dark:border-amber-400",
+    },
+    "Restored — reply coverage unknown": {
+      Icon: Clock,
+      tone: "border-2 border-amber-600 dark:border-amber-400",
+    },
     "Ruling recorded": {
       Icon: CheckCircle2,
       tone: "border-2 border-emerald-700 dark:border-emerald-400",
@@ -61,6 +69,10 @@ const LOOKS: Readonly<Record<CardStatus, { Icon: LucideIcon; tone: string }>> =
 const NOTES: Readonly<Partial<Record<CardStatus, string>>> = {
   "Response saved, waiting for agent":
     "A response is saved on this question; this card was not refreshed.",
+  "Restored — agent replied to discarded wording":
+    "This answer was restored; the agent's reply addressed wording that was discarded.",
+  "Restored — reply coverage unknown":
+    "This answer was restored; whether the agent's reply addressed the restored wording is unknown.",
   "Ruling recorded": "The document records a ruling for this question.",
   Compacted: "The question is now in the Decision Ledger only.",
   "Question removed from document":

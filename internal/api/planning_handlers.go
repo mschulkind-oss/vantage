@@ -60,7 +60,58 @@ func (h *Handlers) PlanningSources(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusBadRequest, "Missing required query parameter: path")
 		return
 	}
-	writeJSON(w, http.StatusOK, planning.Lookup(svc.FS, planningConfig(svc), rel))
+	entry := planning.Lookup(svc.FS, planningConfig(svc), rel)
+	ev := h.documentEvidence(svc, rel)
+	writeJSON(w, http.StatusOK, planningSourceResponse{
+		Entry:              entry,
+		BootID:             ev.BootID,
+		DocumentGeneration: ev.DocumentGeneration,
+	})
+}
+
+// planningSourceResponse wraps [planning.Entry] with the server's boot id and
+// document generation so the frontend can order single-path scan responses.
+type planningSourceResponse struct {
+	Entry              planning.Entry
+	BootID             string
+	DocumentGeneration int64
+}
+
+func (r planningSourceResponse) MarshalJSON() ([]byte, error) {
+	switch r.Entry.Kind {
+	case planning.KindFile:
+		return json.Marshal(struct {
+			Path               string `json:"path"`
+			Kind               string `json:"kind"`
+			Hash               string `json:"hash"`
+			Content            string `json:"content"`
+			BootID             string `json:"boot_id"`
+			DocumentGeneration int64  `json:"document_generation"`
+		}{r.Entry.Path, r.Entry.Kind, r.Entry.Hash, r.Entry.Content, r.BootID, r.DocumentGeneration})
+	case planning.KindSkipped:
+		return json.Marshal(struct {
+			Path               string `json:"path"`
+			Kind               string `json:"kind"`
+			Size               int64  `json:"size"`
+			BootID             string `json:"boot_id"`
+			DocumentGeneration int64  `json:"document_generation"`
+		}{r.Entry.Path, r.Entry.Kind, r.Entry.Size, r.BootID, r.DocumentGeneration})
+	case planning.KindUnreadable:
+		return json.Marshal(struct {
+			Path               string `json:"path"`
+			Kind               string `json:"kind"`
+			Reason             string `json:"reason"`
+			BootID             string `json:"boot_id"`
+			DocumentGeneration int64  `json:"document_generation"`
+		}{r.Entry.Path, r.Entry.Kind, r.Entry.Reason, r.BootID, r.DocumentGeneration})
+	default:
+		return json.Marshal(struct {
+			Path               string `json:"path"`
+			Kind               string `json:"kind"`
+			BootID             string `json:"boot_id"`
+			DocumentGeneration int64  `json:"document_generation"`
+		}{r.Entry.Path, planning.KindAbsent, r.BootID, r.DocumentGeneration})
+	}
 }
 
 // bodyBytesPerCandidate is how much of a planning request's body each of the

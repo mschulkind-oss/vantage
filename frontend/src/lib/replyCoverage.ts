@@ -9,12 +9,15 @@ import type { ReviewComment } from "../types";
 export function replyCoverageLabel(
   comment: ReviewComment,
   reactionIndex: number,
+  restored = false,
 ): string {
   const covers = (comment.reply_coverage ?? []).find(
     (c) => c.reaction_index === reactionIndex,
   )?.covers;
   if (covers === "current") return "reply to the current wording";
-  if (covers === "other") return "reply to earlier wording";
+  if (covers === "other") {
+    return restored ? "reply to discarded wording" : "reply to earlier wording";
+  }
   return "coverage unknown";
 }
 

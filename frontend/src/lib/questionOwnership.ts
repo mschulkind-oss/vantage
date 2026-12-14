@@ -15,7 +15,7 @@
  */
 import type { PlanningIndex, PlanningQuestion } from "vantage-md/planning";
 import { hasAgentReaction, isPendingForAgent } from "../stores/useReviewStore";
-import type { ReviewComment } from "../types";
+import type { CommentSession, ReviewComment } from "../types";
 import type {
   EvidenceByPath,
   ReviewEvidence,
@@ -371,6 +371,8 @@ export type Lifecycle =
   | "Open"
   | "Response saved, waiting for agent"
   | "Agent replied, question still open"
+  | "Restored — agent replied to discarded wording"
+  | "Restored — reply coverage unknown"
   | "Ruling recorded"
   | "Compacted"
   | "Question removed from document";
@@ -403,11 +405,58 @@ export type CardStatus = Lifecycle | DocumentCondition | "Checking";
  * holds, so `lifecycleFor` says them, not this, which is for a question that
  * is still here.
  */
+/**
+ * Whether `commentId` was restored by a closed editing session whose latest
+ * closed outcome for that comment is `"restored"`.
+ */
+export function isRestoredComment(
+  commentId: string,
+  sessions: readonly CommentSession[] | undefined,
+): boolean {
+  if (!sessions || sessions.length === 0) return false;
+  for (let i = sessions.length - 1; i >= 0; i--) {
+    const s = sessions[i];
+    if (s.comment_id === commentId && s.state === "closed") {
+      return s.outcome === "restored";
+    }
+  }
+  return false;
+}
+
 export function lifecycleOf(
   question: PlanningQuestion,
   bound: readonly ReviewComment[],
+  sessions?: readonly CommentSession[],
 ): Lifecycle {
   if (question.state === "answered") return "Ruling recorded";
+  if (sessions && sessions.length > 0) {
+    for (const c of bound) {
+      if (c.resolved || !isRestoredComment(c.id, sessions)) continue;
+      const reactions = c.reactions ?? [];
+      let lastAgentIdx = -1;
+      for (let i = reactions.length - 1; i >= 0; i--) {
+        const r = reactions[i];
+        if (
+          r.actor === "agent" &&
+          (r.kind === "addressed" || r.kind === "wont_fix")
+        ) {
+          lastAgentIdx = i;
+          break;
+        }
+      }
+      if (lastAgentIdx >= 0) {
+        const covers = (c.reply_coverage ?? []).find(
+          (entry) => entry.reaction_index === lastAgentIdx,
+        )?.covers;
+        if (covers === "other") {
+          return "Restored — agent replied to discarded wording";
+        }
+        if (covers === undefined || covers === "unknown") {
+          return "Restored — reply coverage unknown";
+        }
+      }
+    }
+  }
   if (bound.some(isPendingForAgent)) return "Response saved, waiting for agent";
   if (bound.some((c) => !c.resolved && hasAgentReaction(c))) {
     return "Agent replied, question still open";
@@ -492,6 +541,7 @@ export function lifecycleFor(
   index: PlanningIndex | null,
   painted: PlanningQuestion,
   reviewsRead: boolean,
+  sessions?: readonly CommentSession[],
 ): CardStatus | null {
   const id = painted.id;
   if (!id) return null;
@@ -515,6 +565,7 @@ export function lifecycleFor(
     return lifecycleOf(
       named[0],
       map.boundBy.get(`${painted.path}\n${id}`) ?? [],
+      sessions,
     );
   }
   if (document.directiveIds.includes(id)) return "Id appears more than once";

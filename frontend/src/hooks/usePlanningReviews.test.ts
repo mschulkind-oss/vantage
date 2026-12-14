@@ -12,6 +12,8 @@ import {
   fetchPlanningReviews,
   planningReviewsOf,
   freshnessOf,
+  noteScanFailure,
+  noteScanSuccess,
   OFFLINE_AFTER_MS,
   reconcilePlanningReviews,
   resetPlanningReviews,
@@ -668,5 +670,18 @@ describe("reconcilePlanningReviews (the page keeps itself current)", () => {
     expect(outcome).toBe("failed");
     expect(ids(result.current.byPath["a.md"])).toEqual(["a"]);
     expect(rescan).not.toHaveBeenCalled();
+  });
+
+  it("counts a failed scan toward offline after OFFLINE_AFTER_MS and clears on scan success", async () => {
+    vi.useFakeTimers();
+    const start = Date.now();
+    noteScanFailure("");
+    expect(freshnessOf("")).toEqual({ failingSince: start, offline: false });
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_MS - 1);
+    expect(freshnessOf("").offline).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(freshnessOf("")).toEqual({ failingSince: start, offline: true });
+    noteScanSuccess("");
+    expect(freshnessOf("")).toEqual({ failingSince: null, offline: false });
   });
 });

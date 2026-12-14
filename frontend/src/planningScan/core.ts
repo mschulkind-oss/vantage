@@ -630,6 +630,11 @@ export interface ScannerCoreOptions {
   helpers?: HelperSupply;
 }
 
+export type ScanEntryResult = ScannedEntry & {
+  boot_id?: string;
+  document_generation?: number;
+};
+
 export interface ScannerCore {
   /** Settles once the build has reported `ready` or `failed`, or was cancelled. */
   build(
@@ -648,7 +653,7 @@ export interface ScannerCore {
    */
   helperLost(repo: string, seq: number, at: number): void;
   /** The path's scanned entry, with no card blocks in it; `null` when it failed. */
-  refresh(request: RefreshRequest): Promise<ScannedEntry | null>;
+  refresh(request: RefreshRequest): Promise<ScanEntryResult | null>;
   cards(request: CardsRequest): Promise<CardAnswer[]>;
   quotes(request: {
     repo: string;
@@ -795,26 +800,50 @@ export function scannerCore(options: ScannerCoreOptions): ScannerCore {
       signal,
     });
 
+  type SourcedEntry = SourceEntry & {
+    boot_id?: string;
+    document_generation?: number;
+  };
+
   const readEntry = async (
     response: Response,
     path: string,
-  ): Promise<SourceEntry> => {
+  ): Promise<SourcedEntry> => {
     if (!response.ok) throw new Error(statusMessage(response.status));
-    const entry = parseSourceEntry(await response.json());
+    const raw: unknown = await response.json();
+    const entry = parseSourceEntry(raw);
     if (entry === null || entry.path !== path) {
       throw new Error("The server's answer for one path was not an entry");
     }
     if (entry.kind === "file" && entry.hash === undefined) {
       throw new Error("The server's answer for one path had no content hash");
     }
-    return entry;
+    const boot_id =
+      typeof raw === "object" &&
+      raw !== null &&
+      "boot_id" in raw &&
+      typeof raw.boot_id === "string"
+        ? raw.boot_id
+        : undefined;
+    const document_generation =
+      typeof raw === "object" &&
+      raw !== null &&
+      "document_generation" in raw &&
+      typeof raw.document_generation === "number"
+        ? raw.document_generation
+        : undefined;
+    return {
+      ...entry,
+      ...(boot_id !== undefined ? { boot_id } : {}),
+      ...(document_generation !== undefined ? { document_generation } : {}),
+    };
   };
 
   const fetchEntry = async (
     apiBase: string,
     path: string,
     signal?: AbortSignal,
-  ): Promise<SourceEntry> =>
+  ): Promise<SourcedEntry> =>
     readEntry(await askEntry(apiBase, path, signal), path);
 
   /**
@@ -1222,8 +1251,14 @@ export function scannerCore(options: ScannerCoreOptions): ScannerCore {
         const config = await configFor(repo, given);
         if (config === null) return null;
         const response = await askEntry(apiBase, path);
-        const rest = (async (): Promise<ScannedEntry> => {
+        const rest = (async (): Promise<ScanEntryResult> => {
           const entry = await readEntry(response, path);
+          const evidence = {
+            ...(entry.boot_id !== undefined ? { boot_id: entry.boot_id } : {}),
+            ...(entry.document_generation !== undefined
+              ? { document_generation: entry.document_generation }
+              : {}),
+          };
           if (entry.kind !== "file") return entry;
           const hash = entry.hash ?? "";
           const result = scanCandidate(config, path, entry.content);
@@ -1233,7 +1268,13 @@ export function scannerCore(options: ScannerCoreOptions): ScannerCore {
             kind: "refresh",
             seq,
           });
-          return { kind: "file", path, hash, result: withoutCards(result) };
+          return {
+            kind: "file",
+            path,
+            hash,
+            result: withoutCards(result),
+            ...evidence,
+          };
         })();
         ahead.add(rest);
         try {
@@ -1434,7 +1475,7 @@ export type WorkerReply =
   | { type: "build"; repo: string; seq: number; event: BuildEvent }
   /** Make `count` helpers for this build, and send back their ports. */
   | { type: "helpers"; repo: string; seq: number; count: number }
-  | { type: "scanned"; id: number; entry: ScannedEntry | null }
+  | { type: "scanned"; id: number; entry: ScanEntryResult | null }
   | { type: "cards"; id: number; answers: CardAnswer[] }
   | { type: "quotes"; id: number; quotes: Quotes }
   /** A cards or quotes request that could not be answered. */

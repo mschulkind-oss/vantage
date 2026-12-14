@@ -25,7 +25,7 @@
  * caller, and the planning store's request numbering decides which one wins.
  */
 
-import type { PlanningConfig, ScannedEntry } from "vantage-md/planning";
+import type { PlanningConfig } from "vantage-md/planning";
 import { scanCache, scannerIdOf } from "./cache";
 import {
   scannerCore,
@@ -36,12 +36,20 @@ import {
   type HelperStart,
   type QuoteWant,
   type Quotes,
+  type ScanEntryResult,
   type WorkerReply,
   type WorkerRequest,
 } from "./core";
 import { idbScanStore, type ScanStore } from "./store";
 
-export type { BuildEvent, CardAnswer, CardWant, QuoteWant, Quotes };
+export type {
+  BuildEvent,
+  CardAnswer,
+  CardWant,
+  QuoteWant,
+  Quotes,
+  ScanEntryResult,
+};
 
 export interface ScannerClient {
   /**
@@ -66,7 +74,7 @@ export interface ScannerClient {
     seq: number;
     path: string;
     config?: PlanningConfig | null;
-  }): Promise<ScannedEntry | null>;
+  }): Promise<ScanEntryResult | null>;
   /**
    * Card blocks, one answer per card asked for, in order. `full` asks for
    * blocks past `cardChars` too, which are otherwise answered `preview`.

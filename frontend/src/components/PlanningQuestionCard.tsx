@@ -77,7 +77,11 @@
  * in place — the reader's own action, so the page may grow. Show question goes
  * with it, so the focus it had goes to the card.
  */
-import { questionQuote, type CardStatus } from "../lib/questionOwnership";
+import {
+  isRestoredComment,
+  questionQuote,
+  type CardStatus,
+} from "../lib/questionOwnership";
 import { ownershipCue, replyCoverageLabel } from "../lib/replyCoverage";
 import React, {
   useCallback,
@@ -229,6 +233,8 @@ interface PlanningQuestionCardProps {
   notOnRoadmap?: boolean;
   /** The document's review comments, or `undefined` until they load. */
   comments: readonly ReviewComment[] | undefined;
+  /** The document's editing sessions, when loaded. */
+  sessions?: readonly import("../types").CommentSession[];
   /**
    * The question's factual lifecycle (`lifecycleFor`), drawn in a band at the
    * card's top of one fixed height so a status that changes moves nothing;
@@ -726,6 +732,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
   badge,
   notOnRoadmap = false,
   comments,
+  sessions,
   lifecycle,
   checking = false,
   commentsLate = false,
@@ -1865,6 +1872,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
                       {replyCoverageLabel(
                         c,
                         (c.reactions ?? []).lastIndexOf(reply),
+                        isRestoredComment(c.id, sessions),
                       )}
                       )
                     </span>

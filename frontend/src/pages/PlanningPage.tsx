@@ -3587,6 +3587,7 @@ export const PlanningPage: React.FC = () => {
       readings.index,
       question,
       readings.byPath[question.path] !== undefined,
+      reviews.sessions?.[question.path],
     );
     // The card's status band says what became of the question exactly, so the
     // generic *Ruling recorded* / *Question removed from document* mark is not
@@ -3615,6 +3616,7 @@ export const PlanningPage: React.FC = () => {
         badge={shownIndex === null ? null : badgeOf(shownIndex, question.path)}
         notOnRoadmap={item.entry.notOnRoadmap === true}
         comments={reviews.byPath[question.path]}
+        sessions={reviews.sessions?.[question.path]}
         lifecycle={cardLifecycle}
         checking={checkingPaths.has(question.path)}
         paintedRevision={paintedRevision}

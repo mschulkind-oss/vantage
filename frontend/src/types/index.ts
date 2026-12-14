@@ -295,6 +295,14 @@ export interface DocumentEvidence {
   mutation_revision: number;
 }
 
+export interface CommentSession {
+  id: string;
+  comment_id: string;
+  state: "open" | "closed";
+  outcome?: "kept" | "restored" | "discarded";
+  external_text_edit?: boolean;
+}
+
 export interface ReviewData {
   file_path: string;
   /** Legacy tolerance only: present on old review files, never written. */
@@ -306,6 +314,8 @@ export interface ReviewData {
   deleted_ids?: string[];
   /** Increments on every persisted change to the review. */
   mutation_revision?: number;
+  /** Persisted comment-editing sessions (planning-question-state.md §7). */
+  comment_sessions?: CommentSession[];
 }
 
 /**

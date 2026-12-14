@@ -45,7 +45,12 @@ import {
 } from "vantage-md/planning";
 import { useRepoStore } from "./useRepoStore";
 import { isStaticMode } from "../lib/staticMode";
-import { planningScanner, type BuildEvent } from "../planningScan/client";
+import {
+  planningScanner,
+  type BuildEvent,
+  type ScanEntryResult,
+} from "../planningScan/client";
+import { noteScanFailure, noteScanSuccess } from "../hooks/usePlanningReviews";
 
 export type PlanningLoad =
   | { status: "idle" }
@@ -194,6 +199,8 @@ interface Tracker {
   held: HeldChange[];
   /** When the first build was sent, for the one time-to-ready log line. */
   startedAt: number | null;
+  /** Latest scan generation seen per path, for ordering single-path refreshes. */
+  scanReadings: Map<string, { boot_id: string; document_generation: number }>;
 }
 
 const trackers = new Map<string, Tracker>();
@@ -209,6 +216,7 @@ function trackerFor(repo: string): Tracker {
       removed: [],
       held: [],
       startedAt: null,
+      scanReadings: new Map(),
     };
     trackers.set(repo, tracker);
   }
@@ -347,6 +355,7 @@ export const usePlanningStore = create<PlanningStore>((set, get) => {
       over = true;
       tracker.batchPending = false;
       setLoad(repo, { status: "error", message });
+      noteScanFailure(repo);
     };
     let gathering: Gathering | null = null;
     /**
@@ -375,6 +384,7 @@ export const usePlanningStore = create<PlanningStore>((set, get) => {
       tracker.removed = tracker.removed.filter((r) => r.seq > seq);
 
       setLoad(repo, ready(held, false));
+      noteScanSuccess(repo);
 
       if (!loggedReady && tracker.startedAt !== null) {
         loggedReady = true;
@@ -437,15 +447,12 @@ export const usePlanningStore = create<PlanningStore>((set, get) => {
     const config = load?.status === "ready" ? load.index.config : null;
 
     void (async () => {
-      let entry: ScannedEntry | null;
+      let entry: ScanEntryResult | null;
       try {
         entry = await planningScanner().refresh({ repo, seq, path, config });
       } catch {
         entry = null;
       }
-      // `null`: it could not be had. The previous entry stays; the next push
-      // for this path asks again.
-      if (entry === null || entry.path !== path) return;
       // A newer request covers this path: a later push for it, or a build.
       if (tracker.sent.get(path) !== seq || seq < tracker.batch) return;
       const prefix = (dir: string) => `${dir.replace(/\/+$/, "")}/`;
@@ -456,6 +463,39 @@ export const usePlanningStore = create<PlanningStore>((set, get) => {
       ) {
         return;
       }
+      // `null`: it could not be had. The previous entry stays; the next push
+      // for this path asks again, and this failure counts toward offline.
+      if (entry === null || entry.path !== path) {
+        noteScanFailure(repo);
+        return;
+      }
+      const incomingReading =
+        typeof entry.boot_id === "string" &&
+        typeof entry.document_generation === "number"
+          ? {
+              boot_id: entry.boot_id,
+              document_generation: entry.document_generation,
+            }
+          : null;
+      const heldReading = tracker.scanReadings.get(path);
+      if (
+        incomingReading !== null &&
+        heldReading !== undefined &&
+        incomingReading.boot_id === heldReading.boot_id &&
+        incomingReading.document_generation < heldReading.document_generation
+      ) {
+        return;
+      }
+      if (incomingReading !== null) {
+        if (
+          heldReading !== undefined &&
+          incomingReading.boot_id !== heldReading.boot_id
+        ) {
+          tracker.scanReadings.clear();
+        }
+        tracker.scanReadings.set(path, incomingReading);
+      }
+      noteScanSuccess(repo);
       if (tracker.batchPending) tracker.held.push({ seq, change: entry });
       applyShown(repo, entry);
     })();

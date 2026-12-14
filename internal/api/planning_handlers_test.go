@@ -867,3 +867,27 @@ func TestPlanningReviewsCarryEvidence(t *testing.T) {
 	require.Greater(t, got.Reviews[0].Evidence.DocumentGeneration, first.DocumentGeneration)
 	require.Equal(t, first.BootID, got.Reviews[0].Evidence.BootID)
 }
+
+func TestPlanningSourcesCarriesBootIDAndDocumentGeneration(t *testing.T) {
+	e := newPlanningEnv(t, map[string]string{"a.md": "# A\n"})
+	type sourceResp struct {
+		Path               string `json:"path"`
+		Kind               string `json:"kind"`
+		Hash               string `json:"hash"`
+		Content            string `json:"content"`
+		BootID             string `json:"boot_id"`
+		DocumentGeneration int64  `json:"document_generation"`
+	}
+	var first, second sourceResp
+	decode(t, e.get("/planning/sources?path=a.md"), &first)
+	require.Equal(t, "file", first.Kind)
+	require.Equal(t, "a.md", first.Path)
+	require.Equal(t, "# A\n", first.Content)
+	require.NotEmpty(t, first.BootID)
+	require.Positive(t, first.DocumentGeneration)
+
+	writeFile(t, e.dir, "a.md", "# A changed\n")
+	decode(t, e.get("/planning/sources?path=a.md"), &second)
+	require.Equal(t, first.BootID, second.BootID)
+	require.Greater(t, second.DocumentGeneration, first.DocumentGeneration)
+}

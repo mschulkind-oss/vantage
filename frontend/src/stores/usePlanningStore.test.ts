@@ -29,6 +29,11 @@ import {
 } from "./usePlanningStore";
 import { useRepoStore } from "./useRepoStore";
 import {
+  freshnessOf,
+  OFFLINE_AFTER_MS,
+  resetPlanningReviews,
+} from "../hooks/usePlanningReviews";
+import {
   inlineScannerClient,
   setPlanningScannerForTests,
   type BuildEvent,
@@ -1504,5 +1509,96 @@ describe("usePlanningIndex", () => {
       "/api/r/alpha/planning/stream",
       "/api/r/beta/planning/stream",
     ]);
+  });
+
+  it("counts a failed scan toward offline and clears on a newer good scan, gating stale and older-generation responses", async () => {
+    vi.useFakeTimers();
+    const tick = async () => {
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    resetPlanningReviews();
+    store().ensure("");
+    await tick();
+    answerStream(take(STREAM), {
+      "docs/a.md": DESIGN,
+    });
+    await tick();
+
+    // A failed single-path scan starts the offline timer.
+    store().noteFilesChanged("", ["docs/a.md"], []);
+    await tick();
+    take(one("docs/a.md")).fail(new Error("network down"));
+    await tick();
+    expect(freshnessOf("").failingSince).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_MS);
+    expect(freshnessOf("").offline).toBe(true);
+
+    // A stale failure (superseded by a newer push for the same path) does not
+    // mark offline again once cleared, nor does an older generation clear it.
+    store().noteFilesChanged("", ["docs/a.md"], []);
+    await tick();
+    const olderPush = take(one("docs/a.md"));
+    store().noteFilesChanged("", ["docs/a.md"], []);
+    await tick();
+    const newerPush = take(one("docs/a.md"));
+
+    // Resolve the newer push with boot-1 gen 5: clears offline and records gen 5.
+    const v5 = `---\nstatus: in-review\nstage: DESIGN\n---\n\n# Design\n\n${question("OQ-1", "✅")}`;
+    newerPush.answer({
+      path: "docs/a.md",
+      kind: "file",
+      hash: contentHash(v5),
+      content: v5,
+      boot_id: "boot-1",
+      document_generation: 5,
+    });
+    await tick();
+    expect(freshnessOf("").failingSince).toBeNull();
+    expect(freshnessOf("").offline).toBe(false);
+    expect(findDocument(readyIndex(), "docs/a.md")?.questions[0]?.state).toBe(
+      "answered",
+    );
+
+    // Now the superseded olderPush fails: must be gated and NOT mark offline.
+    olderPush.fail(new Error("stale failure"));
+    await tick();
+    expect(freshnessOf("").failingSince).toBeNull();
+
+    // An out-of-order response with same boot_id and lower generation (gen 3 < 5)
+    // is dropped and never rolls back the document.
+    store().noteFilesChanged("", ["docs/a.md"], []);
+    await tick();
+    const v3 = DESIGN;
+    take(one("docs/a.md")).answer({
+      path: "docs/a.md",
+      kind: "file",
+      hash: contentHash(v3),
+      content: v3,
+      boot_id: "boot-1",
+      document_generation: 3,
+    });
+    await tick();
+    expect(findDocument(readyIndex(), "docs/a.md")?.questions[0]?.state).toBe(
+      "answered",
+    );
+
+    // A new boot_id (boot-2) with generation 1 is accepted.
+    store().noteFilesChanged("", ["docs/a.md"], []);
+    await tick();
+    const vNewBoot = DESIGN;
+    take(one("docs/a.md")).answer({
+      path: "docs/a.md",
+      kind: "file",
+      hash: contentHash(vNewBoot),
+      content: vNewBoot,
+      boot_id: "boot-2",
+      document_generation: 1,
+    });
+    await tick();
+    expect(findDocument(readyIndex(), "docs/a.md")?.questions[0]?.state).toBe(
+      "open",
+    );
+    resetPlanningReviews();
   });
 });

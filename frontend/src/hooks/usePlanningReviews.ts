@@ -29,10 +29,15 @@ import axios from "axios";
 import { create } from "zustand";
 import { usePlanningStore } from "../stores/usePlanningStore";
 import { isStaticMode } from "../lib/staticMode";
-import type { ReviewComment, ReviewData } from "../types";
+import type { CommentSession, ReviewComment, ReviewData } from "../types";
 
 /** Comments by path, for one repository. */
 export type ReviewsByPath = Readonly<Record<string, readonly ReviewComment[]>>;
+
+/** Editing sessions by path, for one repository. */
+export type SessionsByPath = Readonly<
+  Record<string, readonly CommentSession[]>
+>;
 
 /**
  * What a `planning/reviews` entry says its reading was made against
@@ -55,6 +60,8 @@ export type EvidenceByPath = Readonly<Record<string, ReviewEvidence>>;
 export interface PlanningReviews {
   /** Each listed document's comments, by path; absent until its first answer. */
   byPath: ReviewsByPath;
+  /** Each listed document's editing sessions, by path. */
+  sessions?: SessionsByPath;
   /**
    * The evidence each held answer came with, by path. Absent for a path whose
    * answer carried none, which reads as an unknown pairing.
@@ -81,14 +88,17 @@ const getApiBase = (repo: string): string =>
   repo === "" ? "/api" : `/api/r/${encodeURIComponent(repo)}`;
 
 const NONE: readonly ReviewComment[] = [];
+const NO_SESSIONS: readonly CommentSession[] = [];
 const EMPTY: ReviewsByPath = {};
+const EMPTY_SESSIONS: SessionsByPath = {};
 const EMPTY_EVIDENCE: EvidenceByPath = {};
 
 /** What renders: every repository's reviews read this tab, by path. */
 const useHeldReviews = create<{
   byRepo: Readonly<Record<string, ReviewsByPath>>;
+  sessionsByRepo: Readonly<Record<string, SessionsByPath>>;
   evidenceByRepo: Readonly<Record<string, EvidenceByPath>>;
-}>(() => ({ byRepo: {}, evidenceByRepo: {} }));
+}>(() => ({ byRepo: {}, sessionsByRepo: {}, evidenceByRepo: {} }));
 
 /** One repository's request bookkeeping; nothing renders from it. */
 interface Book {
@@ -150,10 +160,12 @@ function hold(
   entries: Record<string, readonly ReviewComment[]>,
   evidence: Record<string, ReviewEvidence | null> = {},
   unreviewed: ReadonlySet<string> = NO_PATHS,
+  sessions: Record<string, readonly CommentSession[]> = {},
 ) {
   useHeldReviews.setState((state) => {
     const heldEvidence = state.evidenceByRepo[repo] ?? EMPTY_EVIDENCE;
     const taken: Record<string, readonly ReviewComment[]> = {};
+    const takenSessions: Record<string, readonly CommentSession[]> = {};
     const takenEvidence: Record<string, ReviewEvidence> = { ...heldEvidence };
     for (const [path, comments] of Object.entries(entries)) {
       const incoming = evidence[path];
@@ -164,6 +176,7 @@ function hold(
       // for it now (deleted), which is news, not a missing reading.
       if (!incoming && before && !unreviewed.has(path)) continue;
       taken[path] = comments;
+      if (sessions[path] !== undefined) takenSessions[path] = sessions[path];
       if (incoming) takenEvidence[path] = incoming;
       else delete takenEvidence[path];
     }
@@ -171,6 +184,13 @@ function hold(
       byRepo: {
         ...state.byRepo,
         [repo]: { ...(state.byRepo[repo] ?? EMPTY), ...taken },
+      },
+      sessionsByRepo: {
+        ...state.sessionsByRepo,
+        [repo]: {
+          ...(state.sessionsByRepo[repo] ?? EMPTY_SESSIONS),
+          ...takenSessions,
+        },
       },
       evidenceByRepo: { ...state.evidenceByRepo, [repo]: takenEvidence },
     };
@@ -181,7 +201,11 @@ function hold(
 export function resetPlanningReviews(): void {
   books.clear();
   resetRetries();
-  useHeldReviews.setState({ byRepo: {}, evidenceByRepo: {} });
+  useHeldReviews.setState({
+    byRepo: {},
+    sessionsByRepo: {},
+    evidenceByRepo: {},
+  });
 }
 
 /** The reviews held for `repo` now, by path. */
@@ -293,14 +317,17 @@ export function fetchPlanningReviews(
       }
       noteSuccess(repo, asked);
       const entries: Record<string, readonly ReviewComment[]> = {};
+      const sessions: Record<string, readonly CommentSession[]> = {};
       const evidence: Record<string, ReviewEvidence | null> = {};
       for (const { path, seq, epoch } of sent) {
         if (book.seq.get(path) !== seq) continue;
         entries[path] = answered.get(path)?.review.comments ?? NONE;
+        sessions[path] =
+          answered.get(path)?.review.comment_sessions ?? NO_SESSIONS;
         evidence[path] = answered.get(path)?.evidence ?? null;
         book.read.set(path, { epoch, at });
       }
-      hold(repo, entries, evidence, unreviewedIn(sent, answered));
+      hold(repo, entries, evidence, unreviewedIn(sent, answered), sessions);
       return true;
     })();
     for (const path of asked) book.inflight.set(path, request);
@@ -425,6 +452,20 @@ function noteSuccess(repo: string, read: Iterable<string>): void {
   }
 }
 
+/** A planning scan failed: count toward the offline deadline. */
+export function noteScanFailure(repo: string): void {
+  noteFailure(repo, NO_PATHS);
+}
+
+/** A planning scan succeeded: clear the offline deadline. */
+export function noteScanSuccess(repo: string): void {
+  if (freshnessOf(repo).failingSince !== null) setFreshness(repo, CURRENT);
+  const retry = retries.get(repo);
+  if (retry === undefined) return;
+  if (retry.offlineTimer !== null) clearTimeout(retry.offlineTimer);
+  retry.offlineTimer = null;
+}
+
 /** Stop every retry and forget every repository's freshness. For tests. */
 function resetRetries(): void {
   for (const retry of retries.values()) {
@@ -505,18 +546,21 @@ export async function reconcilePlanningReviews(
     book.read.clear();
     useHeldReviews.setState((state) => ({
       byRepo: { ...state.byRepo, [repo]: EMPTY },
+      sessionsByRepo: { ...state.sessionsByRepo, [repo]: EMPTY_SESSIONS },
       evidenceByRepo: { ...state.evidenceByRepo, [repo]: EMPTY_EVIDENCE },
     }));
   }
   const entries: Record<string, readonly ReviewComment[]> = {};
+  const sessions: Record<string, readonly CommentSession[]> = {};
   const evidence: Record<string, ReviewEvidence | null> = {};
   for (const { path, seq, epoch } of sent) {
     if (book.seq.get(path) !== seq) continue;
     entries[path] = answered.get(path)?.review.comments ?? NONE;
+    sessions[path] = answered.get(path)?.review.comment_sessions ?? NO_SESSIONS;
     evidence[path] = answered.get(path)?.evidence ?? null;
     book.read.set(path, { epoch, at });
   }
-  hold(repo, entries, evidence, unreviewedIn(sent, answered));
+  hold(repo, entries, evidence, unreviewedIn(sent, answered), sessions);
   const changed = Object.entries(evidence)
     .filter(([, e]) => e?.sample_changed)
     .map(([path]) => path);
@@ -582,6 +626,7 @@ function refetchOne(repo: string, path: string): void {
       { [path]: answered?.review.comments ?? NONE },
       { [path]: answered?.evidence ?? null },
       answered ? NO_PATHS : new Set([path]),
+      { [path]: answered?.review.comment_sessions ?? NO_SESSIONS },
     );
     return true;
   })();
@@ -611,6 +656,11 @@ export function usePlanningReviews(
 
   const byPath = useHeldReviews((state) =>
     repo === null ? EMPTY : (state.byRepo[repo] ?? EMPTY),
+  );
+  const sessions = useHeldReviews((state) =>
+    repo === null
+      ? EMPTY_SESSIONS
+      : (state.sessionsByRepo[repo] ?? EMPTY_SESSIONS),
   );
   const evidence = useHeldReviews((state) =>
     repo === null
@@ -688,6 +738,8 @@ export function usePlanningReviews(
               ? { ...held, mutation_revision: revision }
               : (held ?? null),
         },
+        NO_PATHS,
+        { [path]: data?.comment_sessions ?? NO_SESSIONS },
       );
       // An echo carries no reading of the document. With none held for this
       // path, ask for one, so its comments are not left unpaired.
@@ -699,5 +751,5 @@ export function usePlanningReviews(
   const known = listed.every((path) => byPath[path] !== undefined);
   const failed =
     !known && repo !== null && failedFor === `${repo}\n${listed.join("\n")}`;
-  return { byPath, evidence, known, failed, adopt };
+  return { byPath, sessions, evidence, known, failed, adopt };
 }

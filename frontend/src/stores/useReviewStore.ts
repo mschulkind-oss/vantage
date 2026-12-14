@@ -132,6 +132,15 @@ export function isPendingForAgent(c: ReviewComment): boolean {
     last.actor === "agent" &&
     (last.kind === "addressed" || last.kind === "wont_fix");
   if (!answered) return true;
+  const coverage = (c.reply_coverage ?? []).find(
+    (entry) => entry.reaction_index === i,
+  );
+  if (
+    coverage !== undefined &&
+    (coverage.covers === "other" || coverage.covers === "unknown")
+  ) {
+    return true;
+  }
   // The agent answered the *previous* wording; a later edit re-queues it,
   // whether of the comment or of one of the reviewer's replies, which a
   // comment box goes on editing in place as the reviewer types.
