@@ -2,7 +2,7 @@ import type { Root } from "mdast";
 import { toString as mdastToString } from "mdast-util-to-string";
 import GithubSlugger from "github-slugger";
 import { visit } from "unist-util-visit";
-import { oqAnchors } from "./openQuestions.js";
+import { resolveOqAnchors } from "./openQuestions.js";
 import {
   ledgerIds,
   textContentOf,
@@ -40,6 +40,7 @@ export interface DocumentIndex {
  * to ask it two questions.
  */
 export function indexDocument(mdast: Root): DocumentIndex {
+  const { anchors: questionAnchors, headingIds } = resolveOqAnchors(mdast);
   const slugger = new GithubSlugger();
   const slugs: string[] = [];
   const numbered = new Map<string, string>();
@@ -49,8 +50,15 @@ export function indexDocument(mdast: Root): DocumentIndex {
       includeImageAlt: false,
       includeHtml: false,
     });
-    const slug = slugger.slug(text);
-    slugs.push(slug);
+    const questionId = headingIds.get(node);
+    let targetId: string;
+    if (questionId !== undefined) {
+      targetId = questionId;
+    } else {
+      const slug = slugger.slug(text);
+      slugs.push(slug);
+      targetId = slug;
+    }
 
     const number = /^([0-9]+(?:\.[0-9]+)*[A-Za-z]?)[.)\s]/
       .exec(text.trim())?.[1]
@@ -58,7 +66,7 @@ export function indexDocument(mdast: Root): DocumentIndex {
     // First one wins: a repeated number is already a document bug, and the
     // reference should resolve to the section that claimed it first.
     if (number !== undefined && !numbered.has(number))
-      numbered.set(number, slug);
+      numbered.set(number, targetId);
   });
 
   return {
@@ -66,7 +74,7 @@ export function indexDocument(mdast: Root): DocumentIndex {
     anchors: new Set([
       ...slugs,
       ...htmlAnchors(mdast),
-      ...oqAnchors(mdast),
+      ...questionAnchors,
       ...ledgerIds(mdast, textContentOf),
     ]),
     numbered,

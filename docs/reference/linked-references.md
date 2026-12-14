@@ -2,8 +2,8 @@
 title: "Linked references — question anchors, and the rules that make a reference a link"
 status: accepted
 stage: CURRENT
-verified: 2026-10-01
-verified_commit: fced33d
+verified: 2026-12-14
+verified_commit: 22e68bf
 covers:
   - packages/vantage-check/src/rules/references.ts
   - packages/vantage-check/src/core/openQuestions.ts
@@ -50,17 +50,17 @@ a link that can be followed and checked, in two halves:
   `vantage/oq-id-format` and `vantage/oq-id-duplicate`, keep the ids worth
   pointing at.
 
-| Component | Lives in |
-| :--- | :--- |
-| The id grammar | `vantage-md` (`VANTAGE_OQ_ID` in `vantageDirectives.ts`) |
-| Stamping the id on the question's block | `vantage-md` (`rehypeVantageDirectives`, its `stampQuestion`) |
-| Admitting it through the sanitizer | `vantage-md` (`sanitizeSchema` in `sanitize.ts`) |
-| Promoting it to `id`, and the plugin order | `vantage-md` (`rehypeVantageAnchors`; `buildPipeline` in `pipeline.ts`) |
+| Component                                                        | Lives in                                                                                                      |
+| :--------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| The id grammar                                                   | `vantage-md` (`VANTAGE_OQ_ID` in `vantageDirectives.ts`)                                                      |
+| Stamping the id on the question's block                          | `vantage-md` (`rehypeVantageDirectives`, its `stampQuestion`)                                                 |
+| Admitting it through the sanitizer                               | `vantage-md` (`sanitizeSchema` in `sanitize.ts`)                                                              |
+| Promoting it to `id`, and the plugin order                       | `vantage-md` (`rehypeVantageAnchors`; `buildPipeline` in `pipeline.ts`)                                       |
 | The checker's view of a document's anchors and numbered headings | `vantage-check` `core/` (`indexDocument` in `slugs.ts`; `collectOqIds` and `oqAnchors` in `openQuestions.ts`) |
-| `ref/unlinked-oq`, `ref/unlinked-section`, `ref/unlinked-file` | `vantage-check` (`checkReferences` in `rules/references.ts`) |
-| `vantage/oq-id-format`, `vantage/oq-id-duplicate` | `vantage-check` (`checkOpenQuestionIds` in `rules/directives.ts`) |
-| Rule ids, summaries and default severities | `vantage-check` (`RULES` in `rules/registry.ts`) |
-| The convention as writers are told it | `vantage-md` (`styleGuide.ts`), printed by `vantage-check style-guide` |
+| `ref/unlinked-oq`, `ref/unlinked-section`, `ref/unlinked-file`   | `vantage-check` (`checkReferences` in `rules/references.ts`)                                                  |
+| `vantage/oq-id-format`, `vantage/oq-id-duplicate`                | `vantage-check` (`checkOpenQuestionIds` in `rules/directives.ts`)                                             |
+| Rule ids, summaries and default severities                       | `vantage-check` (`RULES` in `rules/registry.ts`)                                                              |
+| The convention as writers are told it                            | `vantage-md` (`styleGuide.ts`), printed by `vantage-check style-guide`                                        |
 
 **Reads with:** [`inline-markup.md`](inline-markup.md) (the directive grammar,
 which blocks a directive can mark, and the sanitizer), the
@@ -74,8 +74,8 @@ For writers rather than maintainers: the
 
 ## What it is for, and the rules it keeps
 
-`link/*` answers *"does this link work?"*. Nothing else answered *"should this
-have been a link at all?"*, and that is where references rot: one written as
+`link/*` answers _"does this link work?"_. Nothing else answered _"should this
+have been a link at all?"_, and that is where references rot: one written as
 text cannot be dead, so no rule can ever notice that it went stale. An id
 outlives the question it named, a section number outlives the renumbering, and a
 filename outlives the move.
@@ -123,11 +123,10 @@ What a maintainer breaks by accident.
 - **The checker's anchors are the page's anchors.** A fragment the checker
   accepts must be one the page carries, so the checker counts a question id as
   an anchor only when it is well formed — the sanitizer refuses the rest — and
-  takes heading slugs from the slugger `rehype-slug` uses, `github-slugger`, run
-  over the same text. The code breaks this in five cases, in each of which it
-  counts an anchor the page does not carry: four question ids, and the slug of
-  a heading that carries a question anchor. Each is a defect in the checker,
-  not a ruling ([Known gaps](#known-gaps)).
+  only when the directive run lands on a block that can carry it, has no `id`
+  of its own and is not `$$` math. Heading slugs come from the slugger
+  `rehype-slug` uses, `github-slugger`, run over the same text and skipping any
+  heading that carries a question anchor.
 - **One finding per defect.** `ref/*` requires the link. Whether its target
   exists is `link/missing-target`'s finding and whether its fragment resolves is
   `link/dead-section-anchor`'s. One overlap remains: a § link whose fragment
@@ -141,16 +140,16 @@ What a maintainer breaks by accident.
 
 ## Terms
 
-| Term | Means | Is not | Origin |
-| :--- | :--- | :--- | :--- |
-| **Reference** | Text that names something findable elsewhere: an Open Question id, a section number written as the section sign followed by digits, or a filename | any mention of a concept; and not necessarily a link — whether it is one is what the rules check | coined by the design this document replaced, 2026-09-04 |
-| **Question directive** | A `question` directive, or an `oq`, the deprecated name it replaces, which declares a question and its id | the prose convention around it | the [planning index's terms](planning-index.md#2-terms) |
-| **Question anchor** | The `id` a question directive's id becomes on the block the directive marks | a heading slug, which is lowercased and derived from text | coined here |
-| **Definition site** | Where an id is declared rather than referred to: the question's own bold title, or the id cell of a Decision Ledger row | the directive, an HTML comment that no `ref/*` rule reads | coined by the design this document replaced |
-| **Decision Ledger** | The table where a design document records its settled questions, one row per ruling, its first column the question's id | the Open Questions list, where a question lives while it is being decided | the `design-doc` convention this repository's planning documents follow |
-| **Compaction** | Moving a ruled question out of the Open Questions list and into the Decision Ledger, which deletes its directive and controls while retaining its exact ID anchor on a recognized ledger row | answering it, which keeps the directive | the same convention |
-| **Live** (question) | One still carrying its question directive, so its id is an anchor | *open*: a 🔒 or ✅ question is live too | the [planning index's terms](planning-index.md#2-terms), which define it |
-| **Directive run** | Consecutive directives with nothing but other directives between them, which merge onto the one block after the last | a *check run*, one invocation of `vantage-check` | coined here, for the run [`inline-markup.md`](inline-markup.md#names-position-and-extent) describes |
+| Term                   | Means                                                                                                                                                                                        | Is not                                                                                           | Origin                                                                                              |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| **Reference**          | Text that names something findable elsewhere: an Open Question id, a section number written as the section sign followed by digits, or a filename                                            | any mention of a concept; and not necessarily a link — whether it is one is what the rules check | coined by the design this document replaced, 2026-09-04                                             |
+| **Question directive** | A `question` directive, or an `oq`, the deprecated name it replaces, which declares a question and its id                                                                                    | the prose convention around it                                                                   | the [planning index's terms](planning-index.md#2-terms)                                             |
+| **Question anchor**    | The `id` a question directive's id becomes on the block the directive marks                                                                                                                  | a heading slug, which is lowercased and derived from text                                        | coined here                                                                                         |
+| **Definition site**    | Where an id is declared rather than referred to: the question's own bold title, or the id cell of a Decision Ledger row                                                                      | the directive, an HTML comment that no `ref/*` rule reads                                        | coined by the design this document replaced                                                         |
+| **Decision Ledger**    | The table where a design document records its settled questions, one row per ruling, its first column the question's id                                                                      | the Open Questions list, where a question lives while it is being decided                        | the `design-doc` convention this repository's planning documents follow                             |
+| **Compaction**         | Moving a ruled question out of the Open Questions list and into the Decision Ledger, which deletes its directive and controls while retaining its exact ID anchor on a recognized ledger row | answering it, which keeps the directive                                                          | the same convention                                                                                 |
+| **Live** (question)    | One still carrying its question directive, so its id is an anchor                                                                                                                            | _open_: a 🔒 or ✅ question is live too                                                          | the [planning index's terms](planning-index.md#2-terms), which define it                            |
+| **Directive run**      | Consecutive directives with nothing but other directives between them, which merge onto the one block after the last                                                                         | a _check run_, one invocation of `vantage-check`                                                 | coined here, for the run [`inline-markup.md`](inline-markup.md#names-position-and-extent) describes |
 
 ---
 
@@ -203,16 +202,16 @@ so the two namespaces cannot collide by accident.
 
 **How each edge case renders, and what the checker makes of it:**
 
-| The document has | The page gets | The checker |
-| :--- | :--- | :--- |
-| A question directive with no `id`, or an empty one | A question with no anchor | Nothing to report: legal |
-| A malformed id | The plugin stamps it anyway — naming the mistake is the checker's job, and a renderer that dropped it would hide it — and the sanitizer refuses it, so the block has no anchor | `vantage/oq-id-format`; the id is not an anchor |
-| The same id on two questions | Both live blocks carry it and `#id` lands on the first; historical row anchors never replace either live declaration | `vantage/oq-id-duplicate` on the second |
-| A question written as a heading | The heading's `id` is the question id. `rehype-slug` skips it, so it gets no slug and the slugs of later repeated headings are counted without it | Counts the question id, and also slugs the heading, so its slugs diverge from the page's (a [known gap](#known-gaps)) |
-| A directive whose target cannot carry a question (a list, say, rather than a list item) | No stamp at all | `vantage/orphan` warns, and the id still counts as an anchor (a [known gap](#known-gaps)) |
-| A question on a raw-HTML element that has its own `id` | The element keeps its own `id`, already renamed by the sanitizer, and the question gets no anchor of its own | Counts the question id as an anchor (a [known gap](#known-gaps)) |
-| A question on a `$$` display-math block | The id is promoted onto the block, and then `rehype-katex` replaces the block with an element of its own. The math-stamp pass carries the source line and the `data-vantage-*` stamps across to it, and deliberately not `id`: no anchor | `vantage/orphan` warns, and the id still counts as an anchor (a [known gap](#known-gaps)) |
-| Two directives in one directive run declaring different ids | One question, whose anchor is the id written last in the run | `vantage/duplicate-key` warns, and both ids count as anchors (a [known gap](#known-gaps)) |
+| The document has                                                                        | The page gets                                                                                                                                                                                                                            | The checker                                                                                                                                        |
+| :-------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A question directive with no `id`, or an empty one                                      | A question with no anchor                                                                                                                                                                                                                | Nothing to report: legal                                                                                                                           |
+| A malformed id                                                                          | The plugin stamps it anyway — naming the mistake is the checker's job, and a renderer that dropped it would hide it — and the sanitizer refuses it, so the block has no anchor                                                           | `vantage/oq-id-format`; the id is not an anchor                                                                                                    |
+| The same id on two questions                                                            | Both live blocks carry it and `#id` lands on the first; historical row anchors never replace either live declaration                                                                                                                     | `vantage/oq-id-duplicate` on the second                                                                                                            |
+| A question written as a heading                                                         | The heading's `id` is the question id. `rehype-slug` skips it, so it gets no slug and the slugs of later repeated headings are counted without it                                                                                        | Counts the question id, skips slugging the heading without advancing the repeat count, and resolves a numbered question heading to its question id |
+| A directive whose target cannot carry a question (a list, say, rather than a list item) | No stamp at all                                                                                                                                                                                                                          | `vantage/orphan` warns, and the id is not counted as an anchor                                                                                     |
+| A question on a raw-HTML element that has its own `id`                                  | The element keeps its own `id`, already renamed by the sanitizer, and the question gets no anchor of its own                                                                                                                             | Does not count the question id as an anchor                                                                                                        |
+| A question on a `$$` display-math block                                                 | The id is promoted onto the block, and then `rehype-katex` replaces the block with an element of its own. The math-stamp pass carries the source line and the `data-vantage-*` stamps across to it, and deliberately not `id`: no anchor | `vantage/orphan` warns, and the id is not counted as an anchor                                                                                     |
+| Two directives in one directive run declaring different ids                             | One question, whose anchor is the id written last in the run                                                                                                                                                                             | `vantage/duplicate-key` warns, and only the resolved id (last value in the run, or `oq` over `question`) counts as an anchor                       |
 
 A question directive's id reaches the anchor the same way whichever name
 declares it: `question`, in any state, or `oq`, the deprecated name it replaces.
@@ -256,26 +255,24 @@ heading; its previous behavior is not claimed to have changed.
 ### What the checker counts as an anchor
 
 The checker has the parsed Markdown and no rendered page, so it reads question
-ids from the directive comments themselves (`collectOqIds`), through the same
-directive parser the renderer uses. Within one directive it resolves a repeated
-`id=` as the renderer does, on its last value; across a directive run it does
-not, and counts each directive's id ([Known gaps](#known-gaps)).
+ids from the directive comments themselves (`resolveOqAnchors`), through the
+same directive parser and `mergeQuestionRun` the renderer uses. It resolves the
+id per directive run (last value wins, or `oq` over `question`) and counts it
+only when the run lands on a block in `VANTAGE_ANCHOR_TARGETS` that is not
+withheld by `fallback`, has no `id` of its own and is not `$$` display math.
 `indexDocument` then builds one set of the fragments a link may target — heading
 slugs, ids written in raw HTML (an `id` or a `name` attribute), well-formed
 question ids, and the same recognized ledger-row ids the renderer anchors. The
-heading slugs and the section numbers come from
-one slugger pass, so a section number resolved against the set and a link
-checked against it cannot disagree.
+heading pass skips any heading that carries a question anchor (without advancing
+the repeat count) and maps a numbered question heading to its question id, so a
+section number resolved against the set and a link checked against it cannot
+disagree.
 
 Ids written in raw HTML are counted although the sanitizer renames them on the
 page. Counting one can only make the checker miss a dead fragment; not counting
 it would invent a finding for a link that works, through the viewer's prefix
-fallback. Given the choice, the checker errs quiet (P2).
-
-That choice covers ids written in raw HTML and nothing else. Every other anchor
-the checker counts and the page does not carry is a defect, listed under
-[Known gaps](#known-gaps): those anchors are knowable from the Markdown,
-and P2's quiet is for what the tree has not settled.
+fallback. Given the choice, the checker errs quiet (P2). That choice covers ids
+written in raw HTML and nothing else.
 
 ---
 
@@ -316,12 +313,12 @@ once to find the Decision Ledgers' id cells and once for the text — and none
 re-parses anything: the cost is linear in the document, with no per-directive
 re-parse of the kind `vantage/block-split` makes.
 
-| Read | Never read |
-| :--- | :--- |
-| Text in paragraphs, headings, list items, block quotes and table cells, at any depth | Fenced code blocks: a specimen, not a claim |
-| Inline code | HTML comments, directives included |
-| Text between inline HTML tags | A block of raw HTML, which the tree holds as one opaque node |
-| | Frontmatter |
+| Read                                                                                 | Never read                                                   |
+| :----------------------------------------------------------------------------------- | :----------------------------------------------------------- |
+| Text in paragraphs, headings, list items, block quotes and table cells, at any depth | Fenced code blocks: a specimen, not a claim                  |
+| Inline code                                                                          | HTML comments, directives included                           |
+| Text between inline HTML tags                                                        | A block of raw HTML, which the tree holds as one opaque node |
+|                                                                                      | Frontmatter                                                  |
 
 A reference **inside a link, at any depth** — inside emphasis inside a link, for
 instance — counts as linked: the walk tracks the enclosing link, not the
@@ -339,14 +336,14 @@ that points elsewhere, and a numbered heading carries none.
 Matches the id grammar's shape anywhere in a text or inline-code node.
 
 ```markdown
-1. 💬 **OQ-4: Does a fixed PR go to the back of the queue?**   <- a definition site
+1. 💬 **OQ-4: Does a fixed PR go to the back of the queue?** <- a definition site
 
-OQ-4 is still open.                       <- a finding: not a link
-See [OQ-4](other.md).                     <- a finding: no fragment
-See [OQ-4](#OQ-4).                        <- live, in this document
-See [OQ-4](other.md#OQ-4).                <- live, in another document
-See [OQ-4](other.md#OQ-4).                <- compacted row under Decision Ledger
-See [OQ-4](other.md#decision-ledger).     <- whole ledger / older viewer
+OQ-4 is still open. <- a finding: not a link
+See [OQ-4](other.md). <- a finding: no fragment
+See [OQ-4](#OQ-4). <- live, in this document
+See [OQ-4](other.md#OQ-4). <- live, in another document
+See [OQ-4](other.md#OQ-4). <- compacted row under Decision Ledger
+See [OQ-4](other.md#decision-ledger). <- whole ledger / older viewer
 ```
 
 A match outside a link is a finding, unless it is a definition site:
@@ -420,16 +417,16 @@ section references indexes each target once.
 
 > [!WARNING]
 > **A section number beside a filename cannot be resolved mechanically.** A
-> reference naming a document and then a number means *that document's*
+> reference naming a document and then a number means _that document's_
 > section, but the rule sees a link and a number with no way to know the number
 > belongs to the neighbor. A reference that names a neighboring file and then
-> links the number to *this* file's section of the same number passes every
+> links the number to _this_ file's section of the same number passes every
 > check and goes to the wrong place. The defense is a convention, not a rule:
 > put the document inside the link, so the number and its file travel together.
 >
 > ```markdown
-> [`other.md` §4](other.md#4-the-shape)     <- one link, one target
-> [`other.md`](other.md) §4                 <- ambiguous: whose §4?
+> [`other.md` §4](other.md#4-the-shape) <- one link, one target
+> [`other.md`](other.md) §4 <- ambiguous: whose §4?
 > ```
 
 ### `ref/unlinked-file`
@@ -544,21 +541,6 @@ contract. Each is a defect in the code, not a ruling, and fixing it is
 fixed, its entry goes and the section that describes the behavior changes with
 it.
 
-- **The checker accepts question anchors the page does not carry.** It counts
-  every well-formed id a question directive declares, wherever the directive
-  lands, so `link/dead-section-anchor` passes a `#OQ-…` fragment that navigates
-  nowhere in four cases: the directive's target cannot carry a question (a list
-  rather than a list item); the target is a raw-HTML element with its own `id`;
-  the target is a `$$` display-math block; and a directive run declares two
-  different ids, of which the page keeps only the last.
-- **The checker slugs a heading the page does not.** The checker's index slugs
-  every heading, while `rehype-slug` skips a heading that already carries a
-  question anchor and does not count it. So a question written as a heading
-  leaves a slug in the checker's set that the page lacks, every later repeated
-  heading's `-N` suffix is one off from the page's, and when the heading is
-  numbered `ref/unlinked-section` resolves its number to the missing slug: it
-  reports a section link to the question anchor, which works, and passes one to
-  the heading's slug, which is dead.
 - **A malformed percent escape fails the check run.** `ref/unlinked-section`
   and `ref/unlinked-file` percent-decode a link's path without a guard, so a
   path such as `bad%zz.md` makes the rule throw, where the `link/*` rules report
@@ -584,20 +566,20 @@ Ledger anchors were reverified on 2026-11-16; the unchanged settings retain the
 prior verification at `fced33d`. The prose above explains what each is for; this
 table is the only place most exact values are stated.
 
-| Value | Setting | Defined in |
-| :--- | :--- | :--- |
-| Question id grammar | `^OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+$` | `VANTAGE_OQ_ID` in `packages/vantage-md/src/vantageDirectives.ts` |
-| The id's data attribute | `data-vantage-oq-id` (hast `dataVantageOqId`) | `OQ_ID_PROPERTY` in `rehypeVantageDirectives.ts` and `rehypeVantageAnchors.ts`; admitted in `sanitizeSchema` |
-| The sanitizer's prefix for a hand-written `id` | `user-content-` | `rehype-sanitize`'s default schema |
-| Blocks a question anchor can land on | `p`, `h1`–`h6`, `li`, `blockquote`, `pre`, `table` | `VANTAGE_ANCHOR_TARGETS` in `vantageDirectives.ts` |
-| Id search in prose (`ref/unlinked-oq`) | `OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+`, unanchored | `OQ_REFERENCE` in `rules/references.ts` |
-| Section reference | `§[0-9]+(?:\.[0-9]+)*` | `SECTION_REFERENCE` in `rules/references.ts` |
-| A heading's number | `^([0-9]+(?:\.[0-9]+)*)[.)\s]` over the trimmed heading text | `indexDocument` in `core/slugs.ts` |
-| Path-shaped token | `^[\w./-]+\.[A-Za-z0-9]{1,6}$` | `PATH_SHAPED` in `rules/references.ts` |
-| Decision Ledger header | first header cell `ID`, any letter case | `ledgerIdCells` in `rules/references.ts` |
-| Automatic row-anchor scope | heading `Decision Ledger`, any letter case; valid exact first-column ID | `decisionLedgerRows` in `packages/vantage-md/src/planning/evidence.ts` |
-| Ledger carrier marker | `data-vantage-ledger="true"`, removed after promotion | `remarkDecisionLedgerAnchors.ts`, `rehypeVantageAnchors.ts`, `sanitizeSchema` |
-| Default severity of the five rules | `error` | `RULES` in `packages/vantage-check/src/rules/registry.ts` |
+| Value                                          | Setting                                                                 | Defined in                                                                                                   |
+| :--------------------------------------------- | :---------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
+| Question id grammar                            | `^OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+$`                                    | `VANTAGE_OQ_ID` in `packages/vantage-md/src/vantageDirectives.ts`                                            |
+| The id's data attribute                        | `data-vantage-oq-id` (hast `dataVantageOqId`)                           | `OQ_ID_PROPERTY` in `rehypeVantageDirectives.ts` and `rehypeVantageAnchors.ts`; admitted in `sanitizeSchema` |
+| The sanitizer's prefix for a hand-written `id` | `user-content-`                                                         | `rehype-sanitize`'s default schema                                                                           |
+| Blocks a question anchor can land on           | `p`, `h1`–`h6`, `li`, `blockquote`, `pre`, `table`                      | `VANTAGE_ANCHOR_TARGETS` in `vantageDirectives.ts`                                                           |
+| Id search in prose (`ref/unlinked-oq`)         | `OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+`, unanchored                          | `OQ_REFERENCE` in `rules/references.ts`                                                                      |
+| Section reference                              | `§[0-9]+(?:\.[0-9]+)*`                                                  | `SECTION_REFERENCE` in `rules/references.ts`                                                                 |
+| A heading's number                             | `^([0-9]+(?:\.[0-9]+)*)[.)\s]` over the trimmed heading text            | `indexDocument` in `core/slugs.ts`                                                                           |
+| Path-shaped token                              | `^[\w./-]+\.[A-Za-z0-9]{1,6}$`                                          | `PATH_SHAPED` in `rules/references.ts`                                                                       |
+| Decision Ledger header                         | first header cell `ID`, any letter case                                 | `ledgerIdCells` in `rules/references.ts`                                                                     |
+| Automatic row-anchor scope                     | heading `Decision Ledger`, any letter case; valid exact first-column ID | `decisionLedgerRows` in `packages/vantage-md/src/planning/evidence.ts`                                       |
+| Ledger carrier marker                          | `data-vantage-ledger="true"`, removed after promotion                   | `remarkDecisionLedgerAnchors.ts`, `rehypeVantageAnchors.ts`, `sanitizeSchema`                                |
+| Default severity of the five rules             | `error`                                                                 | `RULES` in `packages/vantage-check/src/rules/registry.ts`                                                    |
 
 ---
 
@@ -608,14 +590,14 @@ are the ones the replaced design used. They carry no prefix, and
 [`agent-cli.md`](agent-cli.md#why-its-this-way) gives the fourth to a different
 ruling of its own, so cite them with this document's path.
 
-| ID | Ruling | Date |
-| :--- | :--- | :--- |
-| OQ-1 | `ref/unlinked-section` resolves a section number to the target's heading that opens with it and reports a link with any other fragment; it is silent about where a link points when the target has no numbered headings ([`ref/unlinked-section`](#refunlinked-section)) | 2026-09-04 |
-| OQ-2 | No exemption list for generic manifest names: a `package.json` that resolves beside the document is a finding and gets linked. A list of "generic" names would be a second vocabulary maintained against nothing in particular, and in a repository that serves its own files a link to a manifest is useful. Revisit only if it hurts in a repository carrying more manifests than this one ([`ref/unlinked-file`](#refunlinked-file)) | 2026-09-04 |
-| OQ-3 | `ref/unlinked-file` compares the resolved link target with the resolved token, so a filename linked to a different file is a finding, not a pass ([`ref/unlinked-file`](#refunlinked-file)) | 2026-09-04 |
+| ID   | Ruling                                                                                                                                                                                                                                                                                                                                                                                                                                              | Date       |
+| :--- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- |
+| OQ-1 | `ref/unlinked-section` resolves a section number to the target's heading that opens with it and reports a link with any other fragment; it is silent about where a link points when the target has no numbered headings ([`ref/unlinked-section`](#refunlinked-section))                                                                                                                                                                            | 2026-09-04 |
+| OQ-2 | No exemption list for generic manifest names: a `package.json` that resolves beside the document is a finding and gets linked. A list of "generic" names would be a second vocabulary maintained against nothing in particular, and in a repository that serves its own files a link to a manifest is useful. Revisit only if it hurts in a repository carrying more manifests than this one ([`ref/unlinked-file`](#refunlinked-file))             | 2026-09-04 |
+| OQ-3 | `ref/unlinked-file` compares the resolved link target with the resolved token, so a filename linked to a different file is a finding, not a pass ([`ref/unlinked-file`](#refunlinked-file))                                                                                                                                                                                                                                                         | 2026-09-04 |
 | OQ-4 | **Updated by the owner on 2026-11-16; the original no-per-row-anchor ruling is superseded.** A compacted question keeps its exact ID anchor on its recognized Decision Ledger row without declaring a question or offering controls. Existing question-fragment links can survive compaction; ledger-heading links remain valid for general use and older viewers ([Ledger row anchors](#ledger-row-anchors), [`ref/unlinked-oq`](#refunlinked-oq)) | 2026-09-04 |
-| — | `ref/unlinked-file` resolves against the document's directory, never the repository root. Measured on this repository when the rule was built, root resolution turned every passing mention of a manifest in a deeply nested document into a demand to link one specific manifest out of the four in the workspace | 2026-09-04 |
-| — | A token starting with a slash is skipped before it is looked up: it was answered against the checker's filesystem, told a runbook its system files existed beside it, and offered a link that resolved nowhere ([`ref/unlinked-file`](#refunlinked-file)) | 2026-09-11 |
-| — | A **bare** token naming a file git ignores gets no finding. It is private to the machine holding it, so a committed document must read the same with and without it, and the demanded link would break for every other reader. An explicit link is still checked, and when git cannot answer the demand comes back ([`ref/unlinked-file`](#refunlinked-file)) | 2026-10-08 |
-| — | A question's title is recognized by its shape, a bold id and a colon, not by the ids the document declares. Keying off declared ids excused every mention of a locally declared id, including the references the rule exists to catch ([`ref/unlinked-oq`](#refunlinked-oq)) | 2026-09-04 |
-| — | The renderer stamps a malformed id rather than dropping it, and leaves refusing it to the sanitizer: dropping it would hide the mistake that naming is `vantage/oq-id-format`'s job ([The question anchor](#the-question-anchor)) | 2026-09-04 |
+| —    | `ref/unlinked-file` resolves against the document's directory, never the repository root. Measured on this repository when the rule was built, root resolution turned every passing mention of a manifest in a deeply nested document into a demand to link one specific manifest out of the four in the workspace                                                                                                                                  | 2026-09-04 |
+| —    | A token starting with a slash is skipped before it is looked up: it was answered against the checker's filesystem, told a runbook its system files existed beside it, and offered a link that resolved nowhere ([`ref/unlinked-file`](#refunlinked-file))                                                                                                                                                                                           | 2026-09-11 |
+| —    | A **bare** token naming a file git ignores gets no finding. It is private to the machine holding it, so a committed document must read the same with and without it, and the demanded link would break for every other reader. An explicit link is still checked, and when git cannot answer the demand comes back ([`ref/unlinked-file`](#refunlinked-file))                                                                                       | 2026-10-08 |
+| —    | A question's title is recognized by its shape, a bold id and a colon, not by the ids the document declares. Keying off declared ids excused every mention of a locally declared id, including the references the rule exists to catch ([`ref/unlinked-oq`](#refunlinked-oq))                                                                                                                                                                        | 2026-09-04 |
+| —    | The renderer stamps a malformed id rather than dropping it, and leaves refusing it to the sanitizer: dropping it would hide the mistake that naming is `vantage/oq-id-format`'s job ([The question anchor](#the-question-anchor))                                                                                                                                                                                                                   | 2026-09-04 |

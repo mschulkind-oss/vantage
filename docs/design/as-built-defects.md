@@ -19,11 +19,11 @@ summary: "Verifying seven designs against the code, to graduate them into refere
 [`repo-config.md`](../reference/repo-config.md) and
 [`serve-clones-directory.md`](../reference/serve-clones-directory.md). Each
 reference describes the behavior below as the code at `7fa8cbf` has it, in its
-*Known gaps* section, and links here. This document owns only the fixes and the
+_Known gaps_ section, and links here. This document owns only the fixes and the
 runs: what is wrong, the rule it breaks, and what proves it fixed.
 
 A **defect** here is behavior that breaks a rule the reference itself states (an
-invariant, a principle or a ruling in its *Why it's this way* table), so the
+invariant, a principle or a ruling in its _Why it's this way_ table), so the
 target behavior is already decided, and only the code is owed. Where a fix would
 change one of those rules instead, it is not a fix: write it up as a design
 question for the human.
@@ -33,7 +33,7 @@ question for the human.
 1. **A failing test first.** Write the test that reproduces the defect, watch it
    fail, then fix the code. Each entry below says what the test has to show.
 2. **The reference changes in the same commit.** The section that describes the
-   behavior is rewritten to describe the fixed behavior, its *Known gaps* entry
+   behavior is rewritten to describe the fixed behavior, its _Known gaps_ entry
    goes, and the reference is re-verified and stamped.
 3. **The entry here goes in the same commit.** When the last one goes, this
    document is retired with a `done` stage.
@@ -42,30 +42,6 @@ question for the human.
 
 ## The checker
 
-2. **The checker slugs a heading the page does not.** `rehype-slug` skips a
-   heading that already carries a question anchor and does not count it toward
-   the `-1`, `-2` suffixes; the checker's heading pass slugs it anyway. So after
-   a question written as a heading, every later repeated heading's slug is one
-   off from the page's, a link to the slug the page lacks passes, and
-   `ref/unlinked-section` resolves a numbered question heading to a slug the page
-   does not have. It breaks the invariant that the checker's anchors are the
-   page's ([`linked-references.md`](../reference/linked-references.md#invariants)).
-   Fixed when a document with a question heading `## Foo` and a second `## Foo`
-   gives the checker the page's slugs, `#foo` for the second. Described in
-   [`agent-cli.md` §11](../reference/agent-cli.md#11-known-gaps) and
-   [`linked-references.md`](../reference/linked-references.md#known-gaps).
-3. **The checker accepts question anchors the page does not carry.** It counts
-   every well-formed id a question directive declares, so
-   `link/dead-section-anchor` passes a `#OQ-…` fragment that goes nowhere in four
-   cases: the directive's target cannot carry a question (a list rather than a
-   list item); the target is a raw-HTML element with its own `id`; the target is
-   a `$$` display-math block; and a directive run declares two different ids, of
-   which the page keeps only the last. Same invariant as the previous entry.
-   Fixed when the checker resolves the id per directive run, last value across
-   the run, and counts it only when the run lands on a block that can carry the
-   anchor, has no `id` of its own and is not display math, with a test for each
-   of the four. Described in
-   [`linked-references.md`](../reference/linked-references.md#known-gaps).
 4. **A malformed percent escape ends a check.** `ref/unlinked-section` and
    `ref/unlinked-file` percent-decode a link's path with no guard, so a link
    whose path holds a malformed escape, such as `bad%zz.md`, makes the rule
@@ -115,7 +91,7 @@ question for the human.
     [`serve-clones-directory.md` §10](../reference/serve-clones-directory.md#10-known-gaps).
 11. **The server's help names a command most channels do not install.** The root
     command is named `vantage-md`, so `vantage --help` prints `vantage-md
-    [command]` in its usage lines and `vantage completion` writes completions for
+[command]` in its usage lines and `vantage completion` writes completions for
     `vantage-md`. Homebrew and `go install` install only `vantage`, which every
     channel installs
     ([`pypi-distribution.md` §6.2](../reference/pypi-distribution.md#62-vantage-is-the-command-vantage-md-is-an-alias)).
@@ -176,4 +152,4 @@ date and the commit run.
 - **A run passes:** the reference's `UNMEASURED:` clause for it becomes a
   `MEASURED:` one, with the date and the commit.
 - **A run fails:** that is a defect. Add it above, and to the reference's
-  *Known gaps*.
+  _Known gaps_.

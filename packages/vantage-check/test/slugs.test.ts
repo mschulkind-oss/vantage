@@ -68,6 +68,12 @@ describe("headingSlugs", () => {
       "a-2",
     ]);
   });
+
+  it("skips a heading that carries a question anchor and does not advance the repeat count", async () => {
+    const md = "<!-- vantage: question id=OQ-4 -->\n\n## Foo\n\n## Foo\n";
+    expect(headingSlugs(parseMarkdown(md))).toEqual(["foo"]);
+    expect(await renderedHeadingIds(md)).toEqual(["OQ-4", "foo"]);
+  });
 });
 
 describe("documentAnchors", () => {
@@ -212,5 +218,60 @@ describe("open question anchors", () => {
     const report = await checkTree(root);
 
     expect(ruleIds(report)).toEqual([]);
+  });
+
+  it("resolves a numbered question heading to its question anchor", async () => {
+    const root = makeTree({
+      "docs/index.md": `# Anchors\n\n${OQ}\n\n## 4. Foo\n\nSee [§4](#OQ-4).\n`,
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([]);
+  });
+
+  it("does not count an id whose directive lands on a list rather than a list item", async () => {
+    const root = makeTree({
+      "docs/index.md": `# Anchors\n\n${OQ}\n\n- Item\n\nSee [OQ-4](#OQ-4).\n`,
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toContain("link/dead-section-anchor");
+  });
+
+  it("does not count an id when the target is raw HTML with its own id", async () => {
+    const root = makeTree({
+      "docs/index.md": `# Anchors\n\n${OQ}\n\n<p id="custom">A question.</p>\n\nSee [OQ-4](#OQ-4).\n`,
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toContain("link/dead-section-anchor");
+  });
+
+  it("does not count an id whose directive lands on a display-math block", async () => {
+    const root = makeTree({
+      "docs/index.md": `# Anchors\n\n${OQ}\n\n$$\nx = 1\n$$\n\nSee [OQ-4](#OQ-4).\n`,
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toContain("link/dead-section-anchor");
+  });
+
+  it("resolves two ids in one directive run to the last value", async () => {
+    const root = makeTree({
+      "docs/index.md":
+        "# Anchors\n\n<!-- vantage: question id=OQ-1 -->\n<!-- vantage: question id=OQ-2 -->\n\nA question.\n\nSee [OQ-1](#OQ-1) and [OQ-2](#OQ-2).\n",
+    });
+
+    const report = await checkTree(root);
+
+    const dead = report.findings.filter(
+      (f) => f.rule === "link/dead-section-anchor",
+    );
+    expect(dead).toHaveLength(1);
+    expect(dead[0]?.message).toContain("#OQ-1");
   });
 });

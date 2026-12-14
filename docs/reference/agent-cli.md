@@ -3,7 +3,7 @@ title: "vantage-check — the agent-facing CLI, and how a check reaches its verd
 status: accepted
 stage: CURRENT
 verified: 2026-12-14
-verified_commit: 456048f
+verified_commit: 22e68bf
 covers:
   - packages/vantage-check/package.json
   - packages/vantage-check/scripts/build.ts
@@ -75,22 +75,22 @@ resolves in this repository. It is one self-contained executable per platform,
 it never talks to a server or the network, and the text Vantage hands an agent
 on every review turn tells it to run the checker before it delivers.
 
-| Component | Lives in |
-| :--- | :--- |
-| Entry point, argument parsing and dispatch, help text | `packages/vantage-check/src` (`main.ts`; `cli.ts`, with `parseArgs` and `run`; `help.ts`, with `USAGE`) |
-| Exit codes | `src/exit.ts` (`EXIT_OK`, `EXIT_FINDINGS`, `EXIT_USAGE`, `EXIT_ENVIRONMENT`) |
-| The `check` command and its exit policy | `src/commands/check.ts` (`checkCommand`, `exitCodeFor`) |
-| The `style-guide` command | `src/commands/styleGuide.ts` (`styleGuideCommand`) |
-| The guide itself | `packages/vantage-md/src/styleGuide.ts` (`STYLE_GUIDE`) |
-| One thread's run, and the only way a rule speaks | `src/core` (`checkFiles`, `Collector`, `Finding`, `EnvironmentFailure`) |
-| Reading files, parsing them, and answering questions about link targets | `src/core` (`discover`, `loadDocument`, `Workspace`, `indexDocument`) |
-| `.vantage.toml` and rule settings | `src/core` (`loadConfig`, `parseConfig`, `Settings`) |
-| Every rule and its default | `src/rules/registry.ts` (`RULES`) |
-| The link rules and the delegated rules | `src/rules` (`links.ts`, `frontmatter.ts`, `math.ts`, `mermaid.ts`, `render.ts`, `markdown.ts`) |
-| Text and JSON reports | `src/report` (`renderFindings`, `renderFailures`, `renderJson`) |
-| The single-file build | `packages/vantage-check/scripts/build.ts` |
-| The in-app guide | `frontend/src/components/StyleGuideModal.tsx` (`StyleGuideModal`) |
-| The pointer in the review payload | `frontend/src/stores/useReviewStore.ts` (`respondingInstructions`) |
+| Component                                                               | Lives in                                                                                                |
+| :---------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| Entry point, argument parsing and dispatch, help text                   | `packages/vantage-check/src` (`main.ts`; `cli.ts`, with `parseArgs` and `run`; `help.ts`, with `USAGE`) |
+| Exit codes                                                              | `src/exit.ts` (`EXIT_OK`, `EXIT_FINDINGS`, `EXIT_USAGE`, `EXIT_ENVIRONMENT`)                            |
+| The `check` command and its exit policy                                 | `src/commands/check.ts` (`checkCommand`, `exitCodeFor`)                                                 |
+| The `style-guide` command                                               | `src/commands/styleGuide.ts` (`styleGuideCommand`)                                                      |
+| The guide itself                                                        | `packages/vantage-md/src/styleGuide.ts` (`STYLE_GUIDE`)                                                 |
+| One thread's run, and the only way a rule speaks                        | `src/core` (`checkFiles`, `Collector`, `Finding`, `EnvironmentFailure`)                                 |
+| Reading files, parsing them, and answering questions about link targets | `src/core` (`discover`, `loadDocument`, `Workspace`, `indexDocument`)                                   |
+| `.vantage.toml` and rule settings                                       | `src/core` (`loadConfig`, `parseConfig`, `Settings`)                                                    |
+| Every rule and its default                                              | `src/rules/registry.ts` (`RULES`)                                                                       |
+| The link rules and the delegated rules                                  | `src/rules` (`links.ts`, `frontmatter.ts`, `math.ts`, `mermaid.ts`, `render.ts`, `markdown.ts`)         |
+| Text and JSON reports                                                   | `src/report` (`renderFindings`, `renderFailures`, `renderJson`)                                         |
+| The single-file build                                                   | `packages/vantage-check/scripts/build.ts`                                                               |
+| The in-app guide                                                        | `frontend/src/components/StyleGuideModal.tsx` (`StyleGuideModal`)                                       |
+| The pointer in the review payload                                       | `frontend/src/stores/useReviewStore.ts` (`respondingInstructions`)                                      |
 
 **Reads with:** the user guide's
 [`vantage-check.md`](../../userguide/guides/vantage-check.md) (the command as
@@ -130,8 +130,8 @@ from P4.
   command an agent cannot rely on.
 - **P2. Delegate every check a real tool already performs — and classify its
   failures.** We do not reimplement Markdown, Mermaid, or KaTeX parsing; we run
-  those projects' own parsers. But a delegate can fail because *our environment
-  is wrong* rather than because *the document is wrong*, and reporting the first
+  those projects' own parsers. But a delegate can fail because _our environment
+  is wrong_ rather than because _the document is wrong_, and reporting the first
   kind as a finding is the fastest way to destroy trust in the tool. See
   [§5.4](#54-mermaid-without-a-browser) — this is not hypothetical, it is
   measured.
@@ -171,8 +171,7 @@ These are what a change breaks by accident.
   which heading slugs a document exposes, and which question ids are anchors
   on the page
   ([§5.2](#52-the-link-rules-ours-because-only-the-filesystem-can-answer)).
-  Those are where drift can hide, and the second and third disagree with the
-  page today ([§11](#11-known-gaps)). The opt-in hygiene
+  The opt-in hygiene
   family parses with a plugin list of its own
   ([§5.3](#53-delegated-rules-and-how-each-classifies-a-throw)). The workspace
   hoists one `mermaid` and (through a root `overrides` entry in `package.json`)
@@ -199,19 +198,19 @@ These are what a change breaks by accident.
 ## 2. Terms
 
 Every term below is Vantage's own unless its row links elsewhere. The agent-cli
-design (2026-08-24), which this reference replaced, coined *delegate*; its text
+design (2026-08-24), which this reference replaced, coined _delegate_; its text
 is in git, and this is now where the term is defined.
 
-| Term | Means | Is not | Origin |
-| :--- | :--- | :--- | :--- |
-| **Finding** | A statement that a document is wrong: a rule id, a severity, a position and a message | a failure | the [glossary](../glossary.md#finding), which defines it |
-| **Failure** | A statement that a check could not run, so the document's status is unknown | a finding, or a usage error (exit `2`) | the [glossary](../glossary.md#failure) |
-| **Canary** | A document known to be valid that a delegate must accept before it may judge a real one | a test fixture | the [glossary](../glossary.md#canary) |
-| **Delegate** | A parser the checker runs to answer a question it does not answer itself: the viewer's frontmatter parser (over `yaml` and `smol-toml`), KaTeX, Mermaid, remark-lint, and the viewer's whole render pipeline | a rule the checker wrote, or a library it merely calls for plumbing | the agent-cli design |
-| **Rule family** | The part of a rule id before the slash, as in `link/*`; configuration can set a whole family at once ([§6](#6-configuration)) | a rule | Vantage's own |
-| **Review payload** | The Markdown Vantage copies to the clipboard when a reviewer hands comments to an agent: the comments, then the instructions for answering them ([Review Inbox](../../userguide/guides/review-inbox.md)) | the inbox file the agent writes back | Vantage's own |
-| **Workspace cache** | The per-run cache of answers about files other than the one being checked, one per thread | a cache between runs | [`check-performance.md`](check-performance.md#2-terms), which defines it |
-| **Project root** | The nearest directory holding `.git` or `.vantage.toml` | the directory a `--config` file sits in | [`planning-index.md` §13.1](planning-index.md#131-the-project-root), which defines it |
+| Term                | Means                                                                                                                                                                                                        | Is not                                                              | Origin                                                                                |
+| :------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------ | :------------------------------------------------------------------------------------ |
+| **Finding**         | A statement that a document is wrong: a rule id, a severity, a position and a message                                                                                                                        | a failure                                                           | the [glossary](../glossary.md#finding), which defines it                              |
+| **Failure**         | A statement that a check could not run, so the document's status is unknown                                                                                                                                  | a finding, or a usage error (exit `2`)                              | the [glossary](../glossary.md#failure)                                                |
+| **Canary**          | A document known to be valid that a delegate must accept before it may judge a real one                                                                                                                      | a test fixture                                                      | the [glossary](../glossary.md#canary)                                                 |
+| **Delegate**        | A parser the checker runs to answer a question it does not answer itself: the viewer's frontmatter parser (over `yaml` and `smol-toml`), KaTeX, Mermaid, remark-lint, and the viewer's whole render pipeline | a rule the checker wrote, or a library it merely calls for plumbing | the agent-cli design                                                                  |
+| **Rule family**     | The part of a rule id before the slash, as in `link/*`; configuration can set a whole family at once ([§6](#6-configuration))                                                                                | a rule                                                              | Vantage's own                                                                         |
+| **Review payload**  | The Markdown Vantage copies to the clipboard when a reviewer hands comments to an agent: the comments, then the instructions for answering them ([Review Inbox](../../userguide/guides/review-inbox.md))     | the inbox file the agent writes back                                | Vantage's own                                                                         |
+| **Workspace cache** | The per-run cache of answers about files other than the one being checked, one per thread                                                                                                                    | a cache between runs                                                | [`check-performance.md`](check-performance.md#2-terms), which defines it              |
+| **Project root**    | The nearest directory holding `.git` or `.vantage.toml`                                                                                                                                                      | the directory a `--config` file sits in                             | [`planning-index.md` §13.1](planning-index.md#131-the-project-root), which defines it |
 
 ## 3. Commands
 
@@ -294,7 +293,7 @@ excludes. A text it does not understand exits `2` before the scan, and a
 `path:` term that matches no path, with or without its `-`, exits `2` after
 it, with stdout empty. A word that matches nothing exits `0`: a search that
 finds nothing is an answer. The flag is a flag on purpose: a checker that
-predates it exits `2` with *unknown option*, where one that ignored an
+predates it exits `2` with _unknown option_, where one that ignored an
 environment variable would print the whole index to an agent that believes it
 filtered.
 
@@ -311,7 +310,7 @@ query, or put an address in front
 
 **The link ends with `space=<id>`, and that is the one file the checker
 writes.** A daemon names a project by its own rule, so the link names the
-checkout instead: by a *space id*, one random id per checkout that `--filter`
+checkout instead: by a _space id_, one random id per checkout that `--filter`
 makes in `<checkout>/.vantage/space` the first time it prints a link, and
 reuses after, and that the server reads for every project it serves. P1 holds,
 since the file is the channel: the checker asks no server, and the server
@@ -336,12 +335,12 @@ rule with its one-line summary, and a configuration example.
 The exit code is a contract: agents and CI branch on it, so its four values are
 stated here as well as in the Current values table.
 
-| Code | Meaning | An agent should |
-| :--- | :--- | :--- |
-| `0` | Nothing fails the run | deliver |
-| `1` | Findings fail the run | fix the document |
-| `2` | Bad arguments, a path that does not exist, a `.vantage.toml` that cannot be trusted, or a `target` newer than this checker | fix the invocation, or run the checker the refusal names; never edit `.vantage.toml` to quiet it |
-| `3` | A check could not run, so the result is unknown | treat it as unverified, never as clean |
+| Code | Meaning                                                                                                                    | An agent should                                                                                  |
+| :--- | :------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| `0`  | Nothing fails the run                                                                                                      | deliver                                                                                          |
+| `1`  | Findings fail the run                                                                                                      | fix the document                                                                                 |
+| `2`  | Bad arguments, a path that does not exist, a `.vantage.toml` that cannot be trusted, or a `target` newer than this checker | fix the invocation, or run the checker the refusal names; never edit `.vantage.toml` to quiet it |
+| `3`  | A check could not run, so the result is unknown                                                                            | treat it as unverified, never as clean                                                           |
 
 What fails the run: any error, and any warning when strict mode is on (the
 `--strict` flag or `strict = true`). The code a failing run exits with is `1`
@@ -462,14 +461,14 @@ Every rule has an id, a one-line summary and a default setting in one registry,
 which is also what `help` prints. The families split by who can answer the
 question, and the split is P2.
 
-| Family | The question | Whose answer |
-| :--- | :--- | :--- |
-| `link/*` | Does this link resolve in this repository, on disk? | Ours: no general tool knows this repository's layout or Vantage's routing ([§5.2](#52-the-link-rules-ours-because-only-the-filesystem-can-answer)) |
-| `ref/*` | Should this `OQ-` id, `§N` number or file name have been a link? | Ours ([`linked-references.md`](linked-references.md#the-ref-rules)) |
-| `frontmatter/*`, `katex/*`, `mermaid/*`, `render/*` | Does the viewer's parser accept this? | The delegate's, in its own words ([§5.3](#53-delegated-rules-and-how-each-classifies-a-throw)) |
-| `vantage/*` | Is Vantage's own markup well formed, when the renderer is silent about it by design? | Ours ([`inline-markup.md`](inline-markup.md)) |
-| `planning/*` | Do the planning facts agree with each other? | The planning index's ([`planning-index.md` §13.3](planning-index.md#133-the-planning-rules)) |
-| `markdown/*` | General Markdown hygiene | remark-lint's, off by default |
+| Family                                              | The question                                                                         | Whose answer                                                                                                                                       |
+| :-------------------------------------------------- | :----------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `link/*`                                            | Does this link resolve in this repository, on disk?                                  | Ours: no general tool knows this repository's layout or Vantage's routing ([§5.2](#52-the-link-rules-ours-because-only-the-filesystem-can-answer)) |
+| `ref/*`                                             | Should this `OQ-` id, `§N` number or file name have been a link?                     | Ours ([`linked-references.md`](linked-references.md#the-ref-rules))                                                                                |
+| `frontmatter/*`, `katex/*`, `mermaid/*`, `render/*` | Does the viewer's parser accept this?                                                | The delegate's, in its own words ([§5.3](#53-delegated-rules-and-how-each-classifies-a-throw))                                                     |
+| `vantage/*`                                         | Is Vantage's own markup well formed, when the renderer is silent about it by design? | Ours ([`inline-markup.md`](inline-markup.md))                                                                                                      |
+| `planning/*`                                        | Do the planning facts agree with each other?                                         | The planning index's ([`planning-index.md` §13.3](planning-index.md#133-the-planning-rules))                                                       |
+| `markdown/*`                                        | General Markdown hygiene                                                             | remark-lint's, off by default                                                                                                                      |
 
 A rule's default is the severity it speaks at when nothing configures it: an
 error when the parsed tree has settled that something is broken, a warning when
@@ -511,16 +510,13 @@ file:
   highlights the lines anyway: the link works, so it must not fail a run, but it
   is almost certainly a typo.
 - **A section anchor** in a Markdown target. Valid fragments are the heading
-  slugs; ids written by hand in raw HTML; and well-formed question ids, which
-  the renderer turns into anchors when the directive lands on a block that can
-  carry one. The checker counts every well-formed id a question directive
-  declares, wherever it lands, so in four cases it accepts a fragment the page
-  lacks ([§11](#11-known-gaps)). The checker computes the slugs in its own
-  pass over the parsed headings, with `github-slugger`, the slugger the
-  renderer's `rehype-slug` runs, over the same heading text in document order.
-  That pass slugs every heading, while `rehype-slug` skips a heading that
-  already carries a question's id, so the two disagree after a question
-  heading ([§11](#11-known-gaps)). A fragment matching none of them is
+  slugs; ids written by hand in raw HTML; and well-formed question ids, resolved
+  per directive run (last value wins) when the run lands on a block that can
+  carry one, has no `id` of its own and is not `$$` math. The checker computes
+  the slugs in its own pass over the parsed headings, with `github-slugger`,
+  the slugger the renderer's `rehype-slug` runs, over the same heading text in
+  document order, skipping any heading that already carries a question's id.
+  A fragment matching none of them is
   `link/dead-section-anchor`, with the nearest real anchor suggested.
   Hand-written ids count even though the sanitizer may rename them, because
   counting one can only hide a dead anchor, while not counting it would invent
@@ -542,8 +538,7 @@ or not. A fragment with no path is checked against the linking document itself.
 > a numeric suffix. The checker runs the renderer's slugger in one pass per
 > document precisely because a guessed slug is the one way to get
 > `link/dead-section-anchor` wrong. Running the same slugger is not enough on
-> its own: the pass also has to skip the headings `rehype-slug` skips, and
-> it does not ([§11](#11-known-gaps)).
+> its own: the pass also has to skip the headings `rehype-slug` skips.
 
 ### 5.3 Delegated rules, and how each classifies a throw
 
@@ -751,21 +746,21 @@ checker handed to other people's agents has to pass the tree it ships from.
 
 ## 9. Failure modes
 
-| Situation | What happens | Exit |
-| :--- | :--- | :--- |
-| No arguments | Help on stdout | `0` |
-| An unknown option; an option other than help or version in first position, where `check` is implied; arguments to `style-guide`; a command name as the first path after `check` | One message and the usage, on stderr | `2` |
-| A named path does not exist; a directory in the walk cannot be read | Each named on stderr; nothing is checked | `2` |
-| The run's `.vantage.toml` does not parse, holds a bad value for a known key, holds a top-level name inside one of the checker's tables, is too large, or is a directory; `--config` names nothing | One message naming the file | `2` |
-| Another project root's `.vantage.toml`, read for its `[planning]` table, has any of those problems | A `planning` failure for that root's files; the other checks go on | `3` |
-| A key or rule id the checker does not know | A warning on stderr; the key is ignored | unchanged |
-| The `target` of the run's file or of a checked file's project root names a newer release | A release build refuses, naming the release to run, before the rest of the configuration is read; a development build says it read the target and goes on | `2`, or unchanged |
-| A file cannot be read | A `document/read` failure for it; the other files are checked | `3` |
-| A delegate cannot load, or fails its canary | The rule judges no document: a failure against each document it would have checked | `3` |
-| KaTeX or Mermaid throws something other than its own parse error, or remark-lint throws at all | A failure, never a finding | `3` |
-| The render pipeline throws on a document after its canary rendered | A `render/pipeline` finding | `1` at its default severity |
-| An exception escapes the command | `internal error` and the stack on stderr | `3` |
-| The reader of stdout goes away | Later output is dropped | as computed |
+| Situation                                                                                                                                                                                         | What happens                                                                                                                                              | Exit                        |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------- |
+| No arguments                                                                                                                                                                                      | Help on stdout                                                                                                                                            | `0`                         |
+| An unknown option; an option other than help or version in first position, where `check` is implied; arguments to `style-guide`; a command name as the first path after `check`                   | One message and the usage, on stderr                                                                                                                      | `2`                         |
+| A named path does not exist; a directory in the walk cannot be read                                                                                                                               | Each named on stderr; nothing is checked                                                                                                                  | `2`                         |
+| The run's `.vantage.toml` does not parse, holds a bad value for a known key, holds a top-level name inside one of the checker's tables, is too large, or is a directory; `--config` names nothing | One message naming the file                                                                                                                               | `2`                         |
+| Another project root's `.vantage.toml`, read for its `[planning]` table, has any of those problems                                                                                                | A `planning` failure for that root's files; the other checks go on                                                                                        | `3`                         |
+| A key or rule id the checker does not know                                                                                                                                                        | A warning on stderr; the key is ignored                                                                                                                   | unchanged                   |
+| The `target` of the run's file or of a checked file's project root names a newer release                                                                                                          | A release build refuses, naming the release to run, before the rest of the configuration is read; a development build says it read the target and goes on | `2`, or unchanged           |
+| A file cannot be read                                                                                                                                                                             | A `document/read` failure for it; the other files are checked                                                                                             | `3`                         |
+| A delegate cannot load, or fails its canary                                                                                                                                                       | The rule judges no document: a failure against each document it would have checked                                                                        | `3`                         |
+| KaTeX or Mermaid throws something other than its own parse error, or remark-lint throws at all                                                                                                    | A failure, never a finding                                                                                                                                | `3`                         |
+| The render pipeline throws on a document after its canary rendered                                                                                                                                | A `render/pipeline` finding                                                                                                                               | `1` at its default severity |
+| An exception escapes the command                                                                                                                                                                  | `internal error` and the stack on stderr                                                                                                                  | `3`                         |
+| The reader of stdout goes away                                                                                                                                                                    | Later output is dropped                                                                                                                                   | as computed                 |
 
 ## 10. Non-goals
 
@@ -799,26 +794,9 @@ checker handed to other people's agents has to pass the tree it ships from.
 
 ## 11. Known gaps
 
-Where the checker's verdict and the rendered page disagree. The first two
-break invariants in [§1.2](#12-invariants), and fixing them is
-[`as-built-defects.md`](../design/as-built-defects.md)'s work; the third is the
-price of a deliberate choice. Each says how to reproduce it.
+Where the checker's verdict and the rendered page disagree, as the price of a
+deliberate choice.
 
-- **Slugs after a question heading.** A heading that a question directive
-  marks takes the question's id as its own, and `rehype-slug`
-  leaves any element that already has an id alone, so that heading gets no slug
-  and does not advance the slugger's count. The checker's pass slugs it anyway.
-  So when a question heading `## Foo` is followed by a second `## Foo`, the
-  viewer gives the second one `#foo` while the checker believes it is `#foo-1`,
-  and a link to `#foo-1` passes the check and goes nowhere in the viewer. The
-  error only ever runs this way: the checker misses a dead link, and never
-  reports a working one.
-- **Question anchors the page does not carry.** The checker counts every
-  well-formed id a question directive declares, while the page carries one only
-  where the directive lands on a block that can hold it. So a `#OQ-…` fragment
-  passes `link/dead-section-anchor` and goes nowhere in four cases, which
-  [`linked-references.md`](linked-references.md#known-gaps) lists. This error
-  also runs one way only.
 - **Hygiene and brackets in formulas.** With `markdown/hygiene` turned on,
   brackets inside a `$$...$$` formula, such as `a[0]`, are reported as
   `markdown/no-undefined-references`, because the family's processor leaves the
@@ -833,26 +811,26 @@ price of a deliberate choice. Each says how to reproduce it.
 Verified at `2714ee5`. The prose above explains what each of these is for; this
 table is the only place most of them are stated.
 
-| Value | Setting | Defined in |
-| :--- | :--- | :--- |
-| Exit codes | `0` nothing fails; `1` findings; `2` usage or config; `3` could not check | `EXIT_OK`, `EXIT_FINDINGS`, `EXIT_USAGE`, `EXIT_ENVIRONMENT` in `src/exit.ts` |
-| `[check]` keys | `strict`, default `false`; `exit-code`, default `1`, a whole number from `0` to `125`; the `[check.rules]` table | `DEFAULT_POLICY`, `parseConfig` in `src/core/config.ts` |
-| Top-level names refused inside a checker table | `theme`, `target`, `starred` | `viewerKeyAdvice` in `src/core/config.ts` |
-| Config file | `.vantage.toml`, at most 200 KiB (the server's own cap) | `CONFIG_FILENAME`, `MAX_CONFIG_BYTES` in `src/core/config.ts` |
-| Extensions a directory walk checks | `.md`, `.markdown` | `MARKDOWN_EXTENSIONS` in `src/core/discover.ts` |
-| Directories a walk skips | every name starting with `.`, and `node_modules` | `walk`, `SKIP_DIRECTORIES` in `src/core/discover.ts` |
-| Thread count | `--jobs` / `-j`; else `VANTAGE_CHECK_JOBS`; else `auto`, whose policy is [`check-performance.md`](check-performance.md#52-how-many-threads)'s | `JOBS_ENV`, `jobsFromEnv` in `src/commands/check.ts` |
-| Line-anchor forms | `#L42`, `#L42-L50`, `#L42-50` | `parseLineAnchor` in `packages/vantage-md/src/lineAnchor.ts` |
-| Fragment prefix never reported | `user-content-` | `checkFragment` in `src/rules/links.ts` |
-| KaTeX options | `throwOnError: true`, `strict: false` | `checkMath` in `src/rules/math.ts` |
-| `dompurify` methods stubbed for Mermaid | `addHook`, `removeHook`, `setConfig`, `clearConfig`; `sanitize` when missing | `ensureMermaid` in `src/rules/mermaid.ts` |
-| Alert labels hygiene accepts | `!NOTE`, `!TIP`, `!IMPORTANT`, `!WARNING`, `!CAUTION` | `ALERT_LABELS` in `src/rules/markdown.ts` |
-| The failure for an unreadable file | rule `document/read` | `checkFiles` in `src/core/runner.ts` |
-| The KaTeX each side runs | one hoisted `katex`, shared by the checker and `rehype-katex` via root `overrides` | `package.json`, `packages/vantage-check/test/deps.test.ts` |
-| The Mermaid each side runs | one hoisted `mermaid`, shared | `packages/vantage-check/test/deps.test.ts` |
-| Versions the headless Mermaid behavior was last measured against | `mermaid` 12.0.0 and `@mermaid-js/parser` 2.0.0, on 2026-10-01 | the workspace's `package-lock.json`; `npm ls mermaid` |
-| Build | `bun build --compile` of `src/main.ts` to `dist/vantage-check` | `packages/vantage-check/scripts/build.ts`; `just cli` |
-| Compile-time identity | `__VANTAGE_CHECK_VERSION__`, `__VANTAGE_CHECK_COMMIT__`; manifest placeholder `0.1.0` means a development build | `scripts/build.ts`, `MANIFEST_PLACEHOLDER` in `src/version.ts` |
+| Value                                                            | Setting                                                                                                                                       | Defined in                                                                    |
+| :--------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| Exit codes                                                       | `0` nothing fails; `1` findings; `2` usage or config; `3` could not check                                                                     | `EXIT_OK`, `EXIT_FINDINGS`, `EXIT_USAGE`, `EXIT_ENVIRONMENT` in `src/exit.ts` |
+| `[check]` keys                                                   | `strict`, default `false`; `exit-code`, default `1`, a whole number from `0` to `125`; the `[check.rules]` table                              | `DEFAULT_POLICY`, `parseConfig` in `src/core/config.ts`                       |
+| Top-level names refused inside a checker table                   | `theme`, `target`, `starred`                                                                                                                  | `viewerKeyAdvice` in `src/core/config.ts`                                     |
+| Config file                                                      | `.vantage.toml`, at most 200 KiB (the server's own cap)                                                                                       | `CONFIG_FILENAME`, `MAX_CONFIG_BYTES` in `src/core/config.ts`                 |
+| Extensions a directory walk checks                               | `.md`, `.markdown`                                                                                                                            | `MARKDOWN_EXTENSIONS` in `src/core/discover.ts`                               |
+| Directories a walk skips                                         | every name starting with `.`, and `node_modules`                                                                                              | `walk`, `SKIP_DIRECTORIES` in `src/core/discover.ts`                          |
+| Thread count                                                     | `--jobs` / `-j`; else `VANTAGE_CHECK_JOBS`; else `auto`, whose policy is [`check-performance.md`](check-performance.md#52-how-many-threads)'s | `JOBS_ENV`, `jobsFromEnv` in `src/commands/check.ts`                          |
+| Line-anchor forms                                                | `#L42`, `#L42-L50`, `#L42-50`                                                                                                                 | `parseLineAnchor` in `packages/vantage-md/src/lineAnchor.ts`                  |
+| Fragment prefix never reported                                   | `user-content-`                                                                                                                               | `checkFragment` in `src/rules/links.ts`                                       |
+| KaTeX options                                                    | `throwOnError: true`, `strict: false`                                                                                                         | `checkMath` in `src/rules/math.ts`                                            |
+| `dompurify` methods stubbed for Mermaid                          | `addHook`, `removeHook`, `setConfig`, `clearConfig`; `sanitize` when missing                                                                  | `ensureMermaid` in `src/rules/mermaid.ts`                                     |
+| Alert labels hygiene accepts                                     | `!NOTE`, `!TIP`, `!IMPORTANT`, `!WARNING`, `!CAUTION`                                                                                         | `ALERT_LABELS` in `src/rules/markdown.ts`                                     |
+| The failure for an unreadable file                               | rule `document/read`                                                                                                                          | `checkFiles` in `src/core/runner.ts`                                          |
+| The KaTeX each side runs                                         | one hoisted `katex`, shared by the checker and `rehype-katex` via root `overrides`                                                            | `package.json`, `packages/vantage-check/test/deps.test.ts`                    |
+| The Mermaid each side runs                                       | one hoisted `mermaid`, shared                                                                                                                 | `packages/vantage-check/test/deps.test.ts`                                    |
+| Versions the headless Mermaid behavior was last measured against | `mermaid` 12.0.0 and `@mermaid-js/parser` 2.0.0, on 2026-10-01                                                                                | the workspace's `package-lock.json`; `npm ls mermaid`                         |
+| Build                                                            | `bun build --compile` of `src/main.ts` to `dist/vantage-check`                                                                                | `packages/vantage-check/scripts/build.ts`; `just cli`                         |
+| Compile-time identity                                            | `__VANTAGE_CHECK_VERSION__`, `__VANTAGE_CHECK_COMMIT__`; manifest placeholder `0.1.0` means a development build                               | `scripts/build.ts`, `MANIFEST_PLACEHOLDER` in `src/version.ts`                |
 
 ---
 
@@ -867,20 +845,20 @@ prefix, and [`linked-references.md`](linked-references.md#why-its-this-way)
 gives the same id to a different ruling of its own, so cite these with this
 document's path.
 
-| ID | Ruling | Date |
-| :--- | :--- | :--- |
-| OQ-4 | No `reply` command wrapping the inbox protocol. The heredoc in the payload needs nothing but a shell, in the one flow that has no dependencies; a command would trade that for a hard dependency on the binary. Revisit only if the write race it would remove ever actually bites someone ([§10](#10-non-goals)) | 2026-08-24 |
-| OQ-5 | A `--fix`, if one is ever built, rewrites only what is mechanical and unambiguous, such as a leading slash. It never touches prose, never inserts frontmatter, and never rewrites a diagram: a fix that mangles a document is unrecoverable trust damage, and an agent can fix anything else once told what is wrong ([§10](#10-non-goals)) | 2026-08-24 |
-| OQ-6 | Errors fail the run; warnings fail it only in strict mode; the code a failing run exits with is configurable, and a run that could not check exits `3` whatever is configured ([§3.4](#34-exit-codes), [§6](#6-configuration)) | 2026-08-24 |
-| OQ-A1 | One compiled binary per platform, runtime inside, reached through `uvx` and the release archives. No `npx` entry point, beside the binary or instead of it: it is useless without Node, slower to start, and a second dependency story and failure mode for one tool ([§8](#8-one-binary-built-and-shipped)) | 2026-08-24 |
-| OQ-A2 | `vantage-md` on npm stays a pure library, and the CLI is an unpublished workspace sibling that imports its source ([§8](#8-one-binary-built-and-shipped)) | 2026-08-24 |
-| OQ-A3 | `.vantage.toml` at the repository root, never in `.vantage/`, which is transient and gitignored ([§6](#6-configuration)) | 2026-08-24 |
-| R2 | False positives cost the most: one bogus error and an agent stops running the checker. So the checker's own rules report only what the filesystem has settled and stay quiet where anything is ambiguous, and a delegate that cannot run is a failure, never a finding ([§1.2](#12-invariants)) | 2026-08-24 |
-| R3 | The Go binary never grows document checks. If it ever needs one, it runs `vantage-check` or does nothing; a Go implementation would drift from the renderer invisibly ([§1.2](#12-invariants)) | 2026-08-24 |
-| R5 | The binary's size was at risk if checking Mermaid needed a DOM in the binary. It does not: stubbing `dompurify`'s methods and parsing a canary is enough for every diagram in this repository's own documents, which the gate checks, so no DOM emulation ships, and most of the binary is the runtime ([§5.4](#54-mermaid-without-a-browser), [§8](#8-one-binary-built-and-shipped)) | 2026-08-31 |
-| R6 | Version skew between an agent's checker and a reader's viewer is owned by [`checker-version-skew.md`](../design/checker-version-skew.md): checks describe the notation, and a release never gives existing notation a new meaning | 2026-09-30 |
-| R7 | "The CLI could also…" is how a checker becomes a second product. Every proposed command justifies itself against P1, and the non-goals are the defense ([§10](#10-non-goals)) | 2026-08-24 |
-| — | The command is `check`, not `lint`, because most of what it does is run other projects' validators and collate their answers ([§5.1](#51-families-and-who-owns-each)) | 2026-08-24 |
-| — | A tool, not an agent skill or prompt file. A prompt can state the conventions, and `style-guide` serves them, but only a program can check a `#L400` anchor against a 200-line file ([§3.2](#32-style-guide)) | 2026-08-24 |
-| — | Mermaid is checked through the full `mermaid` package with stubbed `dompurify` methods and a canary, not through `@mermaid-js/parser`, which knows no flowchart, and not through a DOM emulation shipped in the binary ([§5.4](#54-mermaid-without-a-browser)) | 2026-08-31 |
-| — | The binary is built with `bun build --compile`, not Node's single-executable applications, because bun cross-compiles every platform from one host ([§8](#8-one-binary-built-and-shipped)) | 2026-08-24 |
+| ID    | Ruling                                                                                                                                                                                                                                                                                                                                                                                | Date       |
+| :---- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------- |
+| OQ-4  | No `reply` command wrapping the inbox protocol. The heredoc in the payload needs nothing but a shell, in the one flow that has no dependencies; a command would trade that for a hard dependency on the binary. Revisit only if the write race it would remove ever actually bites someone ([§10](#10-non-goals))                                                                     | 2026-08-24 |
+| OQ-5  | A `--fix`, if one is ever built, rewrites only what is mechanical and unambiguous, such as a leading slash. It never touches prose, never inserts frontmatter, and never rewrites a diagram: a fix that mangles a document is unrecoverable trust damage, and an agent can fix anything else once told what is wrong ([§10](#10-non-goals))                                           | 2026-08-24 |
+| OQ-6  | Errors fail the run; warnings fail it only in strict mode; the code a failing run exits with is configurable, and a run that could not check exits `3` whatever is configured ([§3.4](#34-exit-codes), [§6](#6-configuration))                                                                                                                                                        | 2026-08-24 |
+| OQ-A1 | One compiled binary per platform, runtime inside, reached through `uvx` and the release archives. No `npx` entry point, beside the binary or instead of it: it is useless without Node, slower to start, and a second dependency story and failure mode for one tool ([§8](#8-one-binary-built-and-shipped))                                                                          | 2026-08-24 |
+| OQ-A2 | `vantage-md` on npm stays a pure library, and the CLI is an unpublished workspace sibling that imports its source ([§8](#8-one-binary-built-and-shipped))                                                                                                                                                                                                                             | 2026-08-24 |
+| OQ-A3 | `.vantage.toml` at the repository root, never in `.vantage/`, which is transient and gitignored ([§6](#6-configuration))                                                                                                                                                                                                                                                              | 2026-08-24 |
+| R2    | False positives cost the most: one bogus error and an agent stops running the checker. So the checker's own rules report only what the filesystem has settled and stay quiet where anything is ambiguous, and a delegate that cannot run is a failure, never a finding ([§1.2](#12-invariants))                                                                                       | 2026-08-24 |
+| R3    | The Go binary never grows document checks. If it ever needs one, it runs `vantage-check` or does nothing; a Go implementation would drift from the renderer invisibly ([§1.2](#12-invariants))                                                                                                                                                                                        | 2026-08-24 |
+| R5    | The binary's size was at risk if checking Mermaid needed a DOM in the binary. It does not: stubbing `dompurify`'s methods and parsing a canary is enough for every diagram in this repository's own documents, which the gate checks, so no DOM emulation ships, and most of the binary is the runtime ([§5.4](#54-mermaid-without-a-browser), [§8](#8-one-binary-built-and-shipped)) | 2026-08-31 |
+| R6    | Version skew between an agent's checker and a reader's viewer is owned by [`checker-version-skew.md`](../design/checker-version-skew.md): checks describe the notation, and a release never gives existing notation a new meaning                                                                                                                                                     | 2026-09-30 |
+| R7    | "The CLI could also…" is how a checker becomes a second product. Every proposed command justifies itself against P1, and the non-goals are the defense ([§10](#10-non-goals))                                                                                                                                                                                                         | 2026-08-24 |
+| —     | The command is `check`, not `lint`, because most of what it does is run other projects' validators and collate their answers ([§5.1](#51-families-and-who-owns-each))                                                                                                                                                                                                                 | 2026-08-24 |
+| —     | A tool, not an agent skill or prompt file. A prompt can state the conventions, and `style-guide` serves them, but only a program can check a `#L400` anchor against a 200-line file ([§3.2](#32-style-guide))                                                                                                                                                                         | 2026-08-24 |
+| —     | Mermaid is checked through the full `mermaid` package with stubbed `dompurify` methods and a canary, not through `@mermaid-js/parser`, which knows no flowchart, and not through a DOM emulation shipped in the binary ([§5.4](#54-mermaid-without-a-browser))                                                                                                                        | 2026-08-31 |
+| —     | The binary is built with `bun build --compile`, not Node's single-executable applications, because bun cross-compiles every platform from one host ([§8](#8-one-binary-built-and-shipped))                                                                                                                                                                                            | 2026-08-24 |
