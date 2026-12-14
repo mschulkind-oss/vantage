@@ -7,7 +7,7 @@ next: "Rule OQ-B1, OQ-B2, OQ-B3, and OQ-B5 — the generator surface and payload
 tags: [agents, cli, onboarding, review, packaging]
 summary: "Vantage cannot initiate contact with an agent. The review payload is not a late channel — it is the first channel, and today it spends its one shot on a fix for the document already written. It should also install the conventions where the next document will see them."
 design-audit:
-  content-sha256: "39c922ffb0216087cce8f20a3a5730c5587b4631757927fdd1f33207f8633f65"
+  content-sha256: "0c364c13bee5d8878abd60353272b2c633a2c84ae1267baa8c39b1cabd9b6419"
   open-oqs:
     - OQ-B1
     - OQ-B2
@@ -47,7 +47,7 @@ reframing everything else follows from.
 extends and its **P1**–**P3**),
 [`pypi-distribution.md`](../reference/pypi-distribution.md) (how `vantage-check`
 ships on PyPI and how its wheel is built),
-[`checker-version-skew.md`](checker-version-skew.md) (how `VANTAGE_VIEWER` rides
+[`checker-version-skew.md`](../reference/checker-version-skew.md) (how `VANTAGE_VIEWER` rides
 in the payload), [`review-state-architecture.md`](review-state-architecture.md)
 (why the payload exists), and the user-facing
 [`userguide/guides/vantage-check.md`](../../userguide/guides/vantage-check.md)
@@ -220,7 +220,7 @@ document and the build, so the builder is readable and every agent briefed by
 one viewer demonstrably saw the same text. The build's part is the viewer's own
 release, which a release viewer puts in front of the checker command as
 `VANTAGE_VIEWER=<its release>`
-([`checker-version-skew.md` §5](checker-version-skew.md#5-the-viewers-version-in-the-review-payload)):
+([`checker-version-skew.md` §5](../reference/checker-version-skew.md#5-the-viewers-version-in-the-review-payload)):
 a constant of the build, which probes no state of the document or the agent. A
 conditional payload has variants, and *"why didn't it get the line?"* becomes
 unanswerable after the fact, because the state that decided it is already gone.
@@ -469,7 +469,7 @@ remaining work, once the open questions below are ruled:
 | — | Designer decision (owner may overturn): build the generator as a subcommand of `vantage-check`, not a second PyPI distribution or a second entrypoint | 2026-08-31 | [§5.3](#53-why-a-second-entrypoint-is-expensive-and-a-subcommand-is-free) | — |
 | OQ-B4 | Settled by release `v0.5.4` (recorded by designer; owner may overturn): register and publish the CLI on PyPI under `vantage-check` (see [`pypi-distribution.md` §7](../reference/pypi-distribution.md#7-two-pypi-projects-at-one-version)) | 2026-09-01 | [§5.1](#51-where-the-packaging-stands) | ✅ |
 | OQ-B6 | Designer decision (owner may overturn): no schema version, token, or conditionality in the payload — the state it would probe is unobservable, and [`inline-markup.md`](../reference/inline-markup.md) **D3** forbids version negotiation | 2026-09-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** | ✅ |
-| — | Designer decision from [OQ-VS1](checker-version-skew.md#decision-ledger) B (owner may overturn): [OQ-B6](#decision-ledger) amended so the payload is a pure function of the document *and the build*, with a release viewer's own release riding in front of the checker command as `VANTAGE_VIEWER` ([`checker-version-skew.md` §5](checker-version-skew.md#5-the-viewers-version-in-the-review-payload)) | 2026-10-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** | ✅ |
+| — | Designer decision from [OQ-VS1](../reference/checker-version-skew.md#why-its-this-way) B (owner may overturn): [OQ-B6](#decision-ledger) amended so the payload is a pure function of the document *and the build*, with a release viewer's own release riding in front of the checker command as `VANTAGE_VIEWER` ([`checker-version-skew.md` §5](../reference/checker-version-skew.md#5-the-viewers-version-in-the-review-payload)) | 2026-10-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** | ✅ |
 | OQ-B7 | Designer decision from [OQ-P2](../reference/pypi-distribution.md#why-its-this-way) (owner may overturn): separate PyPI distributions for server (`vantage-md`) and CLI (`vantage-check`), moved to and settled in [`pypi-distribution.md` §7](../reference/pypi-distribution.md#7-two-pypi-projects-at-one-version) | 2026-09-01 | [§5.1](#51-where-the-packaging-stands) | ✅ |
 
 ## Open Questions

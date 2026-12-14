@@ -1607,7 +1607,7 @@ function shellWord(word: string): string {
  *
  * A release viewer puts `VANTAGE_VIEWER=<its release>` in front of it, so the
  * checker that runs knows which release the reader's viewer renders with
- * (docs/design/checker-version-skew.md §5). No 0.8.0 checker reads the
+ * (docs/reference/checker-version-skew.md §5). No 0.8.0 checker reads the
  * variable; it is here because a payload is frozen into every viewer that
  * ships it, so a later checker that can write for an older viewer would have
  * nothing to read from one that shipped without it. An environment variable,
@@ -1709,7 +1709,7 @@ function respondingInstructions(
     //
     // Exit 2 is named because the checker did run there: a configuration error,
     // or a refusal from a checker older than the repository's `target`
-    // (docs/design/checker-version-skew.md §5). An agent told only "fix what it
+    // (docs/reference/checker-version-skew.md §5). An agent told only "fix what it
     // reports" would otherwise "fix" a refusal by editing `.vantage.toml`, and
     // this sentence is frozen into every viewer that ships it, so it is here
     // before any release relies on a refusal.

@@ -1,6 +1,6 @@
 # Roadmap
 
-**Updated:** 2026-12-12
+**Updated:** 2026-12-14
 
 The order is the one thing this file holds that no other document can. Each entry is a link and the reason it sits where it does. What the linked document owns, its status, its stage and its open questions, is not copied here: Vantage shows it in a badge beside the link, and on GitHub it is one click away in that document's frontmatter. Prose beneath an entry holds only what has no other home. What a link here routes, and how `vantage-check index` finds the questions this file misses: [Planning Documents](userguide/guides/planning.md#the-roadmap).
 
@@ -10,13 +10,11 @@ The order is the one thing this file holds that no other document can. Each entr
 
 Ship 0.8.0 with forward-compatible notation, real scale measurements, and reliable planning question and answer state.
 
-1. [Forward-compatible notation for 0.8.0](docs/design/checker-version-skew.md), next, because 0.8.0 is tagged next and the author's agent instructions outside this repository still teach the old question names until [their owner updates them](docs/design/checker-version-skew-plan.md#hand-off-agent-instructions-outside-this-repository). Once the tag is out, the design graduates into a reference.
+1. [Measuring the planning index at scale](docs/design/planning-index-measurement.md), ahead of the rest, because 0.8.0 is the first release to carry the index and it has not been measured at scale.
 
-2. [Measuring the planning index at scale](docs/design/planning-index-measurement.md), ahead of the rest, because 0.8.0 is the first release to carry the index and it has not been measured at scale.
+2. [Remaining planning reader-state handling](docs/design/planning-question-state.md), ahead of broader refresh changes, because a reader must know whether the answer and the text on screen concern the same decision.
 
-3. [Remaining planning reader-state handling](docs/design/planning-question-state.md), ahead of broader refresh changes, because a reader must know whether the answer and the text on screen concern the same decision.
-
-4. [Document evidence for recorded answers](docs/design/answer-publication.md#OQ-AP1), before changing how an agent reply affects what the user owes, because an acknowledgment can currently turn an already-given answer back into work owed by the user. Ownership repairs and explicit review actions do not choose that reply-outcome contract.
+3. [Document evidence for recorded answers](docs/design/answer-publication.md#OQ-AP1), before changing how an agent reply affects what the user owes, because an acknowledgment can currently turn an already-given answer back into work owed by the user. Ownership repairs and explicit review actions do not choose that reply-outcome contract.
 
 ---
 

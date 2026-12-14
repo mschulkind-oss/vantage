@@ -238,7 +238,7 @@ describe("agent requests", () => {
   it("names a release viewer's release in its checker command, and only then", () => {
     // A request is text an agent acts on, frozen into the viewer that ships
     // it, so a release viewer names itself as the review payload does
-    // (docs/design/checker-version-skew.md §5); the CLI and a development
+    // (docs/reference/checker-version-skew.md §5); the CLI and a development
     // build name none, and stay byte-identical.
     const sections = derivePlanningSections(index);
     const last = (viewer?: string) =>

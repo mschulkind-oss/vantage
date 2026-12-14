@@ -206,7 +206,7 @@ jobs:
 
       # VANTAGE_RELEASE bakes the release into the bundle, and the review
       # payload names it as VANTAGE_VIEWER=<version> in front of its checker
-      # command (docs/design/checker-version-skew.md §5). Without it the
+      # command (docs/reference/checker-version-skew.md §5). Without it the
       # bundle is a development build and the payload names no release.
       - name: Build and bundle the frontend
         run: |

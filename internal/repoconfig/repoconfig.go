@@ -17,7 +17,7 @@
 // one fixture (testdata/planning-config.json) holds the two to the same answer
 // for every value, so a value one of them would refuse is refused by both. A key
 // one of them does not know is ignored with a warning by both, since it may be a
-// newer release's (docs/design/checker-version-skew.md, OQ-VS5), and
+// newer release's (docs/reference/checker-version-skew.md, OQ-VS5), and
 // testdata/version-skew-config.json pins each reader's answer to it.
 //
 // # The nesting trap
@@ -437,7 +437,7 @@ func (s Settings) IsZero() bool {
 // than none.
 //
 // An unknown key inside one of the server's tables is the exception, and is
-// ignored with a warning (OQ-VS5, docs/design/checker-version-skew.md §3.3). To a
+// ignored with a warning (OQ-VS5, docs/reference/checker-version-skew.md §3.3). To a
 // server older than the key, every key a later release adds looks exactly like a
 // typo, and refusing the file over it would make every newer `[planning]` key a
 // breaking change for every older server, its stars and theme included. The
@@ -492,7 +492,7 @@ var tableKeys = map[string]string{
 
 // unknownKeyWarning is what the server says about a key it ignores in one of
 // its tables: what it did, which release it is, and the two-branch advice
-// vantage-check gives for a key it does not know (docs/design/checker-version-skew.md
+// vantage-check gives for a key it does not know (docs/reference/checker-version-skew.md
 // §6.2). A newer key is kept, because the release it came from reads it; a typo
 // is fixed.
 func unknownKeyWarning(name toml.Key) string {
@@ -502,7 +502,7 @@ func unknownKeyWarning(name toml.Key) string {
 
 // serverName is this server, named mid-sentence: `Vantage 0.8.0`, or `this
 // development build of Vantage`, which names no release because it is at or
-// ahead of every one (docs/design/checker-version-skew.md §4.2).
+// ahead of every one (docs/reference/checker-version-skew.md §4.2).
 func serverName(release string) string {
 	if release == "" {
 		return "this development build of Vantage"
@@ -546,7 +546,7 @@ func misplaced(name string) string {
 //
 // The other top-level scalar, `target`, is the checker's: the oldest Vantage
 // release the repository's readers use, which a checker older than it refuses
-// to run under (docs/design/checker-version-skew.md §4). The server reserves
+// to run under (docs/reference/checker-version-skew.md §4). The server reserves
 // nothing for it and reads nothing from it, so it steps over the key, in any
 // form, as it does over any top-level name it does not claim. A `target`
 // written below `[starred]` or `[planning]` lands inside that table, where it is

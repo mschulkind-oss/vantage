@@ -75,7 +75,7 @@ frontend.
 
 **Reads with:** [`agent-cli.md`](agent-cli.md) (the CLI being
 distributed, and [why it is one compiled binary](agent-cli.md#8-one-binary-built-and-shipped)),
-[`checker-version-skew.md`](../design/checker-version-skew.md) (which checker
+[`checker-version-skew.md`](checker-version-skew.md) (which checker
 release an agent actually runs), and [`AGENTS.md`](../../AGENTS.md#releases)
 (how a trusted-publishing failure reads, and the release-notes rule). For
 readers rather than maintainers: [Getting Started](../../userguide/getting-started.md)
@@ -179,7 +179,7 @@ for one-shot tools, and here it starts a process that serves until killed.
 run `uvx vantage-check`, which needs no toolchain beyond `uv` and caches the
 wheel for its platform. Bare `uvx` runs the newest release, so the CLI an agent
 runs matches a given viewer's version only when it is pinned
-([`checker-version-skew.md` §2.1](../design/checker-version-skew.md#21-how-an-agent-gets-its-checker)).
+([`checker-version-skew.md` §2.1](checker-version-skew.md#21-how-an-agent-gets-its-checker)).
 
 > [!NOTE]
 > **PyPI's `vantage`, with no suffix, is someone else's project**, an unrelated

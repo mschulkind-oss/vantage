@@ -3,7 +3,7 @@
  *
  * The review payload names it, as `VANTAGE_VIEWER=X.Y.Z` in front of the
  * checker command, so that a later checker can write for the release the
- * reader's viewer actually runs (docs/design/checker-version-skew.md §5). It
+ * reader's viewer actually runs (docs/reference/checker-version-skew.md §5). It
  * is read from the bundle rather than asked of the server because it has to be
  * the release of the code in this tab, which is the code rendering the
  * document, even in a tab left open across an upgrade.

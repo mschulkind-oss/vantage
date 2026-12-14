@@ -42,7 +42,7 @@ func Version() string {
 // `go install …@v0.8.0` build reports the module version "v0.8.0". Everything
 // else is a development build: `just build` and `just deploy` stamp no version,
 // so they report a Go pseudo-version or "dev", and a pre-release is no release
-// either (docs/design/checker-version-skew.md §4.2). A development build is at
+// either (docs/reference/checker-version-skew.md §4.2). A development build is at
 // or ahead of every release, so a caller that would name a release names none.
 func Release() string { return releaseOf(Version()) }
 

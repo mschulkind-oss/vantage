@@ -15,7 +15,7 @@ import {
 import { makeTree } from "./helpers.js";
 
 /**
- * How a build names itself (`docs/design/checker-version-skew.md` §4.2, §6).
+ * How a build names itself (`docs/reference/checker-version-skew.md` §4.2, §6).
  *
  * Only the release workflow knows a release: publish.yml stamps the tag into
  * package.json and build.ts inlines it. Every other build carries the

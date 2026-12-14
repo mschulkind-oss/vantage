@@ -82,7 +82,7 @@ describe("vantage/frontmatter-value", () => {
   });
 
   it("gives the two branches every unknown value gets: a typo, or a newer Vantage's", async () => {
-    // docs/design/checker-version-skew.md §6.2: these strings are frozen into
+    // docs/reference/checker-version-skew.md §6.2: these strings are frozen into
     // 0.8.0's checker, and a value a later release adds must not read as one
     // to delete.
     const findings = await findingsFor("vantage:", "  status-chip: archived");

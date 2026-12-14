@@ -6,7 +6,7 @@
  * inlines what the manifest says. Every other build — `just cli`, `npm run
  * build`, a checkout run from source — has only the manifest's placeholder,
  * which is not a release, so it is a **development build** and says so wherever
- * a version would be printed (`docs/design/checker-version-skew.md` §4.2).
+ * a version would be printed (`docs/reference/checker-version-skew.md` §4.2).
  * Printing the placeholder instead made a local build claim to be 0.1.0, a
  * release older than every feature it checks.
  *

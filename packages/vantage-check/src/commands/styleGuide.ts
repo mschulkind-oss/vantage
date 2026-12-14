@@ -16,7 +16,7 @@ import { COMMIT, DEVELOPMENT_BUILD, RELEASE, knownCommit } from "../version.js";
 
 /**
  * The line `style-guide` prints above the guide, naming the release whose
- * conventions follow (`docs/design/checker-version-skew.md` §6.1).
+ * conventions follow (`docs/reference/checker-version-skew.md` §6.1).
  *
  * An agent's checker is whichever release it fetched last, not the one its
  * readers' viewer runs, so a guide that does not say which release it describes

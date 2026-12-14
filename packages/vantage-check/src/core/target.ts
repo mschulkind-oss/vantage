@@ -15,7 +15,7 @@ import { RELEASE, checkerName } from "../version.js";
 
 /**
  * What this release does with a repository's `target`
- * (`docs/design/checker-version-skew.md` §4): the key is reserved now, so that
+ * (`docs/reference/checker-version-skew.md` §4): the key is reserved now, so that
  * a later release which some repositories need a newer checker for can count
  * on every checker from this one on to refuse them, rather than to check them
  * under rules it predates. A checker cannot learn that later; the one that
@@ -152,7 +152,7 @@ export function checkTargetPaths(
  * - **otherwise, the root's own file,** the one the server reads for that
  *   project. Never one that `[check]`'s upward walk found further up, which can
  *   belong to a parent directory or to another repository in the run
- *   (`docs/design/checker-version-skew.md` §12);
+ *   (`docs/reference/checker-version-skew.md` §4.3);
  * - **for a document with no root, none.** No `.vantage.toml` is above it, or
  *   that file would make a root, so the run's config can only have come from
  *   another path's walk, and the result would turn on the order of the paths.

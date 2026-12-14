@@ -100,7 +100,7 @@ across threads, and why the worker is this program's own entry point),
 [`linked-references.md`](linked-references.md) (the `ref/*` rules),
 [`inline-markup.md`](inline-markup.md) (the directives the `vantage/*` rules
 check), [`planning-index.md`](planning-index.md) (`index` and the `planning/*`
-rules), [`checker-version-skew.md`](../design/checker-version-skew.md) (what a
+rules), [`checker-version-skew.md`](checker-version-skew.md) (what a
 release's checker does with readers on an older viewer, and the `target` key),
 [`pypi-distribution.md`](pypi-distribution.md) (how the binary
 reaches PyPI, the release archives and Homebrew), and
@@ -267,7 +267,7 @@ conventions follow, or saying that a development build's may be newer than any
 release. Everything after that line is the guide, byte for byte. The line, and
 the one thing the command reads (the `target` in the project root's
 `.vantage.toml`, which makes a checker too old for the repository refuse), are
-[`checker-version-skew.md`](../design/checker-version-skew.md)'s.
+[`checker-version-skew.md`](checker-version-skew.md)'s.
 
 ### 3.3 `index`, `version` and `help`
 
@@ -420,7 +420,7 @@ flowchart TD
    refuses the whole run before the rest of the configuration is read. Unknown
    keys become warnings on stderr. A root's own target before 0.8 also changes
    what step 5 reports for that root's files
-   ([`checker-version-skew.md` §4.3](../design/checker-version-skew.md#43-a-target-the-checker-meets)).
+   ([`checker-version-skew.md` §4.3](checker-version-skew.md#43-a-target-the-checker-meets)).
 3. **Check each file.** A file is read once and parsed once, with the viewer's
    remark plugins and the viewer's frontmatter parser, and every rule reads that
    one tree. The few other parses, of a whole file or a slice of one, are
@@ -638,7 +638,7 @@ A `check` run reads the file in two ways:
   spans repositories refuses for any of them that needs a newer checker, and
   so that one before 0.8 changes what is reported about that project's
   questions
-  ([`checker-version-skew.md`](../design/checker-version-skew.md#43-a-target-the-checker-meets)); and for
+  ([`checker-version-skew.md`](checker-version-skew.md#43-a-target-the-checker-meets)); and for
   its `[planning]` table, which is the planning index's
   ([`planning-index.md` §14](planning-index.md#14-configuration)). `--config`
   and `--no-config` replace those reads with the one file they chose, or with
@@ -666,7 +666,7 @@ targets are read before the rest of the configuration.
 A key or rule id the checker does not know is a warning on stderr and is
 ignored, because to an older checker every key a newer release adds looks
 exactly like a typo
-([`checker-version-skew.md`](../design/checker-version-skew.md)). One kind of
+([`checker-version-skew.md`](checker-version-skew.md)). One kind of
 unknown name is an error instead: one of the file's own top-level names
 (`theme`, `target`, or the server's `[starred]` table) written inside one of
 the checker's tables, as a key, a rule id, or a key in a rule's table. TOML
@@ -856,7 +856,7 @@ document's path.
 | R2    | False positives cost the most: one bogus error and an agent stops running the checker. So the checker's own rules report only what the filesystem has settled and stay quiet where anything is ambiguous, and a delegate that cannot run is a failure, never a finding ([§1.2](#12-invariants))                                                                                       | 2026-08-24 |
 | R3    | The Go binary never grows document checks. If it ever needs one, it runs `vantage-check` or does nothing; a Go implementation would drift from the renderer invisibly ([§1.2](#12-invariants))                                                                                                                                                                                        | 2026-08-24 |
 | R5    | The binary's size was at risk if checking Mermaid needed a DOM in the binary. It does not: stubbing `dompurify`'s methods and parsing a canary is enough for every diagram in this repository's own documents, which the gate checks, so no DOM emulation ships, and most of the binary is the runtime ([§5.4](#54-mermaid-without-a-browser), [§8](#8-one-binary-built-and-shipped)) | 2026-08-31 |
-| R6    | Version skew between an agent's checker and a reader's viewer is owned by [`checker-version-skew.md`](../design/checker-version-skew.md): checks describe the notation, and a release never gives existing notation a new meaning                                                                                                                                                     | 2026-09-30 |
+| R6    | Version skew between an agent's checker and a reader's viewer is owned by [`checker-version-skew.md`](checker-version-skew.md): checks describe the notation, and a release never gives existing notation a new meaning                                                                                                                                                     | 2026-09-30 |
 | R7    | "The CLI could also…" is how a checker becomes a second product. Every proposed command justifies itself against P1, and the non-goals are the defense ([§10](#10-non-goals))                                                                                                                                                                                                         | 2026-08-24 |
 | —     | The command is `check`, not `lint`, because most of what it does is run other projects' validators and collate their answers ([§5.1](#51-families-and-who-owns-each))                                                                                                                                                                                                                 | 2026-08-24 |
 | —     | A tool, not an agent skill or prompt file. A prompt can state the conventions, and `style-guide` serves them, but only a program can check a `#L400` anchor against a 200-line file ([§3.2](#32-style-guide))                                                                                                                                                                         | 2026-08-24 |

@@ -1,7 +1,7 @@
 /**
  * What an older Vantage makes of the notation this tree teaches.
  *
- * P0 of `docs/design/checker-version-skew.md`: a release never gives existing
+ * P0 of `docs/reference/checker-version-skew.md`: a release never gives existing
  * notation a new meaning. A new meaning gets a new directive name, key or value,
  * which an older viewer drops without harm. This module is that rule as a check
  * rather than a review habit. It renders a document through two releases of
@@ -668,7 +668,7 @@ export async function misreadings(
           (previous.appliesDirective?.(" vantage: question ")
             ? `${prev} reads its marker as open, so the state needs a marker ${prev} already reads as closed`
             : `Declare it with \`question\`, a name ${prev} does not know and drops whole`) +
-          ` (docs/design/checker-version-skew.md, P0).`,
+          ` (docs/reference/checker-version-skew.md, P0).`,
       });
     }
   }

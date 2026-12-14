@@ -76,7 +76,7 @@ so a filled star still means that the user chose the document.
 the project root the checker scans from),
 [`color-themes.md` §2.5](../design/color-themes.md#25-a-repository-may-offer-a-default)
 (what the `theme` offer means),
-[`checker-version-skew.md`](../design/checker-version-skew.md) (the `target` key, and
+[`checker-version-skew.md`](checker-version-skew.md) (the `target` key, and
 why the checker warns about a key it does not know), and
 [`technical_spec.md` §2.6](../design/technical_spec.md#26-bookmarks-internalstarred)
 (bookmarks as a whole). For people configuring a repository rather than maintaining
@@ -281,7 +281,7 @@ To a server older than the key, every key a later release adds looks exactly lik
 typo, so refusing the file over one would make every new `[planning]` key a breaking
 change for every older server, its stars and theme included, and a server reads no
 `target` that could refuse clearly instead
-([OQ-VS5](../design/checker-version-skew.md#decision-ledger)). A typo is still said out
+([OQ-VS5](checker-version-skew.md#why-its-this-way)). A typo is still said out
 loud rather than dropped: `promotes = […]` doing nothing with no way to find out is
 the silence this file exists to avoid. A bad value for a key the server knows is an
 error, as it is to the checker.
@@ -325,7 +325,7 @@ file, never from one the walk found above it
 ([§3.2](#32-the-server-reads-the-repository-roots-file-only), `planningConfigFor`).
 So does the `target` that `check` holds a project's questions to from 0.8.1, and a
 file in no project root is held to none (`heldConfigPath`,
-[`checker-version-skew.md` §4.3](../design/checker-version-skew.md#43-a-target-the-checker-meets)).
+[`checker-version-skew.md` §4.3](checker-version-skew.md#43-a-target-the-checker-meets)).
 
 It steps over `[starred]`, `theme` and every other tool's table, with one exception:
 a `target` that lands inside `[starred]` because it was written below that header. A
@@ -646,7 +646,7 @@ is the only place the values themselves are stated.
 Rulings a maintainer reading only the text above might undo on purpose, each with the
 id that sibling documents cite. All were ruled in the design this document replaced;
 [OQ-RC5](#why-its-this-way) was amended on 2026-10-01 by
-[`checker-version-skew.md`'s OQ-VS5](../design/checker-version-skew.md#decision-ledger). Ids not listed
+[`checker-version-skew.md`'s OQ-VS5](checker-version-skew.md#why-its-this-way). Ids not listed
 were absorbed into the text above or are in git.
 
 | ID | Ruling | Date |
@@ -655,7 +655,7 @@ were absorbed into the text above or are in git.
 | OQ-RC2 | The server's tables and keys are top level, never under `[check]`; the table is `[starred]` with one `promote` key, the same in the repository's file and the user config. Not `[server]`: the name says what the table is for, not which binary reads it, which survives both binaries reading more of the file ([§3.1](#31-who-reads-what)) | 2026-09-20 |
 | OQ-RC3 | Neither reader validates the other's tables; shared fixtures pin that each reads a file holding both. The one exception is the checker refusing the viewer's own names misplaced in a table, `starred.target` included ([§3.6](#36-how-the-checker-reads-it), [§3.7](#37-where-the-readers-part-and-what-pins-them)) | 2026-09-20 |
 | OQ-RC4 | The server reads the repository root's file only, with no upward walk ([§3.2](#32-the-server-reads-the-repository-roots-file-only)) | 2026-09-20 |
-| OQ-RC5 | A file the server cannot use is ignored whole: logged, and the repository served as though it had none. Never fatal, never half applied. An unknown key in the server's own tables is not such a file: it is warned about and ignored, and the rest applies ([OQ-VS5](../design/checker-version-skew.md#decision-ledger), [§3.4](#34-a-file-the-server-cannot-use-is-ignored-whole)) | 2026-09-20; amended 2026-10-01 |
+| OQ-RC5 | A file the server cannot use is ignored whole: logged, and the repository served as though it had none. Never fatal, never half applied. An unknown key in the server's own tables is not such a file: it is warned about and ignored, and the rest applies ([OQ-VS5](checker-version-skew.md#why-its-this-way), [§3.4](#34-a-file-the-server-cannot-use-is-ignored-whole)) | 2026-09-20; amended 2026-10-01 |
 | OQ-RC6 | The read is guarded: regular files only, size-capped, and never following a symlink, including one swapped in between `Lstat` and open ([§3.3](#33-the-servers-read-is-guarded)) | 2026-09-20 |
 | OQ-RC7 | The server re-stats the file at most once per reload interval and re-parses only on a change, rather than reading once or per request. The file's edit is pushed, and the planning endpoints read past the interval; Starred and the theme offer pick an edit up at their next request ([§3.5](#35-reload-and-the-change-push)) | 2026-09-20 |
 | OQ-RC8 | A promoted row exists only on the wire; the stored entry and the bookmark file's format are unchanged ([§4.4](#44-the-starred-response)) | 2026-09-20 |

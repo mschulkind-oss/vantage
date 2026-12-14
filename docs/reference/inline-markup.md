@@ -122,10 +122,10 @@ a bug, not a trade-off.
 3. **D3 — Forward compatible.** An older Vantage meeting a newer directive hits
    D2 and renders plain, which holds because a release never gives an existing
    name, key or value a new meaning: a new meaning gets new notation
-   ([`checker-version-skew.md` P0](../design/checker-version-skew.md#1-verdict-and-the-principles)).
+   ([`checker-version-skew.md` P0](checker-version-skew.md#1-principles)).
    No renderer negotiates versions or reads a minimum-version key; the
    repository's `target` is read by the checker alone
-   ([§4.1](../design/checker-version-skew.md#41-the-key)). The mirror case
+   ([§4.1](checker-version-skew.md#41-the-key)). The mirror case
    matters equally: newer CSS meeting an older plugin's output, which is why the
    run selector is positive rather than negated.
 4. **D4 — Review affordances are additive, and never lie.** They appear only in
@@ -209,7 +209,7 @@ changes its marker and nothing else. `oq` is the name it replaces, deprecated
 and never removed: every Vantage reads it with the meaning it shipped with in
 0.7, an open question to answer in one click, because documents outlive
 releases and a release never gives existing notation a new meaning
-([`checker-version-skew.md` P0](../design/checker-version-skew.md#1-verdict-and-the-principles)).
+([`checker-version-skew.md` P0](checker-version-skew.md#1-principles)).
 Every viewer before 0.8 offers the button on every `oq`, whatever its marker
 says, which is why `vantage-check` reports an `oq` on a 🔒 or ✅ question as an
 error (`vantage/question-name`) and any other `oq` as a warning that quotes the
@@ -264,7 +264,7 @@ non-open state a later release adds as a new marker on its own (⏸ deferred, �
 withdrawn) would be offered Take this leaning by every 0.8 viewer, and counted
 as needing the human. It writes 🔒 or ✅ into its marker (`🔒 ⏸`), or it comes
 as a new directive name, which 0.8 drops whole
-([P0](../design/checker-version-skew.md#1-verdict-and-the-principles)).
+([P0](checker-version-skew.md#1-principles)).
 
 An unknown *name* drops the whole directive — there is no target semantics
 without a name. An unknown *key* or *value* drops only that pair.

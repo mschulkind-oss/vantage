@@ -87,7 +87,7 @@ jobs:
         run: just check-ci
 
   # What the previous release makes of the notation this tree teaches: P0 of
-  # docs/design/checker-version-skew.md, that a release never gives existing
+  # docs/reference/checker-version-skew.md, that a release never gives existing
   # notation a new meaning. `just compat-previous` fetches that release's
   # vantage-md from npm, which is why it is a job of its own rather than part
   # of check-ci, and CI=true makes a failed fetch a failure rather than a skip.

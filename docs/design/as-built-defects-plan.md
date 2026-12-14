@@ -24,7 +24,7 @@ Every numbered defect in the design (1 to 13) and the three runs under "Runs nob
 - **Failing test first.** Write the test that reproduces the defect, watch it fail, then fix.
 - **One commit per task**, carrying the fix, its test, the rewritten reference section, the deleted _Known gaps_ entry, the deleted entry in [`as-built-defects.md`](./as-built-defects.md), and the reference's new verification stamp.
 - **Serial landings.** Every task edits [`as-built-defects.md`](./as-built-defects.md), so those edits are serialized at landing; the **After** lines name only dependencies. d2 follows d1 because both edit [`agent-cli.md` §11](../reference/agent-cli.md#11-known-gaps), d8 follows d7 (same reference), d9 follows d8 (same workflow and reference).
-- Notation stays forward-compatible: a fix never gives existing notation a new meaning ([P0](./checker-version-skew.md)).
+- Notation stays forward-compatible: a fix never gives existing notation a new meaning ([P0](../reference/checker-version-skew.md)).
 - A fix that would change a rule the reference states is not a fix: stop and report it as a design question.
 
 ## Tasks

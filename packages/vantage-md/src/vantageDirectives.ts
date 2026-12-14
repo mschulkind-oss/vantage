@@ -68,7 +68,7 @@ export const DIRECTIVE_NAMES = [
  * - **`oq`** is deprecated, never removed. It keeps the meaning it shipped
  *   with in 0.7, an open question to answer in one click, because documents
  *   outlive releases and a release never gives existing notation a new
- *   meaning (`docs/design/checker-version-skew.md`, P0). Every viewer before
+ *   meaning (`docs/reference/checker-version-skew.md`, P0). Every viewer before
  *   0.8 offers the button on every `oq` it meets, whatever its marker says,
  *   so `vantage-check` reports one on a 🔒 or ✅ question as an error and any
  *   other as a warning that names the `question` to write.

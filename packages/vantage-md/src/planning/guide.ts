@@ -406,7 +406,7 @@ export interface PlanningAgentRequestOptions {
    * --request`, which name none. With one, the checker command the request
    * ends with runs `uvx vantage-check` with `VANTAGE_VIEWER=<release>` in
    * front of it, as the review payload's does
-   * (`docs/design/checker-version-skew.md` §5): a request is text an agent
+   * (`docs/reference/checker-version-skew.md` §5): a request is text an agent
    * acts on, frozen into the viewer that ships it, so it names the viewer's
    * release now, for the checkers that read it later.
    */

@@ -1357,7 +1357,7 @@ describe("useReviewStore", () => {
     // Frozen into every viewer that ships it, and the one way a later
     // release's refusal reaches an agent this viewer briefs: exit 2 means the
     // checker ran, so the agent is told not to "fix" the config it refused
-    // (docs/design/checker-version-skew.md §5).
+    // (docs/reference/checker-version-skew.md §5).
     it("tells the agent that exit 2 is no reason to edit .vantage.toml", async () => {
       seedNested();
       const payload = await copiedPayload();
@@ -2500,7 +2500,7 @@ describe("the planning page's review writes and payload", () => {
     });
   });
 
-  // docs/design/checker-version-skew.md §5: a release viewer names itself in
+  // docs/reference/checker-version-skew.md §5: a release viewer names itself in
   // front of the command, and every other build sends the bare command.
   describe("checkCommand", () => {
     it("names a release viewer in front of the checker", () => {

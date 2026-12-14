@@ -60,7 +60,7 @@ export function checkVantageFrontmatter(collector: Collector): void {
         const suggestion = nearMiss(issue.value, issue.legal);
         // A string is what a later release could add to the set, so it gets
         // the advice every unknown name, key and value gets: fix a typo, keep a
-        // newer Vantage's (docs/design/checker-version-skew.md §6.2). A list or
+        // newer Vantage's (docs/reference/checker-version-skew.md §6.2). A list or
         // a table is a shape no release accepts, so it gets the set alone.
         const branches =
           typeof issue.value === "string" ? ` ${typoOrNewer(issue.value)}` : "";

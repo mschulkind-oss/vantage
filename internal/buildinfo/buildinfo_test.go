@@ -30,7 +30,7 @@ func TestReleaseIsEmptyForADevelopmentBuild(t *testing.T) {
 
 // Only a plain X.Y.Z is a release, with or without the "v" a module version
 // carries. A Go pseudo-version, a dirty build, a pre-release and "dev" are all
-// development builds (docs/design/checker-version-skew.md §4.2, §5).
+// development builds (docs/reference/checker-version-skew.md §4.2, §5).
 func TestReleaseOfTakesOnlyAPlainVersion(t *testing.T) {
 	for version, want := range map[string]string{
 		"0.8.0":                                "0.8.0",

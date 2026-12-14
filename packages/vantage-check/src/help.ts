@@ -180,7 +180,7 @@ Everything works offline against files on disk: no server, no port, no network.
 /**
  * `vantage-check 0.8.0` for a release, and `vantage-check development build
  * (2a179b7)` for anything else — never the manifest's placeholder, which is no
- * release at all (`docs/design/checker-version-skew.md` §4.2).
+ * release at all (`docs/reference/checker-version-skew.md` §4.2).
  */
 export function versionLine(
   release: string | undefined = RELEASE,

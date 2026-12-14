@@ -46,7 +46,7 @@ export interface LoadedConfig {
   target: Target | null;
   /**
    * One message per key or rule id this checker does not know, each of which
-   * it ignored (`docs/design/checker-version-skew.md`). The commands print
+   * it ignored (`docs/reference/checker-version-skew.md`). The commands print
    * them on stderr; they are about the configuration, never about a document,
    * so they are not findings and change no exit code.
    */
@@ -57,7 +57,7 @@ export interface LoadedConfig {
  * A `target` as written, and the release it names. `"0.8"` names `0.8.0`.
  *
  * The **target** is the oldest Vantage release that anyone reading the
- * repository renders it with (`docs/design/checker-version-skew.md` §4.1).
+ * repository renders it with (`docs/reference/checker-version-skew.md` §4.1).
  */
 export interface Target {
   /** As written: `0.8` or `0.8.1`. */
@@ -237,7 +237,7 @@ export function planningConfigFor(
  * is ignored with a warning (`warnings`), because to an older checker every
  * key a later release adds looks exactly like a typo, and an exit 2 there made
  * the newest repository uncheckable by every checker before it
- * (`docs/design/checker-version-skew.md` §2.3). The warning names this release
+ * (`docs/reference/checker-version-skew.md` §3.3). The warning names this release
  * and says both what to do if the key is newer and what to do if it is a
  * typo, so a typo is still said out loud rather than dropped.
  *
@@ -590,7 +590,7 @@ function looksLikeRelease(value: unknown): boolean {
 /**
  * The advice after an unknown `check.*` or `planning.*` key, an unknown rule
  * id, or an unknown key in a rule's table
- * (`docs/design/checker-version-skew.md` §6.2).
+ * (`docs/reference/checker-version-skew.md` §6.2).
  *
  * Each is ignored with a warning, and is either a typo or a key from a later
  * release, which every release before it does not know. An agent told only

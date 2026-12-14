@@ -126,7 +126,7 @@ The _Restored_ wording reads the coverage the server already derives; it adds no
   - **c2:** The group and the maintenance row read "Ambiguous: id X appears N times" with the true N (scenario 13: "appears 2 times"); without the field they keep "more than once".
   - **c3:** `just compat-previous` still passes, since the new field is a new name only.
 
-New names only ([P0](./checker-version-skew.md)); the checker's style guide and the viewer's copy of the scan are the same code, so there is one change.
+New names only ([P0](../reference/checker-version-skew.md)); the checker's style guide and the viewer's copy of the scan are the same code, so there is one change.
 
 ## Close-out
 

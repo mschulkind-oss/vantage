@@ -4,7 +4,7 @@ import { releaseFrom, VIEWER_RELEASE } from "./viewerRelease";
 describe("releaseFrom", () => {
   // Only a plain X.Y.Z is a release, with or without the `v` a tag carries.
   // Anything else is a development build, which names no release
-  // (docs/design/checker-version-skew.md §4.2, §5).
+  // (docs/reference/checker-version-skew.md §4.2, §5).
   it.each([
     ["0.8.0", "0.8.0"],
     ["v0.8.0", "0.8.0"],

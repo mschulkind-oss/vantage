@@ -1006,7 +1006,7 @@ function positionOf(
 
 /*
  * The three `vantage/unknown-*` messages, and the advice under them
- * (`docs/design/checker-version-skew.md` §6.2).
+ * (`docs/reference/checker-version-skew.md` §6.2).
  *
  * A name, key or value this checker does not know is usually a typo, which is
  * why each is an error. But it can also be markup from a newer Vantage than

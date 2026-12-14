@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { serveFixture } from "./ownServer";
 
 // `oq`, `question` and `fallback` in a real browser, against the real build's
-// stylesheet and the real server (docs/design/checker-version-skew.md §3.1,
+// stylesheet and the real server (docs/reference/checker-version-skew.md §3.1,
 // §3.2), and the row of controls review mode gives an open question
 // (docs/reference/inline-markup.md, "The one-click Open Question answer").
 // The fixture is `fixtures/question_names/questions.md`: an open `oq`, a 🔒

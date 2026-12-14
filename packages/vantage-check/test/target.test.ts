@@ -26,7 +26,7 @@ import { bufferIo } from "../src/io.js";
 import { makeTree } from "./helpers.js";
 
 /**
- * The top-level `target` in this release (`docs/design/checker-version-skew.md`
+ * The top-level `target` in this release (`docs/reference/checker-version-skew.md`
  * §4, as ruled on 2026-09-30): a checker older than it refuses, a development
  * build never does, and any other run notes it and checks as its own release,
  * except that a target before 0.8 quiets `vantage/oq-deprecated` (OQ-VS7).
@@ -506,7 +506,7 @@ describe("an `oq` under a target before 0.8", () => {
   });
 
   it("never takes the target of a config found above the file's own root", async () => {
-    // The trap in checker-version-skew.md §12: the walk to [check] goes past
+    // The trap in docs/reference/checker-version-skew.md §4.3: the walk to [check] goes past
     // `.git`, so its target can belong to a parent directory.
     const outer = makeTree({
       ".vantage.toml": 'target = "0.7"\n',

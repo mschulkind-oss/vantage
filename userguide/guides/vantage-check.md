@@ -102,7 +102,7 @@ newer than your readers' viewer. That is safe by design: a release never gives
 existing notation a new meaning. What a newer guide adds is a directive name,
 key or value that an older viewer drops without harm, and a drawing an older
 viewer cannot show comes with a fallback it shows instead
-([`checker-version-skew.md` P0 and P1](../../docs/design/checker-version-skew.md#1-verdict-and-the-principles)).
+([`checker-version-skew.md` P0 and P1](../../docs/reference/checker-version-skew.md#1-principles)).
 So run the newest checker even when your readers have not upgraded.
 
 ### When your readers are on 0.7

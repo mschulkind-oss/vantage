@@ -125,7 +125,7 @@ e2e: cli
 planning-perf *args:
     node frontend/perf/planning/run.ts {{args}}
 
-# P0 of docs/design/checker-version-skew.md, as a check: a release never gives
+# P0 of docs/reference/checker-version-skew.md, as a check: a release never gives
 # existing notation a new meaning. This renders every example the style guide
 # shows, every directive form the vocabulary accepts and every `vantage:`
 # frontmatter value through the previous release's *published* vantage-md, and
@@ -412,7 +412,7 @@ release version:
         echo "a person would want to read. Nothing has been tagged." >&2
         exit 1
     fi
-    # P0 (docs/design/checker-version-skew.md): a release never gives existing
+    # P0 (docs/reference/checker-version-skew.md): a release never gives existing
     # notation a new meaning, and once tagged its notation is frozen for good,
     # so the previous release's viewer is asked one last time before the tag.
     # CI runs this as the compat-previous job, but nothing ties a tag to a
@@ -428,7 +428,7 @@ release version:
     fi
     # The bundle the tag carries is the one `go install` embeds, so it names
     # its release for the review payload, as publish.yml's own build does
-    # (docs/design/checker-version-skew.md §5).
+    # (docs/reference/checker-version-skew.md §5).
     VANTAGE_RELEASE="{{version}}" just web-sync
     # Built with plumbing, against a scratch index, so the working tree and HEAD
     # are never touched. Checking out a commit that tracks web/dist and then

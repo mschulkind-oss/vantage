@@ -132,7 +132,7 @@ Never kill it; run test instances on other ports.
 - **The gate cannot tell you that an older viewer misreads new notation.
   `just compat-previous` can, and it needs the network.** A release never gives
   existing notation a new meaning (P0 of
-  [`docs/design/checker-version-skew.md`](docs/design/checker-version-skew.md)),
+  [`docs/reference/checker-version-skew.md`](docs/reference/checker-version-skew.md)),
   and 0.8.0's guide broke that before anything checked it: it put `oq` on 🔒
   and ✅ questions, and every 0.7 viewer offers to answer an `oq`. The recipe
   renders every example the style guide shows, every directive form and every

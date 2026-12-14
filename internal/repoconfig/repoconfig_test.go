@@ -601,7 +601,7 @@ func TestVersionSkewFixtureKeepsItsEdgeCases(t *testing.T) {
 	}
 }
 
-// The top-level `target` is the checker's key (docs/design/checker-version-skew.md
+// The top-level `target` is the checker's key (docs/reference/checker-version-skew.md
 // §4.1): the server accepts a file that holds one, in any form, and reads
 // nothing from it. A misplaced one is another matter, and the fixture above
 // pins that.
