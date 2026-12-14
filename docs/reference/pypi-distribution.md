@@ -47,7 +47,8 @@ server binary being statically linked, which was checked, not on a run under mus
 [§9](#9-known-gaps) lists where the release breaks a rule below. Amended
 2026-12-14 for the root command name fix:
 [§6.2](#62-vantage-is-the-command-vantage-md-is-an-alias),
-[§9](#9-known-gaps), and the root-command-name value.
+[§9](#9-known-gaps), and the root-command-name value, and for the `publish.yml`
+refusal messages fix: [§4.1](#41-cutting-the-tag) and [§9](#9-known-gaps).
 
 Vantage ships two programs and a library. The **server** is `vantage`, the Go
 binary with the frontend embedded. The **CLI** is `vantage-check`, the
@@ -224,9 +225,8 @@ checks it.
 > ([§4.4](#44-failure-and-re-runs)); a tag that shipped broken is replaced the
 > same way. Either one is also withdrawn with a `retract` directive in `go.mod`
 > ([§5](#5-the-frontend-bundle-is-in-the-tag-never-on-main)), which costs nothing
-> if nobody fetched it. `publish.yml`'s two refusal messages say to re-cut the
-> same version, which is safe only if nothing fetched the tag
-> ([§9](#9-known-gaps)).
+> if nobody fetched it. `publish.yml`'s two refusal messages say the same:
+> delete the tag and cut the next patch version with `just release`.
 
 ### 4.2 The workflow
 
@@ -565,11 +565,6 @@ work.
   programs' macOS wheels are tagged below the minimum their binaries declare,
   so `uvx` installs them on Macs the binaries do not support
   ([§6.3](#63-platforms)).
-- **The refusal messages say to re-cut the same version.** `publish.yml`'s two
-  refusals, for a tag with no `CHANGELOG.md` section and for a tag with no
-  bundle, tell the maintainer to delete the tag and re-cut it with the same
-  version, where [§4.1](#41-cutting-the-tag) says a pushed tag's version is
-  never reused.
 
 ---
 

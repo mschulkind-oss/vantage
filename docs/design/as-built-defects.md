@@ -101,12 +101,6 @@ question for the human.
     pins. Described in
     [`pypi-distribution.md` §6.3](../reference/pypi-distribution.md#63-platforms)
     and [§9](../reference/pypi-distribution.md#9-known-gaps).
-13. **`publish.yml`'s refusal messages say to re-cut the same version.** A pushed
-    tag is never moved or reused, because anything that fetched it pinned its
-    tree ([`pypi-distribution.md` §4.1](../reference/pypi-distribution.md#41-cutting-the-tag)).
-    Fixed when both refusals say to delete the tag and cut the next patch version
-    with `just release`. Described in
-    [`pypi-distribution.md` §9](../reference/pypi-distribution.md#9-known-gaps).
 
 ---
 
