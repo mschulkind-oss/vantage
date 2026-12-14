@@ -1,79 +1,89 @@
 ---
 title: "Bootstrapping an agent: the one channel we get"
-status: in-review # draft | in-review | accepted | deprecated
+status: in-review
 stage: DESIGN
-date: 2026-08-31
+date: 2026-12-14
+next: "Rule OQ-B1, OQ-B2, OQ-B3, and OQ-B5 — the generator surface and payload line wait on them"
 tags: [agents, cli, onboarding, review, packaging]
 summary: "Vantage cannot initiate contact with an agent. The review payload is not a late channel — it is the first channel, and today it spends its one shot on a fix for the document already written. It should also install the conventions where the next document will see them."
+design-audit:
+  content-sha256: "39c922ffb0216087cce8f20a3a5730c5587b4631757927fdd1f33207f8633f65"
+  open-oqs:
+    - OQ-B1
+    - OQ-B2
+    - OQ-B3
+    - OQ-B5
 ---
 
 # The first thing we ever say to an agent, and how to make it stick
 
-**Status:** DESIGN SKETCH, 2026-08-31, amended 2026-09-01 with [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows) and **P6**,
-then again the same day: [§5.1](#51-where-the-packaging-actually-stands)'s packaging facts were wrong, and the packaging
-question they raised now has its own doc,
-[`pypi-distribution.md`](../reference/pypi-distribution.md), which this design **depends
-on**. Nothing built. Extends
-[`agent-cli.md`](../reference/agent-cli.md), now built and described as a reference, whose
-[**P1**–**P3**](../reference/agent-cli.md#11-principles) hold unchanged here. Every claim about existing code was verified against the tree on
-2026-08-31.
+**Status:** 2026-12-14. Nothing built beyond the dogfood pointer in
+[`AGENTS.md`](../../AGENTS.md) and the shipped `vantage-check` PyPI distribution
+([§5.1](#51-where-the-packaging-stands)). Claims against the tree verified at
+`984d89c6`. Extends [`agent-cli.md`](../reference/agent-cli.md), whose
+[**P1**–**P3**](../reference/agent-cli.md#11-principles) hold unchanged here.
 
-**The short version.** [`agent-cli.md` §7](../reference/agent-cli.md#7-how-an-agent-finds-the-checker) put the pointer to
-`vantage-check` in the review-comment payload and recorded one limitation: a
-document drafted before any review round gets no pointer. That framing
-undersells the channel. Vantage is a browser app and the agent is a process on a
-filesystem; nothing connects them but a human's clipboard, so the first payload
-a human copies is not a *late* touch, it is **first contact** — and it lands
-ahead of every document after the one under review. What it says should
-therefore do two jobs, not one: a **fixative** instruction that repairs the
-document in hand (which exists today) and a **proactive** one that puts the
-conventions where the *next* document will see them (which does not). The
-proactive half is a new **subcommand of the existing `vantage-check` binary** —
-not a second PyPI distribution, and not a second entrypoint.
+> **In short.** The review payload is not a late reminder — it is first contact
+> between Vantage and an agent, so it should carry both a fixative check for the
+> document in hand and a proactive instruction that persists the conventions for
+> every document after it, backed by a subcommand of the `vantage-check` binary
+> we already ship.
 
-**The most important sections are [§2](#2-the-payload-is-first-contact-not-a-late-reminder)**,
-which is the reframing everything else follows from, **and
-[§5](#5-packaging-one-binary-one-distribution-more-subcommands)**, which answers
-the packaging question and turns out to depend on a detail of how the wheel is
-built.
+**Why it matters.** Today first contact fixes document #1 and evaporates with
+the context window; document #2 starts cold unless a human manually configures
+the agent.
 
-**Reads with:** [`pypi-distribution.md`](../reference/pypi-distribution.md) (**the
-dependency** — the checker is not installable until that lands, and it owns the
-distribution question this doc used to carry),
-[`agent-cli.md`](../reference/agent-cli.md) (the CLI this extends, and the
-principles it fixed), [`review-state-architecture.md`](review-state-architecture.md)
-(why the payload exists at all), and the user-facing
-[`../../userguide/vantage-check.md`](../../userguide/guides/vantage-check.md) and
-[`../../userguide/style-guide.md`](../../userguide/reference/style-guide.md) (what agents
-and humans are told today).
+**The shape.** One new subcommand on `vantage-check` emitting a thin pointer
+(never a copy of the guide), paired with one proactive instruction appended to
+the review payload builder (`respondingInstructions` in
+[`useReviewStore.ts`](../../frontend/src/stores/useReviewStore.ts)).
+
+**Start at [§2](#2-the-payload-is-first-contact-not-a-late-reminder)** — the
+reframing everything else follows from.
+
+**Needs your ruling:** [OQ-B1](#OQ-B1), [OQ-B2](#OQ-B2), [OQ-B3](#OQ-B3), [OQ-B5](#OQ-B5).
+
+**Reads with:** [`agent-cli.md`](../reference/agent-cli.md) (the CLI this
+extends and its **P1**–**P3**),
+[`pypi-distribution.md`](../reference/pypi-distribution.md) (how `vantage-check`
+ships on PyPI and how its wheel is built),
+[`checker-version-skew.md`](checker-version-skew.md) (how `VANTAGE_VIEWER` rides
+in the payload), [`review-state-architecture.md`](review-state-architecture.md)
+(why the payload exists), and the user-facing
+[`userguide/guides/vantage-check.md`](../../userguide/guides/vantage-check.md)
+and
+[`userguide/reference/style-guide.md`](../../userguide/reference/style-guide.md).
 
 ---
 
 ## 1. Verdict up front
 
-Keep the payload as the only channel. Make it carry two instructions instead of
-one, and build the second one as a subcommand of the binary we already ship.
+Keep the review payload as the only channel. Make it carry two instructions
+instead of one, and build the second one as a subcommand of the binary we
+already ship.
 
-Two principles join [`agent-cli.md`](../reference/agent-cli.md#11-principles)'s **P1**–**P3**, numbered to
-continue that doc's sequence so either can cite either:
+Three principles join [`agent-cli.md`](../reference/agent-cli.md#11-principles)'s
+**P1**–**P3**, numbered to continue that doc's sequence so either can cite
+either:
 
 - **P4. The payload is a bootstrap, not a reminder.** Vantage cannot call the
   agent (**P1**), so it never speaks first — a human does, by pasting. That
   first paste is the entire budget for everything we might ever want an agent to
-  know. Size it as *"what we say if we only get to say it once,"* not as
-  *"a note attached to this review."*
+  know. Size it as *"what we say if we only get to say it once,"* not as *"a
+  note attached to this review."*
 - **P5. Persist pointers, never copies.** Anything we help an agent write into
-  its own configuration must **fetch** the style guide, not embed it.
-  The checker's design recorded an out-of-tree copy of the guide that exists
+  its own configuration must **fetch** the style guide, not embed it. The
+  checker's design recorded an out-of-tree copy of the guide that exists
   precisely because there was no way to fetch it
-  ([`agent-cli.md` §3.2](../reference/agent-cli.md#32-style-guide) keeps the rule it led to); a generator that
-  emitted the guide's text would be a copy *factory*, with our name on the
-  drift.
+  ([`agent-cli.md` §3.2](../reference/agent-cli.md#32-style-guide) keeps the
+  rule it led to); a generator that emitted the guide's text would be a copy
+  *factory*, with our name on the drift.
 - **P6. The payload is idempotent, not a handshake.** It says the same thing
   every turn, and never asks the document — or the agent — whether we have
   spoken before. The state that would answer lives in a context window Vantage
   cannot see and that dies without notice, so every stamp we could read answers
-  a weaker question than the one we asked ([§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows)).
+  a weaker question than the one we asked
+  ([§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows)).
 
 ## 2. The payload is first contact, not a late reminder
 
@@ -99,8 +109,9 @@ sequenceDiagram
 
 Step 5 is the first moment any Vantage-authored text reaches the agent. Before
 it there is no channel at all — not a late one, not a weak one, *none*. So the
-honest reading of [`agent-cli.md` §7](../reference/agent-cli.md#7-how-an-agent-finds-the-checker)'s limitation is not "the
-pointer arrives too late." It is:
+honest reading of
+[`agent-cli.md` §7](../reference/agent-cli.md#7-how-an-agent-finds-the-checker)'s
+limitation is not "the pointer arrives too late." It is:
 
 - **Document #1 is unreachable by anything.** No mechanism we could build
   reaches an agent that has never been handed a byte from Vantage. That is a
@@ -108,11 +119,13 @@ pointer arrives too late." It is:
 - **Every document after #1 is reachable** — *if* first contact is spent well.
 
 Today first contact is spent entirely on document #1. The payload's one pointer
-([`useReviewStore.ts:947`](../../frontend/src/stores/useReviewStore.ts#L947))
-says: run `uvx vantage-check <this file>` and fix what it reports. That is a
-good instruction about the document already written, and it says nothing about
-the next one. The knowledge arrives, gets used once, and evaporates with the
-context window.
+(`respondingInstructions` and `checkCommand` in
+[`useReviewStore.ts`](../../frontend/src/stores/useReviewStore.ts), shared by
+document Copy and planning Copy answers) says: run
+`uvx vantage-check <this file>` (prefixed with `VANTAGE_VIEWER=<release>` on
+release builds) and fix what it reports. That is a good instruction about the
+document already written, and it says nothing about the next one. The knowledge
+arrives, gets used once, and evaporates with the context window.
 
 > [!NOTE]
 > This is not an argument for a *second* channel. It is an argument that the
@@ -127,52 +140,54 @@ what each one is allowed to cost.
 | | **Fixative** | **Proactive** |
 | :--- | :--- | :--- |
 | Acts on | The document in hand | Every document the agent writes next |
-| Exists today | Yes — [`useReviewStore.ts:947`](../../frontend/src/stores/useReviewStore.ts#L947) | No |
+| Exists today | Yes — `respondingInstructions` in [`useReviewStore.ts`](../../frontend/src/stores/useReviewStore.ts) | No |
 | Command | `uvx vantage-check <file>` | A generator subcommand ([§5](#5-packaging-one-binary-one-distribution-more-subcommands)) |
 | Lifetime | This turn | Until the agent's configuration changes |
 | Needs | Nothing but the binary | Somewhere the agent will read later |
-| Fails when | `uvx` is missing — degrade to delivering anyway | No writable config, or the agent has no persistence |
-| Payload cost | Already paid (one paragraph) | Must justify itself in one sentence ([§7](#7-risks)) |
+| Fails when | `uvx` is missing or exits `2` — degrade to delivering anyway | No writable config, or the agent has no persistence |
+| Payload cost | Already paid (one paragraph) | Must justify itself within the prompt budget ([§7](#7-risks)) |
 
 The asymmetry that matters: the fixative instruction needs no state anywhere,
 which is why it was safe to ship as an unconditional line. The proactive one
 necessarily *persists something*, and persistence is where
-[`agent-cli.md` §10](../reference/agent-cli.md#10-non-goals)'s hard line lives — Vantage writes nothing to
-anyone's `AGENTS.md`, `CLAUDE.md`, or `.gitignore` on their behalf.
+[`agent-cli.md` §10](../reference/agent-cli.md#10-non-goals)'s hard line lives —
+Vantage writes nothing to anyone's `AGENTS.md`, `CLAUDE.md`, or `.gitignore` on
+their behalf.
 
 That line is narrower than it first reads, and the userguide already phrases it
 precisely: *"Nothing writes to your `AGENTS.md`, `CLAUDE.md` or `.gitignore`
 **on your behalf**"*
-([`../../userguide/vantage-check.md`](../../userguide/guides/vantage-check.md)). A
-generator someone explicitly invokes is not acting on their behalf — it is them
-acting. What stays forbidden is the implicit write and the setup precondition.
+([`userguide/guides/vantage-check.md`](../../userguide/guides/vantage-check.md#vantage-check-style-guide)).
+A generator someone explicitly invokes is not acting on their behalf — it is
+them acting. What stays forbidden is the implicit write and the setup
+precondition.
 
 The unsettled part is who "someone" is when the invoker is an agent following
-our payload. That is [OQ-B2](#open-questions), and it is the real decision in
-this document.
+our payload. That is [OQ-B2](#OQ-B2), and it is the real decision in this
+document.
 
 ### 3.1 Why the payload never asks whether the agent already knows
 
 Now that a document can carry Vantage-only markup
-([`../reference/inline-markup.md`](../reference/inline-markup.md)), there is an
-obvious economy available: send the proactive half only when it is *new*. Have a
+([`inline-markup.md`](../reference/inline-markup.md)), there is an obvious
+economy available: send the proactive half only when it is *new*. Have a
 bootstrapped agent stamp something — a `vantage:` schema version, a token — and
-have the payload builder omit the block when it sees the stamp. I priced it, and
-it is a trap for a reason that has nothing to do with the token's size.
+have the payload builder omit the block when it sees the stamp. That is a trap
+for a reason that has nothing to do with the token's size.
 
 **The state we would be probing for is unobservable in principle.** The question
 is whether the context window about to read this paste already holds the
 conventions. That state lives in a process on the far side of **P1**, and
 [§2](#2-the-payload-is-first-contact-not-a-late-reminder) already says what
-becomes of it: the knowledge "evaporates with the context window" — silently,
-and without touching the filesystem. So every signal we could actually read
-answers a different, weaker question:
+becomes of it: the knowledge evaporates with the context window — silently, and
+without touching the filesystem. So every signal we could actually read answers
+a different, weaker question:
 
 | Signal | The question it really answers | Footprint |
 | :--- | :--- | :--- |
 | A schema version or token in the document | "Did an informed writer touch this file, once?" | New markup in the artifact, forever |
 | The repo's own `AGENTS.md` already names the checker | "Is this repository set up?" — the closest true proxy, and it needs no markup at all | None |
-| A prior agent delivery in review state (`CommentReaction.Actor`, [`models.go:185`](../../internal/model/models.go#L185)) | "Has an agent ever read *a* payload here?" | None — already recorded on disk |
+| A prior agent delivery in review state (`CommentReaction.Actor` in [`models.go`](../../internal/model/models.go)) | "Has an agent ever read *a* payload here?" | None — already recorded on disk |
 
 None of them answers *now*, and they share their failure in the expensive
 direction. A **false negative** — stamp present, reader cold — suppresses the
@@ -185,25 +200,26 @@ The cost side is worse than the saving is good, and this project has already
 paid it once. A version or token in the document makes the document a **message
 channel with memory** — something a reader consumes, dedupes, and remembers
 having seen. That is precisely the protocol
-[`../reference/inline-markup.md`](../reference/inline-markup.md) retired: a
-directive is *"declarative and idempotent … nothing consumes it,"* unlike the
-retired `<!-- changelog -->` protocol, which *"had to dedupe and remember what
-it had already seen."* Its **D3** then forbids the narrower form by name — *"no
-version negotiation, no minimum-version key"* — and by **D1** a frontmatter
-stamp is the one thing in that family GitHub does not hide: it prints
-`vantage` as a table row.
+[`inline-markup.md`](../reference/inline-markup.md) retired: a directive is
+*"declarative and idempotent … nothing consumes it,"* unlike the retired
+`<!-- changelog -->` protocol, which *"had to dedupe and remember what it had
+already seen."* Its **D3** then forbids the narrower form by name — *"no version
+negotiation, no minimum-version key"* — and by **D1** a frontmatter stamp is the
+one thing in that family GitHub does not hide: it prints `vantage` as a table
+row.
 
 Which makes the two footprints the reverse of how they feel. A repeated
 instruction costs prompt tokens no human ever reads (**R2** — real, and bounded
-at one sentence). A stamp costs bytes in the artifact that every human reads —
-in the diff, in `git blame`, on GitHub — in order to save those tokens.
+by [OQ-B5](#OQ-B5)). A stamp costs bytes in the artifact that every human reads
+— in the diff, in `git blame`, on GitHub — in order to save those tokens.
 
-**Ruling: no version, no token, no conditionality — P6.** What idempotence buys
-is not elegance but debuggability: an unconditional payload is a pure function
-of the document and the build, so the builder is readable and every agent
-briefed by one viewer demonstrably saw the same text. The build's part is the
-viewer's own release, which a release viewer puts in front of the checker
-command as `VANTAGE_VIEWER=<its release>`
+**Designer decision (2026-09-01, [OQ-B6](#decision-ledger); owner may overturn):
+no version, no token, no conditionality — P6.** What idempotence buys is not
+elegance but debuggability: an unconditional payload is a pure function of the
+document and the build, so the builder is readable and every agent briefed by
+one viewer demonstrably saw the same text. The build's part is the viewer's own
+release, which a release viewer puts in front of the checker command as
+`VANTAGE_VIEWER=<its release>`
 ([`checker-version-skew.md` §5](checker-version-skew.md#5-the-viewers-version-in-the-review-payload)):
 a constant of the build, which probes no state of the document or the agent. A
 conditional payload has variants, and *"why didn't it get the line?"* becomes
@@ -211,9 +227,9 @@ unanswerable after the fact, because the state that decided it is already gone.
 
 > [!NOTE]
 > **There is one legitimate version here, and this is not it.** If the generator
-> ([§5](#5-packaging-one-binary-one-distribution-more-subcommands)) ever emits an
-> artifact a later run must recognize — a stale `AGENTS.md` stanza to replace —
-> that version belongs *in the generated artifact*, inside the user's own
+> ([§5](#5-packaging-one-binary-one-distribution-more-subcommands)) ever emits
+> an artifact a later run must recognize — a stale `AGENTS.md` stanza to replace
+> — that version belongs *in the generated artifact*, inside the user's own
 > configuration, and is read by the generator. Never in the reviewed document,
 > and never read by the payload. **P5** makes even that close to moot: a
 > two-line pointer has nothing to go stale.
@@ -228,73 +244,94 @@ Two artifact shapes, one invariant.
 | A `SKILL.md` (frontmatter `name` + `description`, body below) | Agents that do progressive disclosure — the description sits in context cheaply, the body loads on demand | The `description` string, so it must name *Markdown documents viewed in Vantage* or it never fires |
 
 These are complements, not competitors: the first is the lowest common
-denominator and the second is richer where supported. One command can emit
-either, and the user places whichever their agent reads.
+denominator and the second is richer where supported. Which formats ship is
+[OQ-B3](#OQ-B3).
 
 **The invariant is P5: the body is a pointer, roughly two lines.** Before
-writing, run `vantage-check style-guide`; before delivering, run
-`vantage-check <file>`. Not the guide's ~85 lines.
+writing, run `uvx vantage-check style-guide`; before delivering, run
+`uvx vantage-check <file>`. Not the guide's ~230 lines (233 lines from
+`STYLE_GUIDE` in [`styleGuide.ts`](../../packages/vantage-md/src/styleGuide.ts),
+measured 2026-12-14 with `uvx vantage-check style-guide | wc -l`, now covering
+planning keys, roadmaps, `question` directives, `vantage-check index`, and
+recording rulings before downstream work).
 
 Thin wins on the property that actually matters here. An embedded copy is
 correct on the day it is generated and silently wrong after the next edit to
 [`styleGuide.ts`](../../packages/vantage-md/src/styleGuide.ts), with nothing to
-notice the drift — which is exactly the failure
-the checker's design documented in the wild
-([`agent-cli.md` §3.2](../reference/agent-cli.md#32-style-guide)). A pointer is correct
-forever and needs no regeneration. It costs one command invocation at writing
-time, and it inherits the fixative line's existing fallback: if the command is
-not available, carry on.
+notice the drift — which is exactly the failure the checker's design documented
+in the wild ([`agent-cli.md` §3.2](../reference/agent-cli.md#32-style-guide)). A
+pointer is correct forever and needs no regeneration, and it automatically picks
+up planning workflows and new rules without growing past two lines. It costs one
+command invocation at writing time, and it inherits the fixative line's existing
+fallback: if the command is not available or exits `2`, carry on and leave
+`.vantage.toml` untouched.
 
 > [!WARNING]
 > **Do not "improve" the generated artifact by inlining the style guide to save
 > the agent a command.** That trade buys one tool call and sells the single
 > source of truth that
-> [`../../userguide/style-guide.md`](../../userguide/reference/style-guide.md) exists to
-> promise. The out-of-tree copy this project already has is the evidence, not a
-> hypothetical — re-verified 2026-08-31 as still referenced nowhere in this
-> tree.
+> [`userguide/reference/style-guide.md`](../../userguide/reference/style-guide.md)
+> exists to promise.
+
+### 4.1 Generator contract and edge cases
+
+The generator separates a **pure template builder** (format name → snippet text)
+from the **effectful CLI shell** (writing to stdout, or writing to disk only
+when `--write` is ruled in by [OQ-B2](#OQ-B2)).
+
+- **Default mode (stdout only).** Prints the generated snippet to stdout and
+  exits `0`. Reads nothing from disk, writes nothing to disk, and needs no
+  network or running server.
+- **Format default and degenerate inputs.** When multiple formats ship
+  ([OQ-B3](#OQ-B3)), omitting `--format` defaults to `agents-md` so a bare
+  invocation always emits the portable stanza. An unknown `--format` value, an
+  unknown flag, or any unexpected positional argument exits `2` (`EXIT_USAGE`)
+  with a usage error on stderr and nothing on stdout — matching `style-guide` in
+  `parseArgs` ([`cli.ts`](../../packages/vantage-check/src/cli.ts)). `-h` /
+  `--help` prints usage and exits `0`.
+- **Version pinning.** The generated pointer names bare `uvx vantage-check`
+  (latest release). Repositories whose readers pin an older viewer release edit
+  the pointer to `uvx vantage-check@<version>` themselves, matching
+  [`userguide/guides/vantage-check.md`](../../userguide/guides/vantage-check.md#which-release-it-writes-for).
+- **Write mode (only if [OQ-B2](#OQ-B2) rules for `--write`).** Only an explicit
+  `--write` invocation may touch the filesystem (one-writer rule). If the target
+  file already contains the Vantage pointer stanza, refuse with exit `2` rather
+  than duplicating it. If the target file exists without the stanza, append it
+  after a blank line; if missing, create it (creating parent directories only
+  when writing `SKILL.md`). Write via a temporary file and atomic rename so an
+  I/O or permission error exits non-zero and leaves no half-written file.
+- **Forbidden behavior.** Never embed the style guide body (**P5**); never write
+  to disk without an explicit write flag; never probe document or agent state to
+  conditionally omit the proactive line (**P6**).
+- **What done looks like.** Running the subcommand prints the requested pointer
+  snippet and exits `0`; any generated `SKILL.md` itself passes `vantage-check`;
+  invalid flags or extra arguments exit `2` with empty stdout; the review
+  payload built by `respondingInstructions` in
+  [`useReviewStore.ts`](../../frontend/src/stores/useReviewStore.ts) includes
+  the proactive instruction unconditionally for both single-document Copy and
+  multi-document Copy answers.
 
 ## 5. Packaging: one binary, one distribution, more subcommands
 
 The question raised was whether this needs another PyPI package, or whether it
-should be another entrypoint on a shared `vantage` distribution. Neither. It is
-a subcommand. Three facts settle it, and the second one is specific to how this
-repo builds its wheel.
+should be another entrypoint on `vantage-check`. Neither. It is a subcommand.
 
-### 5.1 Where the packaging actually stands
+### 5.1 Where the packaging stands
 
-Verified against the tree 2026-08-31; the PyPI facts re-checked against
-pypi.org on 2026-09-01, which is where the original of this section was wrong.
-[`pypi-distribution.md`](../reference/pypi-distribution.md) now owns this ground in full —
-what follows is only what this design depends on.
+Verified against the tree 2026-12-14;
+[`pypi-distribution.md`](../reference/pypi-distribution.md) owns the release and
+wheel architecture in full.
 
-- **No `vantage-check` release exists.** `git tag` lists only the app's `v*`
-  tags (`v0.0.1` … `v0.5.3`); no `vantage-check@*` tag has ever been pushed.
-- **`vantage-check` is not on PyPI** — `pypi.org/pypi/vantage-check/json`
-  returns 404. Publishing it needs the project to exist there with a trusted
-  publisher naming this repo's
-  [`publish.yml`](../../.github/workflows/publish.yml), which is an owner action
-  outside this repo; the exact fields are in
-  [`pypi-distribution.md`](../reference/pypi-distribution.md) [§7.1](../reference/pypi-distribution.md#71-trusted-publishers).
-- **A `vantage-md` PyPI project does exist, and it is the *server's* half of the
-  name.** npm `vantage-md` carries the library, PyPI `vantage-md` carries the
-  executable server: one product name, one registry each, by design. What is
-  wrong is the *contents*, not the naming — PyPI froze at `0.4.2` on 2026-04-23
-  holding the retired FastAPI app, because `e4e3120` deleted the Python
-  packaging in the Go cutover and nothing replaced the wheel job.
-
-> [!WARNING]
-> **`uvx vantage-md` today installs a program that is not in this tree** — a
-> viewer four months behind `v0.5.3`, with a backend that was deleted. That is
-> **R7**, and its fix and its yank both live in
-> [`pypi-distribution.md`](../reference/pypi-distribution.md). Do not re-derive them here.
-
-What no distribution shape changes is that **the payload already tells every
-agent to run `uvx vantage-check`, and that promise resolves to nothing today.**
-That is [R1](#7-risks), it is live right now, and it is independent of everything
-else in this doc. *How* it resolves is
-[`pypi-distribution.md`](../reference/pypi-distribution.md) [`OQ-P2`](../reference/pypi-distribution.md#why-its-this-way); that it must resolve is
-not open.
+- **`vantage-check` is published on PyPI** as its own distribution since
+  `v0.5.4` (2026-09-01), with trusted publishing bound to
+  [`publish.yml`](../../.github/workflows/publish.yml)
+  ([`pypi-distribution.md` §7](../reference/pypi-distribution.md#7-two-pypi-projects-at-one-version)).
+- **`vantage-md` carries the Go server wheel** (its retired Python `0.4.1` and
+  `0.4.2` releases are yanked), and every `v<semver>` tag publishes both PyPI
+  projects at one version.
+- **`uvx vantage-check` resolves today.** The distribution prerequisite this
+  design originally waited on is shipped; adding the generator needs no new PyPI
+  project, no new trusted-publisher registration, and no release-matrix changes.
 
 ### 5.2 How `uvx` actually selects what to run
 
@@ -307,42 +344,41 @@ There is no `--entry` flag; the mechanics are:
 | `uvx --from <dist> <exe>` | Installs one distribution, runs a **differently named executable** from it |
 | `uvx <dist>@<version>` | Pins the version |
 
-Row 2 is the one already in production: `style-guide` is not an entrypoint, it
-is a branch in `parseArgs`
-([`cli.ts:44`](../../packages/vantage-check/src/cli.ts#L44)). Row 3 is the
-"another entrypoint" option, and it is the one with a hidden price here.
+Row 2 is the one already in production: `style-guide` and `index` are not
+separate entrypoints, they are branches in `parseArgs`
+([`cli.ts`](../../packages/vantage-check/src/cli.ts)). Row 3 is the "another
+entrypoint" option, and it carries unnecessary cost here.
 
 ### 5.3 Why a second entrypoint is expensive and a subcommand is free
 
-The wheel builder carries **no console-script shim** — the compiled binary *is*
-the installed script, dropped into `<pkg>-<ver>.data/scripts/`, which is what
-lets `uvx` exec a real executable with no interpreter in the path
-([`build-wheel.py`](../../scripts/build-wheel.py)). That
-design choice is deliberate and stated in the same file: the builder is
-*"deliberately zero-dependency — no setuptools, no hatchling, no build
-backend,"* because adding a Python build toolchain to a TypeScript project would
-cost more than writing the zip out by hand.
+[`build-wheel.py`](../../scripts/build-wheel.py) is deliberately zero-dependency
+— no `setuptools`, no `hatchling`, no build backend — and installs the compiled
+binary directly into `<pkg>-<ver>.data/scripts/`. Its `--alias` handling in
+`main()` ([`build-wheel.py`](../../scripts/build-wheel.py)) generates a tiny
+Python console-script launcher (`_alias.py`) solely to `os.execv` the single
+binary under its own name (`[target, *sys.argv[1:]]`), which is how
+`uvx vantage-md` aliases `vantage`. It does not dispatch a distinct command.
 
-The consequence is the whole argument. A second entrypoint in that wheel means
-either a **second copy of the binary** — `dist/vantage-check` measured
-92,296,392 bytes on 2026-08-31, so roughly 92 MB duplicated per wheel across
-five platforms — or introducing the console-script shim, which means Python code
-and a build backend, undoing the choice above.
+Giving the generator its own entrypoint therefore means either duplicating the
+~92 MB binary per wheel across four platform wheels, or adding command-dispatch
+logic to `_alias.py` — all to force callers onto the uglier
+`uvx --from vantage-check <exe>` invocation, and against
+[`pypi-distribution.md` P3](../reference/pypi-distribution.md#11-principles)
+("One wheel, one executable").
 
 | Option | Cost |
 | :--- | :--- |
-| **Second distribution** (`vantage-init` on PyPI) | A second registration and trusted-publisher config, a second release matrix, five more ~92 MB wheels, and a version-skew surface between two binaries that must agree about one style guide |
-| **Second entrypoint**, same wheel | ~92 MB duplicated per wheel, or a Python build backend the builder deliberately does not have |
-| **Subcommand** | One branch in `parseArgs` ([`cli.ts:20-52`](../../packages/vantage-check/src/cli.ts#L20-L52)) and one file under `src/commands/`. Ships with a release that already ships |
+| **Second distribution** (`vantage-init` on PyPI) | A second PyPI registration and trusted-publisher config, a second release matrix, four more ~92 MB wheels, and a version-skew surface between two binaries that must agree about one style guide |
+| **Second entrypoint**, same wheel | Clumsier `uvx --from` invocation plus either ~92 MB duplicated per wheel or custom dispatch logic in `_alias.py` |
+| **Subcommand** | One branch in `parseArgs` ([`cli.ts`](../../packages/vantage-check/src/cli.ts)) and one file under `packages/vantage-check/src/commands/`. Ships automatically with every `vantage-check` release |
 
 Folding this into the Go `vantage` binary is rejected for the reasons already
-recorded as **R3** in [`agent-cli.md`](../reference/agent-cli.md#why-its-this-way) — a second implementation
-that drifts from the renderer invisibly — with the added point that the Go
-binary has no PyPI presence to attach an entrypoint to in the first place.
+recorded as **R3** in
+[`agent-cli.md`](../reference/agent-cli.md#why-its-this-way) — a second
+implementation that drifts from the renderer invisibly.
 
-**Ruling: a subcommand of `vantage-check`.** The prerequisite is not new
-packaging work; it is finishing the packaging work the accepted design already
-depends on, which is [§8](#8-what-i-would-build-in-order) step 2.
+**Designer decision (2026-08-31; owner may overturn): build the generator as a
+subcommand of `vantage-check` ([Decision Ledger](#decision-ledger)).**
 
 ## 6. Non-goals
 
@@ -352,29 +388,28 @@ depends on, which is [§8](#8-what-i-would-build-in-order) step 2.
 - **Not solving document #1.** An agent that has never received a byte from
   Vantage is unreachable. Accepted permanently, not deferred.
 - **Not a copy of the style guide anywhere.** **P5**.
-- **Not a second binary, distribution, or entrypoint.** [§5](#5-packaging-one-binary-one-distribution-more-subcommands).
+- **Not a second binary, distribution, or entrypoint.**
+  [§5](#5-packaging-one-binary-one-distribution-more-subcommands).
 - **Not an unrequested write to anyone's repository.** What "requested" means
-  when an agent is the invoker is [OQ-B2](#open-questions); that it must be
-  requested is not open.
+  when an agent is the invoker is [OQ-B2](#OQ-B2); that it must be requested is
+  not open.
 - **Not a handshake, a schema version, or any other conditionality.** The
-  payload is the same text on every turn —
-  **P6**, [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows).
+  payload is the same text on every turn — **P6**,
+  [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows).
 - **Not a longer payload than it has to be.** Every line is prompt tokens on
   every review turn, forever.
 - **Not a change to the inbox protocol.** The `reply` wrapper stays iceboxed
-  where [`agent-cli.md`'s OQ-4](../reference/agent-cli.md#why-its-this-way) left it.
+  where [`agent-cli.md`'s OQ-4](../reference/agent-cli.md#why-its-this-way) left
+  it.
 
 ## 7. Risks
 
 | Risk | Mitigation |
 | :--- | :--- |
-| **R1. The payload already promises a command that does not resolve** — `uvx vantage-check` has no PyPI project and no release ([§5.1](#51-where-the-packaging-actually-stands)). An agent that tries it once and gets nothing does not try again | Register and tag before anything else here ([§8](#8-what-i-would-build-in-order) step 2). Until then the line's own "deliver anyway" clause keeps it from blocking work, but it is spending first contact on a dead command |
-| **R2. Payload bloat** — tokens on every turn, and a long block gets skimmed rather than read | One sentence for the proactive line, measured against the fixative paragraph already there. [OQ-B5](#open-questions). Not by sending it conditionally: that trade is priced and rejected in [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows) |
-| **R3. An agent writes to a repo nobody asked it to write to** — following our instructions, which makes it our doing | [OQ-B2](#open-questions). Default to printing, not writing |
-| **R4. A persisted pointer outlives the tool's reach** — a skill that says "run `uvx …`" in a sandbox without `uvx` is a dead end on every future document, not just once | The generated text carries the same fallback the fixative line does: if it is not available, carry on |
-| **R5. Name lock-in** — the distribution name is unclaimed today and permanent after first publish, while the tool is growing commands that are not checks | Settle it before step 2, not after. [OQ-B4](#open-questions) |
-| **R6. Two-mode confusion** — an agent runs the generator instead of the check, or treats the check as setup | Distinct verbs, one sentence each, and the fixative line keeps its current position and wording |
-| **R7. A dead distribution still answers to a name we use** — `uvx vantage-md` installs the retired Python app ([§5.1](#51-where-the-packaging-actually-stands)). An agent guessing the name, or a human following an old README, gets working-but-abandoned software, which is worse than the 404 `vantage-check` gives | Owned by [`pypi-distribution.md`](../reference/pypi-distribution.md) ([`OQ-P1`](../reference/pypi-distribution.md#why-its-this-way) and [§6.4](../reference/pypi-distribution.md#64-the-yanked-python-releases) there). Not a blocker for anything in this doc |
+| **R2. Payload bloat** — tokens on every turn, and a long block gets skimmed rather than read | Bound the proactive instruction tightly ([OQ-B5](#OQ-B5)). Not by sending it conditionally: that trade is priced and rejected in [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows) |
+| **R3. An agent writes to a repo nobody asked it to write to** — following our instructions, which makes it our doing | [OQ-B2](#OQ-B2). Default to printing to stdout, not writing |
+| **R4. A persisted pointer outlives the tool's reach** — a skill that says "run `uvx …`" in a sandbox without `uvx` is a dead end on every future document, not just once | The generated text carries the same fallback the fixative line does: if it is not available or exits `2`, carry on |
+| **R6. Two-mode confusion** — an agent runs the generator instead of the check, or treats the check as setup | Distinct verbs, concise framing, and the fixative paragraph keeps its current position and wording |
 
 **What this deletes.** The premise that a document's quality depends on a review
 round having already happened to it. And the last remaining reason for an
@@ -384,26 +419,19 @@ happen automatically next time."*
 
 ## 8. What I would build, in order
 
-1. **Point this repo's own `AGENTS.md` at the guide and the checker** — **done
-   2026-09-01 in `879650b`.** Before it, every mention of `vantage-check` in
-   that file was about building or testing the package, so in the repo that
-   *owns* the tool an agent discovered the checker by having the pre-commit hook
-   reject a commit. It now names `vantage-check <file>` and `vantage-check
-   style-guide` and says to run them before writing. That bullet is the
-   hand-written form of what step 3 generates, which makes it the dogfood — and
-   the reason step 3's output must stay a pointer (**P5**) rather than a copy.
-2. **Make `uvx vantage-check` resolve.** Clears **R1**, and it is the one step
-   this design cannot do for itself: it is
-   [`pypi-distribution.md`](../reference/pypi-distribution.md) [§7.1](../reference/pypi-distribution.md#71-trusted-publishers), gated by that doc's
-   [`OQ-P2`](../reference/pypi-distribution.md#why-its-this-way) (own project or a seat in `vantage-md`) and by
-   [OQ-B4](#open-questions) here if the answer is a new name, since publishing is
-   what makes a name permanent. Nothing below is worth much while the command the
-   payload names cannot be installed.
-3. **The generator subcommand**, printing to stdout only. No writes, no flags
-   beyond format selection.
-4. **The payload's proactive line.** One sentence, after the fixative
-   paragraph — a checker nobody knows to install stays uninstalled.
-5. **`--write`**, only if [OQ-B2](#open-questions) rules for it.
+Two prerequisites are already in place: this repo's own
+[`AGENTS.md`](../../AGENTS.md) points agents at `vantage-check style-guide` and
+`vantage-check <file>` (`681f1fa8`, dogfooding **P5**), and `uvx vantage-check`
+resolves on PyPI since `v0.5.4` ([§5.1](#51-where-the-packaging-stands)). The
+remaining work, once the open questions below are ruled:
+
+1. **The generator subcommand**, printing to stdout only, with format selection
+   per [OQ-B1](#OQ-B1) and [OQ-B3](#OQ-B3).
+2. **The payload's proactive instruction** in `respondingInstructions`
+   ([`useReviewStore.ts`](../../frontend/src/stores/useReviewStore.ts)), sized
+   per [OQ-B5](#OQ-B5) and obeying the read/write boundary from
+   [OQ-B2](#OQ-B2).
+3. **`--write` mode**, only if [OQ-B2](#OQ-B2) rules for it.
 
 ## 9. Alternatives considered
 
@@ -411,130 +439,137 @@ happen automatically next time."*
   document and lets the knowledge evaporate with the context window, which is
   the [§2](#2-the-payload-is-first-contact-not-a-late-reminder) diagnosis.
 - **A second PyPI distribution for the proactive half.** Rejected — two
-  registrations, two release matrices, ten more wheels, and a skew surface
-  between binaries that share one style guide ([§5.3](#53-why-a-second-entrypoint-is-expensive-and-a-subcommand-is-free)).
-- **A second entrypoint on one distribution.** Rejected. Free in a normal Python
-  project; here it costs ~92 MB duplicated per wheel or the build backend
-  `build-wheel.py` deliberately refuses ([§5.3](#53-why-a-second-entrypoint-is-expensive-and-a-subcommand-is-free)).
+  registrations, two release matrices, four more ~92 MB wheels, and a skew
+  surface between binaries that share one style guide
+  ([§5.3](#53-why-a-second-entrypoint-is-expensive-and-a-subcommand-is-free)).
+- **A second entrypoint on one distribution.** Rejected. Forces `uvx --from` and
+  either duplicates the ~92 MB binary or adds command dispatch to `_alias.py`
+  ([§5.3](#53-why-a-second-entrypoint-is-expensive-and-a-subcommand-is-free)).
 - **Hang it off the Go `vantage` binary.** Rejected on
-  [`agent-cli.md`](../reference/agent-cli.md#why-its-this-way) **R3**, and it has no PyPI presence anyway.
+  [`agent-cli.md`](../reference/agent-cli.md#why-its-this-way) **R3**.
 - **Embed the style guide in the generated artifact.** Rejected on **P5**. This
   is the copy that already drifted once.
 - **A schema version or handshake token the agent stamps into the document**, so
-  the proactive half is sent only when it is new. Rejected in [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows): it probes a
-  state Vantage cannot observe, and it rebuilds the document-as-message-channel
-  protocol the directive contract retired.
+  the proactive half is sent only when it is new. Rejected in
+  [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows): it
+  probes a state Vantage cannot observe, and it rebuilds the
+  document-as-message-channel protocol the directive contract retired.
 - **Have Vantage detect and write agent config directly** — scan for `.claude/`
-  or `AGENTS.md` on server start. Rejected: [`agent-cli.md` §10](../reference/agent-cli.md#10-non-goals),
-  and it needs Vantage running to help an agent, against the spirit of **P1**.
-- **An MCP server.** Rejected in [`agent-cli.md` §10](../reference/agent-cli.md#10-non-goals) and nothing
-  here changes it.
+  or `AGENTS.md` on server start. Rejected:
+  [`agent-cli.md` §10](../reference/agent-cli.md#10-non-goals), and it needs
+  Vantage running to help an agent, against the spirit of **P1**.
+- **An MCP server.** Rejected in
+  [`agent-cli.md` §10](../reference/agent-cli.md#10-non-goals) and nothing here
+  changes it.
 
 ## Decision Ledger
 
-| ID | Ruling / Decision | Date | Settled in |
-| :--- | :--- | :--- | :--- |
-| OQ-B6 | No schema version, token, or conditionality in the payload. Raised and settled the same day: the state it would probe is unobservable, and `inline-markup.md` **D3** already forbids version negotiation | 2026-09-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** |
-| — | [OQ-B6](#decision-ledger) amended: the payload is a pure function of the document *and the build*. A release viewer's own release, a constant of the build that probes no state, rides in front of the checker command as `VANTAGE_VIEWER` ([`checker-version-skew.md` §5](checker-version-skew.md#5-the-viewers-version-in-the-review-payload), [OQ-VS1](checker-version-skew.md#decision-ledger) B) | 2026-10-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** |
+| ID | Ruling / Decision | Date | Settled in | Built |
+| :--- | :--- | :--- | :--- | :--- |
+| — | Designer decision (owner may overturn): build the generator as a subcommand of `vantage-check`, not a second PyPI distribution or a second entrypoint | 2026-08-31 | [§5.3](#53-why-a-second-entrypoint-is-expensive-and-a-subcommand-is-free) | — |
+| OQ-B4 | Settled by release `v0.5.4` (recorded by designer; owner may overturn): register and publish the CLI on PyPI under `vantage-check` (see [`pypi-distribution.md` §7](../reference/pypi-distribution.md#7-two-pypi-projects-at-one-version)) | 2026-09-01 | [§5.1](#51-where-the-packaging-stands) | ✅ |
+| OQ-B6 | Designer decision (owner may overturn): no schema version, token, or conditionality in the payload — the state it would probe is unobservable, and [`inline-markup.md`](../reference/inline-markup.md) **D3** forbids version negotiation | 2026-09-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** | ✅ |
+| — | Designer decision from [OQ-VS1](checker-version-skew.md#decision-ledger) B (owner may overturn): [OQ-B6](#decision-ledger) amended so the payload is a pure function of the document *and the build*, with a release viewer's own release riding in front of the checker command as `VANTAGE_VIEWER` ([`checker-version-skew.md` §5](checker-version-skew.md#5-the-viewers-version-in-the-review-payload)) | 2026-10-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** | ✅ |
+| OQ-B7 | Designer decision from [OQ-P2](../reference/pypi-distribution.md#why-its-this-way) (owner may overturn): separate PyPI distributions for server (`vantage-md`) and CLI (`vantage-check`), moved to and settled in [`pypi-distribution.md` §7](../reference/pypi-distribution.md#7-two-pypi-projects-at-one-version) | 2026-09-01 | [§5.1](#51-where-the-packaging-stands) | ✅ |
 
 ## Open Questions
 
 Settled questions move to the [Decision Ledger](#decision-ledger) above.
 
-1. 💬 **OQ-B1: What is the generator's command surface?**
+1. 💬 **OQ-B1: What command should print the agent setup snippet?**
 
-   `vantage-check init`? `install-guide`? A flag on the existing command
-   (`style-guide --format skill`)? This decides what the payload sentence says,
-   so it is upstream of step 4.
+   A developer finishes their first Vantage review and wants a snippet for their
+   agent's config so future docs follow Vantage's rules automatically. Today
+   `vantage-check` has `check`, `style-guide`, and `index`, with no setup
+   command. The name we pick will be frozen into every review payload.
 
-   <!-- vantage: question id=OQ-B1 leaning="`init`, printing to stdout, with `--format agents-md|skill` — it reads as setup rather than as another check, and it keeps `style-guide` meaning exactly one thing." -->
+   - **A — `vantage-check init` (with `--format agents-md|skill`).** Reads as
+     setup rather than another check, and keeps `style-guide` meaning one thing.
+   - **B — `vantage-check style-guide --format agents-md|skill`.** Adds no
+     top-level command, but overloads a command that currently prints the full
+     guide.
+   - **C — `vantage-check install-guide`.** Explicit about its purpose, but
+     longer to type and read in the payload.
 
-   _Leaning:_ `init`, printing to stdout, with `--format agents-md|skill`. It
-   reads as setup rather than as another check, and it keeps `style-guide`
-   meaning exactly one thing.
+   <!-- vantage: question id=OQ-B1 leaning="A (`vantage-check init`) — reads as setup rather than another check, and keeps `style-guide` meaning one thing." -->
 
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-2. 💬 **OQ-B2: Does the proactive line ask the agent to write, or only to
-   read?**
-
-   "Run `vantage-check init >> AGENTS.md`" persists the pointer without the
-   human ever opting in — we would be instructing an agent to modify a repo on
-   the strength of a paragraph the human pasted for a different purpose.
-
-   "Run `vantage-check style-guide` before your next document" persists nothing
-   and relies on the agent's own memory. This is the closure question for
-   [§3](#3-fixative-and-proactive) and gates step 5.
-
-   <!-- vantage: question id=OQ-B2 leaning="Read-only in the payload, with `--write` as a human-invoked convenience. A pasted review comment is thin consent for a config write, and R3 is the kind of surprise that gets a tool uninstalled." -->
-
-   _Leaning:_ read-only in the payload; `--write` exists but is a
-   human-invoked convenience. A pasted review comment is thin consent for a
-   config write, and **R3** is the kind of surprise that gets a tool uninstalled.
+   _Leaning:_ A (`vantage-check init`) — reads as setup rather than another
+   check, and keeps `style-guide` meaning one thing.
 
    **Answer:**
 
    > _(empty — fill in when decided)_
 
-3. 💬 **OQ-B3: Which formats does the generator emit?**
+2. 💬 **OQ-B2: Should the review payload ask the agent to write agent config, or stay read-only?**
 
-   `AGENTS.md` stanza only, `SKILL.md` only, both, or a broader set as
-   conventions multiply.
+   A reviewer copies comments from Vantage and pastes them into their coding
+   agent to fix one Markdown file. Today the pasted text only asks the agent to
+   check that file before delivering. Adding a setup instruction
+   ([§3](#3-fixative-and-proactive)) forces a choice on whether a pasted review
+   comment authorizes editing repository config.
 
-   <!-- vantage: question id=OQ-B3 leaning="Both, and stop there. They cover the portable case and the progressive-disclosure case; a third is a maintenance surface with no distinct reach." -->
+   - **A — Read-only in the payload; `--write` is human-invoked only.** The
+     payload mentions the setup command without asking the agent to edit
+     `AGENTS.md`. Prevents surprise repo edits, but requires the human to opt
+     in.
+   - **B — Ask the agent to persist the pointer.** The payload instructs the
+     agent to append the snippet on first contact. Makes setup automatic, but
+     modifies repository files from a pasted review comment.
 
-   _Leaning:_ both, and stop there. They cover the portable case and the
-   progressive-disclosure case; a third is a maintenance surface with no
-   distinct reach.
+   <!-- vantage: question id=OQ-B2 leaning="A (Read-only in the payload; `--write` is human-invoked only) — a pasted review comment is thin consent for editing repository config, and surprise writes get tools uninstalled." -->
 
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-4. 💬 **OQ-B4: Register `vantage-check` on PyPI now, under that name?**
-
-   The name is unclaimed (404 as of 2026-09-01) and the window closes at first
-   publish (**R5**). The tool is already growing commands that are not checks,
-   so the name is arguably slightly narrow — but it is the name the payload,
-   the userguide, and the wheel builder all hardcode.
-
-   <!-- vantage: question id=OQ-B4 leaning="Register as-is. `check` is the load-bearing command, and a marginally narrow name costs less than a rename across three surfaces plus a squatted PyPI project." -->
-
-   _Leaning:_ register as-is. `check` is the load-bearing command; a marginally
-   narrow name costs less than a rename across three surfaces plus a squatted
-   PyPI project. The owner action is a repeat, not a first: [§5.1](#51-where-the-packaging-actually-stands) shows it was
-   done once for `vantage-md`. Downstream of [`OQ-P2`](../reference/pypi-distribution.md#why-its-this-way) in
-   [`pypi-distribution.md`](../reference/pypi-distribution.md), which decides whether a second
-   name is needed at all.
+   _Leaning:_ A (Read-only in the payload; `--write` is human-invoked only) — a
+   pasted review comment is thin consent for editing repository config, and
+   surprise writes get tools uninstalled.
 
    **Answer:**
 
    > _(empty — fill in when decided)_
 
-5. 💬 🤷 **OQ-B5: How much payload budget does the proactive line get?**
+3. 💬 **OQ-B3: Which formats should the generator emit?**
 
-   One sentence, or a short block with the install command spelled out per
-   format? Pure judgment about a prompt you read more often than I do.
+   Two teams adopt Vantage: one keeps project rules in a plain `AGENTS.md`
+   loaded every session, and the other uses a `SKILL.md` whose short description
+   triggers on demand when writing Markdown. Today neither has a generated
+   snippet. Supporting more formats widens reach but adds templates to maintain.
 
-   <!-- vantage: question id=OQ-B5 leaning="One sentence. The fixative paragraph is already the longest non-protocol block in the payload, and R2 compounds every turn." -->
+   - **A — Both `AGENTS.md` stanza and `SKILL.md`, and stop there.** Covers the
+     portable always-in-context file and progressive disclosure with two tiny
+     templates.
+   - **B — `AGENTS.md` stanza only.** Minimal surface, but leaves skill-based
+     agents with no progressive-disclosure template.
+   - **C — `SKILL.md` only.** Fits skill-capable agents, but misses plain
+     `AGENTS.md` workflows.
 
-   _Leaning:_ one sentence. The fixative paragraph is already the longest
-   non-protocol block in the payload, and **R2** compounds every turn.
+   <!-- vantage: question id=OQ-B3 leaning="A (Both `AGENTS.md` stanza and `SKILL.md`, and stop there) — covers the portable case and progressive disclosure without taking on tool-specific formats." -->
+
+   _Leaning:_ A (Both `AGENTS.md` stanza and `SKILL.md`, and stop there) —
+   covers the portable case and progressive disclosure without taking on
+   tool-specific formats.
 
    **Answer:**
 
    > _(empty — fill in when decided)_
 
-6. 🔒 **OQ-B7: One PyPI distribution for both entry points, or two? — MOVED.**
+4. 💬 🤷 **OQ-B5: How much space in the review payload should the setup instruction take?**
 
-   This is now [`OQ-P2`](../reference/pypi-distribution.md#why-its-this-way) in [`pypi-distribution.md`](../reference/pypi-distribution.md), which
-   owns the packaging ground and can price it against the server's wheel path
-   rather than in the abstract. The ID stays here because commits and [§5.1](#51-where-the-packaging-actually-stands) cite
-   it; the deliberation, the options, and the leaning (its own project) live
-   there.
+   Every time a reviewer clicks Copy in Vantage, the clipboard carries the
+   delivery instructions and the pre-delivery check paragraph. Adding a setup
+   instruction means every future review turn carries those extra tokens, even
+   in repositories already configured.
+
+   - **A — One sentence.** Appends a single sentence naming the setup command
+     after the check paragraph. Keeps token cost minimal, at the risk of being
+     skimmed.
+   - **B — A short block with per-format commands.** Spells out the exact
+     command for each format in a short fenced block. Easier to act on
+     immediately, but adds several lines to every review payload forever.
+
+   <!-- vantage: question id=OQ-B5 leaning="A (One sentence) — the check paragraph is already the longest non-protocol block in the payload, and extra lines compound on every turn." -->
+
+   _Leaning:_ A (One sentence) — the check paragraph is already the longest
+   non-protocol block in the payload, and extra lines compound on every turn.
 
    **Answer:**
 
-   > _(see [`OQ-P2`](../reference/pypi-distribution.md#why-its-this-way) in [`pypi-distribution.md`](../reference/pypi-distribution.md))_
+   > _(empty — fill in when decided)_
