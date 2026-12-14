@@ -209,6 +209,16 @@ describe("ref/unlinked-oq", () => {
 
     expect(ruleIds(report)).toEqual([]);
   });
+
+  it("accepts a reference-style question link", async () => {
+    const root = makeTree({
+      "docs/index.md": `# Q\n\n${OQ}\n\nA question.\n\nSee [OQ-4][q].\n\n[q]: #OQ-4\n`,
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([]);
+  });
 });
 
 describe("ref/unlinked-section", () => {
@@ -343,6 +353,36 @@ describe("ref/unlinked-section", () => {
     expect(report.findings[0]?.message).toContain(
       "#4a-the-letter-suffixed-section",
     );
+  });
+
+  it("accepts a reference-style section link", async () => {
+    const root = makeTree({
+      "docs/index.md": `${NUMBERED}\nAs [§4.1][s] explains.\n\n[s]: #41-the-grammar\n`,
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([]);
+  });
+
+  it("reports a § link whose fragment resolves nowhere once, by link/dead-section-anchor", async () => {
+    const root = makeTree({
+      "docs/index.md": `${NUMBERED}\nAs [§4.1](#does-not-exist) explains.\n`,
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual(["link/dead-section-anchor"]);
+  });
+
+  it("reports a malformed percent escape as link/missing-target without throwing", async () => {
+    const root = makeTree({
+      "docs/index.md": `${NUMBERED}\nAs [§4.1](bad%zz.md#41-the-grammar) explains.\n`,
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual(["link/missing-target"]);
   });
 });
 
@@ -532,5 +572,41 @@ describe("ref/unlinked-file", () => {
 
     expect(ruleIds(report)).toEqual(["ref/unlinked-file"]);
     expect(report.findings[0]?.message).toContain("a different file");
+  });
+
+  it("strips the query string as well as the fragment", async () => {
+    const root = makeTree({
+      "docs/index.md": "See [`f.md`](f.md?plain=1).\n",
+      "docs/f.md": "# F\n",
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([]);
+  });
+
+  it("accepts a reference-style file link", async () => {
+    const root = makeTree({
+      "docs/index.md": "See [`f.md`][f].\n\n[f]: ./f.md\n",
+      "docs/f.md": "# F\n",
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([]);
+  });
+
+  it("reports a malformed percent escape as link/missing-target without throwing", async () => {
+    const root = makeTree({
+      "docs/index.md": "See [`f.md`](bad%zz.md).\n",
+      "docs/f.md": "# F\n",
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([
+      "link/missing-target",
+      "ref/unlinked-file",
+    ]);
   });
 });

@@ -279,4 +279,29 @@ describe("the --jobs option", () => {
     expect(code).not.toBe(EXIT_ENVIRONMENT);
     expect(io.stderr).toContain(JOBS_ENV);
   });
+
+  it("checks every other file and keeps exit code unchanged on a malformed percent escape", async () => {
+    const root = makeTree({
+      "docs/a.md": "# A\n\nSee [§1](bad%zz.md#one) and [`f.md`](bad%zz.md).\n",
+      "docs/b.md": "# B\n\nSee [gone](./nowhere.md).\n",
+      "docs/f.md": "# F\n",
+    });
+
+    const outputs = await Promise.all(
+      ["1", "2"].map(async (jobs) => {
+        const io = bufferIo(root);
+        const code = await run(
+          ["check", "docs", "--jobs", jobs],
+          io,
+          inProcess,
+        );
+        return { code, stdout: io.stdout, stderr: io.stderr };
+      }),
+    );
+
+    expect(outputs[0]?.code).toBe(EXIT_FINDINGS);
+    expect(outputs[0]?.stdout).toContain("nowhere.md");
+    expect(outputs[0]?.stdout).toContain("bad%zz.md");
+    expect(outputs[1]).toEqual(outputs[0]);
+  });
 });

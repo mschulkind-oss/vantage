@@ -242,7 +242,7 @@ export function splitFragment(url: string): { path: string; fragment: string } {
  * The on-disk name a link's path part refers to: query string dropped, percent
  * escapes decoded.
  */
-function cleanPath(path: string): string {
+export function cleanPath(path: string): string {
   const query = path.indexOf("?");
   const withoutQuery = query === -1 ? path : path.slice(0, query);
   try {

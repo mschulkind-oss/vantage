@@ -3,7 +3,7 @@ title: "Linked references — question anchors, and the rules that make a refere
 status: accepted
 stage: CURRENT
 verified: 2026-12-14
-verified_commit: 22e68bf
+verified_commit: ea4b441
 covers:
   - packages/vantage-check/src/rules/references.ts
   - packages/vantage-check/src/core/openQuestions.ts
@@ -129,10 +129,9 @@ What a maintainer breaks by accident.
   heading that carries a question anchor.
 - **One finding per defect.** `ref/*` requires the link. Whether its target
   exists is `link/missing-target`'s finding and whether its fragment resolves is
-  `link/dead-section-anchor`'s. One overlap remains: a § link whose fragment
-  resolves nowhere, to a target whose numbered headings carry that number, is
-  reported by both, because `ref/unlinked-section` compares the fragment with
-  the slug the number names rather than with the target's anchors.
+  `link/dead-section-anchor`'s, so `ref/unlinked-section` leaves a fragment that
+  resolves nowhere to `link/dead-section-anchor` and reports only a resolving
+  fragment that points at a different section.
 - **A fenced block is never read.** It is how a writer puts a specimen on the
   page on purpose, so no rule here may reach into one.
 
@@ -322,11 +321,10 @@ re-parse of the kind `vantage/block-split` makes.
 
 A reference **inside a link, at any depth** — inside emphasis inside a link, for
 instance — counts as linked: the walk tracks the enclosing link, not the
-immediate parent. An inline link, `[text](url)`, counts, and so does an
-autolink, `<https://…>`, whose text is its URL. A reference-style link,
-`[text][label]`, is not resolved through its definition, so a reference written
-that way is reported as bare, although the `link/*` rules do read definitions
-([Known gaps](#known-gaps)).
+immediate parent. Inline links (`[text](url)`), autolinks (`<https://…>`), and
+reference-style links (`[text][label]`, `[text][]`, `[text]`, resolved through
+their `definition` nodes) all count, with the same link-target checks as inline
+links.
 
 A heading's own number is not a reference: the section sign is what marks one
 that points elsewhere, and a numbered heading carries none.
@@ -394,18 +392,20 @@ rare enough that matching it would cost more in false positives than it catches.
 A match outside a link is a finding. Inside one, the rule checks that the link
 goes to the section the number names, **in the document the link targets**:
 
-1. The target is the link's path resolved against this document's directory,
-   percent-decoding first, or this document itself when the link is a bare
-   fragment. A link with no fragment, or to a file that is not Markdown, is
-   accepted without further checks. A malformed percent escape in the path
-   makes the rule throw, which fails the check run rather than reporting the
-   link ([Known gaps](#known-gaps)).
+1. The target is the link's path with any query string stripped and
+   percent-decoded (falling back to the raw path on a malformed percent escape,
+   as `link/*` does, so `link/missing-target` reports it without failing the
+   run), resolved against this document's directory, or this document itself when
+   the link is a bare fragment. A link with no fragment, or to a file that is not
+   Markdown, is accepted without further checks.
 2. The target's **numbered headings** are those whose text opens with a dotted
    number followed by a period, a closing parenthesis or whitespace. When two
    headings carry the same number, the first claims it.
-3. When the number names a heading in the target and the link's fragment is
-   anything but that heading's slug — another heading, a question anchor, or a
-   fragment that resolves nowhere — that is a finding.
+3. When the number names a heading in the target and the link's fragment resolves
+   in the target (or is a line anchor or `user-content-` id) to anything other
+   than that heading's slug — another heading, a question anchor, or a line
+   anchor — that is a finding. A fragment that resolves nowhere is left to
+   `link/dead-section-anchor`.
 
 When the target has **no numbered headings at all**, or none carrying that
 number, the rule requires the link and says nothing about where it points: an
@@ -465,13 +465,11 @@ just build                 no — whitespace
 ```
 
 A linked token must link to **the file it names**: the link's path, its
-fragment stripped and percent-decoded, is resolved against the document's
-directory and compared with the token's resolution. A link anywhere else —
-another file, or an external URL — is a finding, because a reference that names
-one file and opens another is worse than no link. A query string is not
-stripped, so a correct link that carries one (`f.md?plain=1`) is reported as a
-different file, although the `link/*` rules accept it
-([Known gaps](#known-gaps)).
+fragment and query string stripped and percent-decoded (falling back to the raw
+path on a malformed escape, as `link/*` does), is resolved against the
+document's directory and compared with the token's resolution. A link anywhere
+else — another file, or an external URL — is a finding, because a reference that
+names one file and opens another is worse than no link.
 
 Resolution is against the document's directory only, never the repository root
 ([Why it's this way](#why-its-this-way)).
@@ -535,28 +533,7 @@ that a reference is a link, and `vantage-check style-guide` prints it.
 
 ## Known gaps
 
-Behavior the code has that breaks an invariant above, or a neighboring rule's
-contract. Each is a defect in the code, not a ruling, and fixing it is
-[`as-built-defects.md`](../design/as-built-defects.md)'s work; when one is
-fixed, its entry goes and the section that describes the behavior changes with
-it.
-
-- **A malformed percent escape fails the check run.** `ref/unlinked-section`
-  and `ref/unlinked-file` percent-decode a link's path without a guard, so a
-  path such as `bad%zz.md` makes the rule throw, where the `link/*` rules report
-  the same link as `link/missing-target`. A one-thread check run ends with an
-  internal error and prints no report; in a parallel one, the file's whole shard
-  becomes a `run/shard` failure and the other shards are reported. Both exit
-  `3` ([`check-performance.md` §5.6](check-performance.md#56-a-shard-that-never-answers)).
-- **A query string makes a correct filename link "a different file".**
-  `ref/unlinked-file` strips a link's fragment but not its query; the `link/*`
-  rules strip both.
-- **A reference-style link counts as bare.** The `ref/*` rules recognize only
-  inline links and autolinks, so `[OQ-N][q]`, `[§N][s]` and ``[`f.md`][f]`` are
-  each reported as a bare reference, although the `link/*` rules resolve the
-  same definitions.
-- **A dead § fragment is reported twice**, by `link/dead-section-anchor` and by
-  `ref/unlinked-section` ([Invariants](#invariants)).
+None.
 
 ---
 

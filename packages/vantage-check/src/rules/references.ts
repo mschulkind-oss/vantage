@@ -1,10 +1,19 @@
 import { dirname, resolve } from "node:path";
-import type { Link, Root, RootContent, Table } from "mdast";
+import type {
+  Definition,
+  Link,
+  LinkReference,
+  Root,
+  RootContent,
+  Table,
+} from "mdast";
 import { visit } from "unist-util-visit";
 import { toString } from "mdast-util-to-string";
+import { parseLineAnchor } from "../../../vantage-md/src/lineAnchor.js";
 import type { Collector, FilePosition } from "../core/collector.js";
 import { fileLine } from "../core/document.js";
 import { isMarkdown } from "../core/workspace.js";
+import { cleanPath } from "./links.js";
 
 /**
  * `ref/*` — a reference written as text instead of a link.
@@ -48,15 +57,36 @@ const PATH_SHAPED = /^[\w./-]+\.[A-Za-z0-9]{1,6}$/;
 /** Punctuation a reference in prose picks up from the sentence around it. */
 const TRIM_PUNCTUATION = /^[("'`[]+|[)"'`\].,;:!?]+$/g;
 
+/** A resolved link URL from either an inline `link` or a `linkReference`. */
+interface ResolvedLink {
+  url: string;
+}
+
 /** One reference found in the document, with the link enclosing it, if any. */
 interface Reference {
   /** The matched text, `§` or `OQ-` prefix included. */
   text: string;
   at: FilePosition;
   /** The link this reference sits inside, or undefined when it is bare. */
-  link: Link | undefined;
+  link: ResolvedLink | undefined;
   /** Whether the reference is a question's own bold title — `**OQ-4: …**`. */
   isTitle: boolean;
+}
+
+/**
+ * Every link definition in the document, keyed by normalized identifier.
+ *
+ * CommonMark gives precedence to the first definition for an identifier, so
+ * later duplicates do not overwrite it.
+ */
+function collectDefinitions(root: Root): Map<string, string> {
+  const definitions = new Map<string, string>();
+  visit(root, "definition", (node: Definition) => {
+    if (!definitions.has(node.identifier)) {
+      definitions.set(node.identifier, node.url);
+    }
+  });
+  return definitions;
 }
 
 /**
@@ -69,13 +99,27 @@ interface Reference {
  */
 function walkText(
   root: Root,
-  inLink: Link | undefined,
-  visitor: (node: RootContent, link: Link | undefined, bold: boolean) => void,
+  inLink: ResolvedLink | undefined,
+  visitor: (
+    node: RootContent,
+    link: ResolvedLink | undefined,
+    bold: boolean,
+  ) => void,
   skipSubtrees: ReadonlySet<unknown> = new Set(),
 ): void {
+  const definitions = collectDefinitions(root);
+  const resolveLink = (node: RootContent | Root): ResolvedLink | undefined => {
+    if (node.type === "link") return { url: (node as Link).url };
+    if (node.type === "linkReference") {
+      const url = definitions.get((node as LinkReference).identifier);
+      return url === undefined ? undefined : { url };
+    }
+    return undefined;
+  };
+
   const descend = (
     node: RootContent | Root,
-    link: Link | undefined,
+    link: ResolvedLink | undefined,
     bold: boolean,
   ): void => {
     if (skipSubtrees.has(node)) return;
@@ -87,7 +131,7 @@ function walkText(
     // a claim, and a rule that edited one would break the thing it shows.
     if (node.type === "code" || node.type === "html") return;
 
-    const enclosing = node.type === "link" ? (node as Link) : link;
+    const enclosing = resolveLink(node) ?? link;
     const emphasized = bold || node.type === "strong";
     const children = (node as { children?: RootContent[] }).children;
     if (!children) return;
@@ -157,7 +201,7 @@ function collectReferences(
 
   const collect = (
     node: RootContent,
-    link: Link | undefined,
+    link: ResolvedLink | undefined,
     bold: boolean,
   ) => {
     const value = (node as { value?: string }).value;
@@ -287,12 +331,24 @@ export function checkSectionReferences(collector: Collector): void {
     const fragment = fragmentOf(ref.link.url);
     if (fragment === undefined) continue;
 
-    const targetPath = pathOf(ref.link.url);
+    const targetPath = cleanPath(pathOf(ref.link.url));
     const target =
-      targetPath === ""
-        ? collector.doc.path
-        : resolve(documentDir, decodeURIComponent(targetPath));
+      targetPath === "" ? collector.doc.path : resolve(documentDir, targetPath);
     if (!isMarkdown(target)) continue;
+
+    // A fragment that resolves nowhere is `link/dead-section-anchor`'s finding,
+    // not this rule's (one finding per defect). Line anchors and
+    // `user-content-` ids resolve outside `documentAnchors`, so they still get
+    // checked against the heading number here.
+    const anchors = collector.workspace.documentAnchors(target);
+    if (
+      anchors &&
+      !anchors.has(fragment) &&
+      !parseLineAnchor(fragment) &&
+      !fragment.startsWith("user-content-")
+    ) {
+      continue;
+    }
 
     // Through the workspace even for this document's own headings: it holds the
     // index built from the very tree `loadDocument` parsed (see
@@ -385,7 +441,7 @@ export function checkFileReferences(collector: Collector): void {
         continue;
       }
 
-      const linked = resolve(documentDir, decodeURIComponent(pathOf(link.url)));
+      const linked = resolve(documentDir, cleanPath(pathOf(link.url)));
       if (linked === target) continue;
 
       collector.report(

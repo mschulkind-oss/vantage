@@ -40,43 +40,6 @@ question for the human.
 
 ---
 
-## The checker
-
-4. **A malformed percent escape ends a check.** `ref/unlinked-section` and
-   `ref/unlinked-file` percent-decode a link's path with no guard, so a link
-   whose path holds a malformed escape, such as `bad%zz.md`, makes the rule
-   throw: a one-thread run prints an internal error and no report, and a
-   parallel run loses that file's whole shard as a
-   `run/shard` failure. Both exit `3`, where the `link/*` rules report the same
-   link as `link/missing-target`. A broken link is a statement about the
-   document, so it breaks the invariant that a finding is about the document and
-   a failure about the run ([`agent-cli.md` §1.2](../reference/agent-cli.md#12-invariants));
-   what the throw costs each kind of run is
-   [`check-performance.md` §5.6](../reference/check-performance.md#56-a-shard-that-never-answers)'s.
-   Fixed when that link gets the `link/*` rules' answer and the run checks every
-   other file. Described in
-   [`linked-references.md`](../reference/linked-references.md#known-gaps).
-5. **A query string makes a correct filename link "a different file".**
-   `ref/unlinked-file` strips a link's fragment and not its query, so
-   ``[`f.md`](f.md?plain=1)`` is reported, while the `link/*` rules strip both and
-   accept it. Fixed when the two strip the same parts. Described in
-   [`linked-references.md`](../reference/linked-references.md#known-gaps).
-6. **A reference-style link counts as bare.** The `ref/*` rules recognize inline
-   links and autolinks only, so `[OQ-N][q]`, `[§N][s]` and ``[`f.md`][f]`` are
-   each reported as an unlinked reference, although the `link/*` rules resolve
-   the same definitions. It breaks P1 of
-   [`linked-references.md`](../reference/linked-references.md#principles): the
-   reference is a link. Fixed when each of the three, written reference-style,
-   passes.
-7. **A dead § fragment is reported twice.** A § link whose fragment resolves
-   nowhere, to a target whose numbered headings carry that number, is reported
-   by `link/dead-section-anchor` and by `ref/unlinked-section`. It breaks the
-   invariant of one finding per defect
-   ([`linked-references.md`](../reference/linked-references.md#invariants)).
-   Fixed when `ref/unlinked-section` leaves a fragment that resolves nowhere to
-   `link/dead-section-anchor`. Described in
-   [`linked-references.md`](../reference/linked-references.md#known-gaps).
-
 ## The server
 
 10. **A clone made later can mean a different project in `serve` than in the
