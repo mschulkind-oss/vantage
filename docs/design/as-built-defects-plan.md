@@ -89,7 +89,7 @@ Cut into four tasks, one per defect, if one commit is too large.
   - **c2:** A test swaps in a symlink between the two calls and shows it is not read.
   - **c3:** [`repo-config.md` §8](../reference/repo-config.md#8-known-gaps) and the [`OQ-RC6`](../reference/repo-config.md#why-its-this-way) row are rewritten.
 
-### Task d6: Clone naming in `serve` (defect 10) — Retired (2026-12-14)
+### Retired d6: Clone naming in `serve` (defect 10) (2026-12-14)
 
 - **Owner ruling (2026-12-14):** Accept the `-2` suffix for post-startup clones
   that collide with a live loose project rather than renaming the loose project
@@ -166,7 +166,7 @@ The jail has no `sysctl`, so only the job is built here. After the owner dispatc
 
 ### Task d13: Retire the design
 
-- **After:** d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12
+- **After:** d1, d2, d3, d4, d5, d7, d8, d9, d10, d11, d12
 - **Seat:** build
 - **Waits on questions:** none
 - **Verify:** `just done`
