@@ -2,7 +2,7 @@
 title: "Distribution — one tag, every channel, and the PyPI wheels"
 status: accepted
 stage: CURRENT
-verified: 2026-10-01
+verified: 2026-12-14
 verified_commit: 2714ee5
 covers:
   - .github/workflows/publish.yml
@@ -44,7 +44,10 @@ carries in its header (`LC_BUILD_VERSION`), which is higher than its wheel's tag
 only the Linux x86-64 wheels before uploading, so the other wheels are wrapped
 exactly like them but never run before they ship. The `musllinux` tag rests on the
 server binary being statically linked, which was checked, not on a run under musl.
-[§9](#9-known-gaps) lists where the release breaks a rule below.
+[§9](#9-known-gaps) lists where the release breaks a rule below. Amended
+2026-12-14 for the root command name fix:
+[§6.2](#62-vantage-is-the-command-vantage-md-is-an-alias),
+[§9](#9-known-gaps), and the root-command-name value.
 
 Vantage ships two programs and a library. The **server** is `vantage`, the Go
 binary with the frontend embedded. The **CLI** is `vantage-check`, the
@@ -419,11 +422,12 @@ environment it was installed into, and falls back to the directory its own
 resolved `argv[0]` lives in. The interpreter cost lands only on the alias;
 `vantage` is the raw binary.
 
-The binary's own command tree names its root `vantage-md`, the PyPI project's
-name: its help and usage lines say `vantage-md [command]`, `vantage completion`
-writes completions for `vantage-md`, and `--version` prints the line
-[Current values](#current-values) gives. Only the PyPI channel installs a
-`vantage-md` command ([§9](#9-known-gaps)).
+The binary's own command tree names its root `vantage`, the command every
+channel installs: its help and usage lines say `vantage [command]`, and
+`vantage completion` writes completions for `vantage`. `--version` still prints
+`vantage-md, version <version>` ([Current values](#current-values)), which is
+pinned by a test in `cmd/vantage` and by the Homebrew formula's test. Only the
+PyPI channel installs a `vantage-md` command.
 
 > [!WARNING]
 > **Do not replace the alias with a `$0`-relative shell shim.**
@@ -566,11 +570,6 @@ work.
   bundle, tell the maintainer to delete the tag and re-cut it with the same
   version, where [§4.1](#41-cutting-the-tag) says a pushed tag's version is
   never reused.
-- **The server's help names a command most channels do not install.** The root
-  command is named `vantage-md`, so `--help`, the usage lines and the completion
-  script name a command that only the PyPI wheel installs; Homebrew and
-  `go install` install `vantage` alone
-  ([§6.2](#62-vantage-is-the-command-vantage-md-is-an-alias)).
 
 ---
 
@@ -596,7 +595,7 @@ table is the only place most of the exact values are stated.
 | Server build | `CGO_ENABLED=0`, `-trimpath`, `-ldflags "-s -w -X …buildinfo.version=<version> -X …buildinfo.commit=<sha7>"` | the server step |
 | CLI version stamp | `__VANTAGE_CHECK_VERSION__`, `__VANTAGE_CHECK_COMMIT__` via `bun build --define` | `packages/vantage-check/scripts/build.ts` |
 | Server `--version` | `vantage-md, version <version>`, pinned by a test in `cmd/vantage` and by the formula's test | `SetVersionTemplate` in `cmd/vantage` |
-| Server root command name | `vantage-md` ([§9](#9-known-gaps)) | `Use` in `newRootCmd`, `cmd/vantage` |
+| Server root command name | `vantage` | `Use` in `newRootCmd`, `cmd/vantage` |
 | Toolchain pins the binaries' macOS floors follow | `go = "1.26"`, no patch number; `bun = "1.4.0"` | `mise.toml` |
 | Smoke-tested leg | `linux` / `amd64` | the smoke step's `if:` |
 | PyPI upload | `uv publish … --check-url https://pypi.org/simple/`, one per project | the `pypi` job |

@@ -87,6 +87,38 @@ func TestVersionTemplate(t *testing.T) {
 		"got %q", out.String())
 }
 
+func TestRootCommandName(t *testing.T) {
+	t.Run("Use and UsageString name vantage", func(t *testing.T) {
+		root := newRootCmd()
+		require.Equal(t, "vantage", root.Use)
+		usage := root.UsageString()
+		require.Contains(t, usage, "vantage [command]")
+		require.NotContains(t, usage, "vantage-md")
+	})
+
+	t.Run("help output names vantage", func(t *testing.T) {
+		root := newRootCmd()
+		var out bytes.Buffer
+		root.SetOut(&out)
+		root.SetArgs([]string{"--help"})
+		require.NoError(t, root.Execute())
+		help := out.String()
+		require.Contains(t, help, "Usage:\n  vantage [command]")
+		require.NotContains(t, help, "vantage-md")
+	})
+
+	t.Run("completion output names vantage", func(t *testing.T) {
+		root := newRootCmd()
+		var out bytes.Buffer
+		root.SetOut(&out)
+		root.SetArgs([]string{"completion", "bash"})
+		require.NoError(t, root.Execute())
+		comp := out.String()
+		require.Contains(t, comp, "__start_vantage")
+		require.NotContains(t, comp, "vantage-md")
+	})
+}
+
 func TestRootHasAllSubcommands(t *testing.T) {
 	root := newRootCmd()
 	want := []string{"serve", "daemon", "init-config", "install-service", "build", "perf-report"}

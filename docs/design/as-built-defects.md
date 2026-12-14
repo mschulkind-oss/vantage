@@ -89,17 +89,6 @@ question for the human.
     project while it is served, since links to the loose project would break.
     Described in
     [`serve-clones-directory.md` §10](../reference/serve-clones-directory.md#10-known-gaps).
-11. **The server's help names a command most channels do not install.** The root
-    command is named `vantage-md`, so `vantage --help` prints `vantage-md
-[command]` in its usage lines and `vantage completion` writes completions for
-    `vantage-md`. Homebrew and `go install` install only `vantage`, which every
-    channel installs
-    ([`pypi-distribution.md` §6.2](../reference/pypi-distribution.md#62-vantage-is-the-command-vantage-md-is-an-alias)).
-    Fixed when the usage, the help and the completion script name `vantage`. The
-    `--version` line, `vantage-md, version <version>`, is pinned by a test in
-    `cmd/vantage` and by the Homebrew formula's test, so it changes only together
-    with both. Described in
-    [`pypi-distribution.md` §9](../reference/pypi-distribution.md#9-known-gaps).
 
 ## The release
 

@@ -14,7 +14,7 @@ import (
 
 func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
-		Use:           "vantage-md",
+		Use:           "vantage",
 		Short:         "A beautiful local Markdown viewer with live reload and Git awareness",
 		SilenceUsage:  true,
 		SilenceErrors: true,
