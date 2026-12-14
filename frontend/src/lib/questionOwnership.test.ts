@@ -262,6 +262,37 @@ describe("legacy auto-bind candidates (real scan output)", () => {
     const map = ownershipMap(index, {
       "a.md": [legacy("Detail for OQ-A1 only.")],
     });
+    expect(map.entries[0].kind).toBe("unassigned");
+    expect(map.entries[0].candidate).toBeUndefined();
+  });
+
+  it("stays Unassigned when the block spans more than one unit", () => {
+    const nested = [
+      `1. ${OPEN} **OQ-A1: Outer question?**`,
+      "",
+      `   ${questionDirective(OPEN, "OQ-A1", "Yes.")}`,
+      "",
+      "   Outer detail.",
+      "",
+      `   1. ${OPEN} **OQ-B1: Inner question?**`,
+      "",
+      `      ${questionDirective(OPEN, "OQ-B1", "Yes.")}`,
+      "",
+      "      Detail inside both units.",
+      "",
+    ].join("\n");
+    const index = indexOf({ "a.md": doc(nested) }, STAGES);
+    const questions = index.documents[0].questions;
+    expect(questions).toHaveLength(2);
+    const c = legacy("Detail inside both units.");
+    const line = index.documents[0].blockLines[c.anchor!.block_text_hash];
+    expect(line).toBeGreaterThan(0);
+    expect(
+      questions.filter((qu) => qu.unitLine <= line && line <= qu.unitEndLine),
+    ).toHaveLength(2);
+
+    const map = ownershipMap(index, { "a.md": [c] });
+    expect(map.entries[0].kind).toBe("unassigned");
     expect(map.entries[0].candidate).toBeUndefined();
   });
 
@@ -273,6 +304,7 @@ describe("legacy auto-bind candidates (real scan output)", () => {
     const map = ownershipMap(index, {
       "a.md": [legacy("Detail for OQ-A1 only.")],
     });
+    expect(map.entries[0].kind).toBe("unassigned");
     expect(map.entries[0].candidate).toBeUndefined();
   });
 
