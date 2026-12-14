@@ -691,16 +691,14 @@ because only someone who asked for one project takes that path:
 
 ## 10. Known gaps
 
-Where the code breaks a ruling in [Why it's this way](#why-its-this-way). It is a
-defect, not a ruling, and fixing it is
-[`as-built-defects.md`](../design/as-built-defects.md)'s work.
+None.
 
-- **A clone made later can mean a different project in `serve` than in the
-  daemon.** [D1](#why-its-this-way) requires that a link to a clone mean the
-  same project in both modes. That holds for every clone present at startup,
-  and not for one made later whose name is the loose project's, as the platform
-  compares names: `serve` gives it the next free suffix, where a daemon serving
-  the directory gives it the bare name ([§3.2](#32-names)).
+- **Post-startup clone colliding with a live loose project (settled 2026-12-14):**
+  [D1](#why-its-this-way) holds for every clone present at startup; when a clone
+  created *after* startup has the same name as a live loose project (as the
+  platform compares names), `serve` keeps the loose project's name and gives the
+  new clone the next free `-2` suffix ([§3.2](#32-names)) so live review keys
+  are never invalidated mid-session.
 
 ---
 

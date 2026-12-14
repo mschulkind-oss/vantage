@@ -41,10 +41,10 @@ Only what the design's Status table and [ref §9](../reference/planning-ownershi
 - **Waits on questions:** none
 - **Verify:** `cd frontend && npx vitest run --testTimeout=30000 src/lib/planningBindGap.test.ts`
 - **Criteria:**
-  - **c1:** `frontend/src/lib/planningBindGap.test.ts` runs the binding rule over a pinned fixture of document and legacy-comment pairs, committed with the test and taken from real legacy comments on math, raw-HTML and hidden-content blocks, and asserts the count of those that stay Unassigned.
+  - **c1:** `frontend/src/lib/planningBindGap.test.ts` runs the binding rule over a small, pinned representative synthetic fixture of document and legacy-comment pairs (committed with the test, covering math, raw-HTML, and hidden-content blocks) and asserts the count of those that stay Unassigned.
   - **c2:** That asserted count is written into [ref §9](../reference/planning-ownership.md#9-not-built) in place of "not measured".
 
-No behavior changes. Count, per document, comments whose block hash is unique in the scan but whose parsed text differs from the rendered text (the case [ref §4.2](../reference/planning-ownership.md#42-binding) describes). The result decides whether q5 is built. Keep the fixture small; do not build a large synthetic input.
+No behavior changes. Count, per document, comments whose block hash is unique in the scan but whose parsed text differs from the rendered text (the case [ref §4.2](../reference/planning-ownership.md#42-binding) describes). The result decides whether q5 is built. Keep the fixture small and focused on the three block kinds (owner ruling 2026-12-14: representative synthetic fixture accepted in place of external legacy comments).
 
 ### Task q2: Lifecycle wording
 

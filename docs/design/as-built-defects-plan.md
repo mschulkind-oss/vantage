@@ -89,16 +89,13 @@ Cut into four tasks, one per defect, if one commit is too large.
   - **c2:** A test swaps in a symlink between the two calls and shows it is not read.
   - **c3:** [`repo-config.md` §8](../reference/repo-config.md#8-known-gaps) and the [`OQ-RC6`](../reference/repo-config.md#why-its-this-way) row are rewritten.
 
-### Task d6: Clone naming in `serve` (defect 10)
+### Task d6: Clone naming in `serve` (defect 10) — Retired (2026-12-14)
 
-- **After:** none
-- **Seat:** build
-- **Waits on questions:** none
-- **Verify:** `go test -timeout 60s -run 'LooseProject' ./internal/server/...`
-- **Criteria:**
-  - **c1:** A clone made after startup whose name is the loose project's gets the daemon's name, and the loose project is not renamed while served.
-  - **c2:** The loose-project rescan tests cover it.
-  - **c3:** [`serve-clones-directory.md` §10](../reference/serve-clones-directory.md#10-known-gaps) is rewritten.
+- **Owner ruling (2026-12-14):** Accept the `-2` suffix for post-startup clones
+  that collide with a live loose project rather than renaming the loose project
+  mid-session. Narrowed D1 and updated
+  [`serve-clones-directory.md` §10](../reference/serve-clones-directory.md#10-known-gaps);
+  no code change required.
 
 ### Task d7: Root command name (defect 11)
 
