@@ -2,8 +2,8 @@
 title: "Planning question ownership, editing sessions and updates — the built contract"
 status: accepted
 stage: CURRENT
-verified: 2026-11-04
-verified_commit: de702313
+verified: 2026-12-14
+verified_commit: a3a6dfc1
 covers:
   - internal/review/
   - internal/api/review_command_handlers.go
@@ -109,10 +109,11 @@ line of the block, `0` where several blocks share the hash).
 
 ### 4.1 What a comment holds
 
-| Field                           | Meaning                                                                                                                                                                                                                                                                                         |
-| :------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `question_id`                   | The directive id the comment is bound to; absent when unbound                                                                                                                                                                                                                                   |
-| `question_evidence`             | `{document_generation, document_content_hash, unit_fingerprint, selected_quote}`; the fingerprint is the server's own                                                                                                                                                                           |
+| Field                           | Meaning                                                                                                                                                                                                                                                                                                                                         |
+| :------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `question_id`                   | The directive id the comment is bound to; absent when unbound                                                                                                                                                                                                                                                                                   |
+| `question_evidence`             | `{document_generation, document_content_hash, unit_fingerprint, selected_quote}`; the fingerprint is the server's own                                                                                                                                                                                                                           |
+| `question_absent`               | Set by the server when a readable scan lacked `question_id`; cleared when the id reappears with an equal `unit_fingerprint` or on Attach to question…. Never inferred by the client                                                                                                                                                             |
 | `ownership`, `ownership_reason` | What the scanner proved about who owns the captured block: `proven` (the bound question's unit holds the anchor), `unowned` (the anchor lies in no question unit: a plain note) or `unknown`, with a reason: `scanner_unavailable`, `scan_refused`, `scanner_failed`, `scan_raced`, `question_not_at_anchor`, `anchor_in_unbound_question_unit` |
 
 An id-less question owns no comments. Identity is never synthesized from a line,
@@ -166,15 +167,15 @@ classifies every held comment against its document's **whole** scan, never the
 listed or filtered subset, and is memoised on the identity of the held scan and
 reviews:
 
-| Group      | A pending comment whose…                                                                                                                                                                                       |
-| :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| bound      | id is declared exactly once; it appears on that question's card, in the counts and in Copy answers                                                                                                             |
-| Unassigned | binding is absent                                                                                                                                                                                              |
-| Note       | binding is absent and the server placed the anchor outside every question unit (`ownership: unowned`), with no auto-bind candidate: a note on the document, never offered Attach, and listed as notes rather than as a fault |
-| Ambiguous  | id is declared more than once; credited to no card                                                                                                                                                             |
-| Removed    | id is in no directive and nowhere in the text                                                                                                                                                                  |
-| Compacted  | id is in `ledgerIds` and in no directive                                                                                                                                                                       |
-| Unknown    | document is not scanned, or the id is written in the text outside a directive |
+| Group      | A pending comment whose…                                                                                                                                                                                                                                                                                        |
+| :--------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| bound      | id is declared exactly once; it appears on that question's card, in the counts and in Copy answers                                                                                                                                                                                                              |
+| Unassigned | binding is absent                                                                                                                                                                                                                                                                                               |
+| Note       | binding is absent and the server placed the anchor outside every question unit (`ownership: unowned`), with no auto-bind candidate: a note on the document, never offered Attach, and listed as notes rather than as a fault                                                                                    |
+| Ambiguous  | id is declared more than once; credited to no card (grouped as _Ambiguous: id X appears N times_ using `directiveClaims`, or "more than once" when absent; every unit carrying the id shows a _duplicate id_ chip), or a comment with `question_absent` whose id reappeared with a different `unit_fingerprint` |
+| Removed    | id is in no directive and nowhere in the text (grouped under **Removed questions**)                                                                                                                                                                                                                             |
+| Compacted  | id is in `ledgerIds` and in no directive                                                                                                                                                                                                                                                                        |
+| Unknown    | document is not scanned, or the id is written in the text outside a directive                                                                                                                                                                                                                                   |
 
 The comments in a group are listed in their own section,
 **Comments without a question (N)**, drawn after the page's other groups
@@ -229,6 +230,13 @@ on every attempt. It sends one `bind-comment-question` per (comment, reading), c
 the scanner fingerprint, the quote and the reading; a refusal is shown in the
 server's reason and not retried until a new reading.
 
+**Reappearing ids.** A bound comment whose `question_id` was absent from a readable
+scan carries `question_absent: true`. When that id is named once again, it
+rebinds and clears `question_absent` if its stored `unit_fingerprint` equals the
+current one; otherwise it is classified `ambiguous` until **Attach to question…**
+clears the mark. A comment without `question_absent` keeps id-only binding
+regardless of `unit_fingerprint`, so in-place edits never unbind it.
+
 **Attach to question…** (Unassigned, Ambiguous, Removed, Compacted; never Note) shows the
 original quote beside the chosen question's current text, preselects nothing and
 binds only on Confirm, with `allow_rebind` when the comment already names a
@@ -240,25 +248,31 @@ question.
 never from a stored verdict. It is a question's lifecycle (`lifecycleOf`), a
 document condition, or _Checking_:
 
-| Label                              | When                                                                     |
-| :--------------------------------- | :----------------------------------------------------------------------- |
-| Open                               | readable, no pending comment, not ✅                                     |
-| Response saved, waiting for agent  | a bound comment is pending for the agent                                 |
-| Agent replied, question still open | an unresolved bound comment has an agent reaction and nothing is pending |
-| Ruling recorded                    | the directive is ✅ in the current scan                                  |
-| Checking                           | the question is here, and its reviews were never read as one reading with the scan |
-| Not checked — scan refused / too large to scan / scan failed | the document is not in the scan: `refused`, `skipped` or `unreadable` |
-| Id appears more than once          | the id is in `directiveIds` and no question holds it                     |
-| Id outside a directive             | the id is in the text and in no directive or ledger                      |
-| Compacted                          | the id is in `ledgerIds` and in no directive of the live scan            |
-| Question removed from document     | the id is in no directive, ledger or text of the readable live scan      |
+| Label                                                        | When                                                                               |
+| :----------------------------------------------------------- | :--------------------------------------------------------------------------------- |
+| Open                                                         | readable, no pending comment, not ✅                                               |
+| Response saved, waiting for agent                            | a bound comment is pending for the agent                                           |
+| Agent replied, question still open                           | an unresolved bound comment has an agent reaction and nothing is pending           |
+| Ruling recorded                                              | the directive is ✅ in the current scan                                            |
+| Checking                                                     | the question is here, and its reviews were never read as one reading with the scan |
+| Not checked — scan refused / too large to scan / scan failed | the document is not in the scan: `refused`, `skipped` or `unreadable`              |
+| Id appears more than once                                    | the id is in `directiveIds` and no question holds it                               |
+| Id outside a directive                                       | the id is in the text and in no directive or ledger                                |
+| Compacted                                                    | the id is in `ledgerIds` and in no directive of the live scan                      |
+| Question removed from document                               | the id is in no directive, ledger or text of the readable live scan                |
 
 A card's label is read from the live scan by the card's id (`lifecycleFor`), not from
 the question as the card was painted, so a ruling, a removal, a compaction or an answer
 made elsewhere shows at once in a band of fixed height at the card's top; an id
 declared twice or written outside a directive reads as that condition, never
 _Removed_, and a document gone from the scan for none of the scan's reasons reads
-_Question removed from document_. No band reads _Unknown_.
+_Question removed from document_. No band reads _Unknown_, and _Done_ is
+dropped on answered rows and in the held-update count.
+
+A card whose live reading differs from its painted body shows the _Newer than
+shown_ chip, `"as of <revision>"`, and (when counts disagree) `"N shown of
+current M"` in reserved/fixed-height space so the first visible card's top does
+not move; opening or unfolding the card repaints it and clears both.
 
 **Stale readings** (a _reading_ is defined in [§8](#8-update-reconcile-and-selection-anchors)).
 The page keeps each document's last coherent reading (`LastCoherent` in
@@ -279,12 +293,12 @@ Only a document never yet read as one stays unpaired. The groups in
 > `stale`, not `unpaired`. And `LastCoherent.take` returns its very inputs
 > when nothing is stale; `ownershipMap` memoizes on object identity, so a
 > substitution built outside a memo recomputes the map on every render. A comment whose
-`ownership` is `unknown` shows a cue beside its text on a card — "(anchor moved)"
-for `question_not_at_anchor` (its question id stays proven), "(checker not
-installed)", "(scan refused)", else "(ownership unknown)" —
-in the review panel list and in the answer popover. A label never says an agent
-reply recorded an outcome; [OQ-AP1](../design/answer-publication.md#OQ-AP1) stays open in
-[answer-publication.md](../design/answer-publication.md).
+> `ownership` is `unknown` shows a cue beside its text on a card — "(anchor moved)"
+> for `question_not_at_anchor` (its question id stays proven), "(checker not
+> installed)", "(scan refused)", else "(ownership unknown)" —
+> in the review panel list and in the answer popover. A label never says an agent
+> reply recorded an outcome; [OQ-AP1](../design/answer-publication.md#OQ-AP1) stays open in
+> [answer-publication.md](../design/answer-publication.md).
 
 ## 6. Editing sessions
 
@@ -331,8 +345,9 @@ root_text_version?, covers}]`, derived on every save: `current` (the reply
   or the root has no version). An agent reply echoes `root_text_version` from
   the payload it read ([inbox.go](../../internal/review/inbox.go)); the server
   never stamps a reply with the current version. The page words it "reply to the
-  current wording", "reply to earlier wording" or "coverage unknown"; it is not an
-  outcome.
+  current wording", "reply to earlier wording" or "coverage unknown"; a restored
+  root's card reads _Restored — agent replied to discarded wording_ or _Restored —
+  reply coverage unknown_; it is not an outcome.
 
 **The page** ([commentSession.ts](../../frontend/src/lib/commentSession.ts),
 [commentAutosave.ts](../../frontend/src/lib/commentAutosave.ts)): begin is
@@ -373,7 +388,7 @@ intent, removes the row, and recomputes waiting state from the remaining
 comments; Markdown directives and planning metadata are never edited.
 
 Transient failures (network, 5xx, timeout) retry indefinitely (1 s doubling to
-30 s, one in flight), showing *Delete failed — retrying in Ns* and **Retry now**.
+30 s, one in flight), showing _Delete failed — retrying in Ns_ and **Retry now**.
 Permanent failures (401/403, 400, document gone) stop retrying, restore the row
 with Edit and Delete and the server's reason, and never discard local text until
 the server confirms deletion. A pending delete registers in the leave-guard
@@ -398,7 +413,7 @@ to do. Four terms carry it:
   that same version, as one unit: the evidence pair of [§2](#2-evidence-which-reading-a-pair-belongs-to),
   in a plain word. A reading is **coherent** when both halves carry the same
   content hash, and **stale** when the document has moved on since its comments
-  were read. A layout is made *from* readings, and a reading can move on while
+  were read. A layout is made _from_ readings, and a reading can move on while
   the layout stays.
 - **Page freshness** is one state for the whole page, drawn once in the header:
   **current** (nothing shown), **behind** (_Update · N_), or **offline**
@@ -433,13 +448,13 @@ Five rules hold it together, and each mechanism below sits inside them:
 
 What triggers a reconcile:
 
-| Trigger | What is reconciled |
-| :--- | :--- |
-| A `files_changed` push naming a listed Markdown document | That document |
-| A `review_changed` push naming a listed document | That document |
+| Trigger                                                                                                        | What is reconciled                                             |
+| :------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------- |
+| A `files_changed` push naming a listed Markdown document                                                       | That document                                                  |
+| A `review_changed` push naming a listed document                                                               | That document                                                  |
 | The push connection comes back, including the reconnect a tab forces once shown after being hidden long enough | Every listed document, alongside the rescan the reconnect runs |
-| **Update** | Every listed document, as its verification read |
-| **Retry now**, while offline | The reads that failed |
+| **Update**                                                                                                     | Every listed document, as its verification read                |
+| **Retry now**, while offline                                                                                   | The reads that failed                                          |
 
 > [!WARNING]
 > There is deliberately no polling timer. A push lost while the connection
@@ -460,7 +475,9 @@ What triggers a reconcile:
   of what is held, discarding older answers. It adopts only a
   `document_generation` not older than the held one for the same boot; a new
   `boot_id` discards the repository's held reviews and evidence first and
-  rescans without the cache. Otherwise it asks for a rescan only when an answer
+  rescans without the cache. Single-path scan responses (`GET /planning/sources`)
+  carry `boot_id` and `document_generation` as well, and scan failures count
+  toward the offline pill alongside failed review reads. Otherwise it asks for a rescan only when an answer
   was read against a version the scan does not hold. It touches no box and no
   painted body. It runs for every listed document
   when the push connection comes back, which covers a tab hidden for 30 s or
@@ -502,36 +519,30 @@ What triggers a reconcile:
 
 These stay in the designs; none is claimed above.
 
-| Item                                                                                                                                                           | State                                                                                                                                                           | Where it is specified                                           |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- |
-| "as of <revision>" and "N shown of current M" labels | Not built. The **Newer than shown** chip is built (fingerprint, or the old size heuristic for the block, differs from what the card painted); opening one row, or unfolding one card, that carries the chip (for either cause) repaints that card's body and chip from the live scan, a refresh that lands after the layout (its generation or its filter, roadmap and page size) or that card's live reading moved on is dropped, and Update repaints all. The chip is a mark in the card's top line | question-state [§5](../design/planning-question-state.md#5-user-visible-states), [§6](../design/planning-question-state.md#6-live-data-vs-applied-layout) |
-| The _duplicate id_ chip, the "Removed questions" group by that name, _Restored — …_ card wording | Not built; a repeated id reads _Id appears more than once_ on the card; the layout's _Done_ mark is unchanged on rows and in the held-update count | question-state [§4](../design/planning-question-state.md#4-ownership-and-legacy-migration), [§5](../design/planning-question-state.md#5-user-visible-states)                                           |
-| Change detection by the unit fingerprint                                                                                                                       | Built as an addition: a differing `unitFingerprint` marks a card; the title/marker/state/length heuristic remains for the block outside the unit                                                                                                      | question-state [§6](../design/planning-question-state.md#6-live-data-vs-applied-layout)                                               |
-| Legacy `blockLines` for math, raw HTML, hidden content                                                                                                         | Not built (below the 5-comment threshold): `blockLines` hashes parsed AST text (`textContentOf`), whereas the browser anchor hashes rendered `innerText` (KaTeX math, raw HTML, and hidden elements diverge), so those blocks never match `blockLines` and stay Unassigned. Measured on the 3-pair representative synthetic fixture (math, raw HTML, hidden content) in `frontend/src/lib/planningBindGap.test.ts`: 3 stay Unassigned | question-state [§4](../design/planning-question-state.md#4-ownership-and-legacy-migration)                                               |
-| Selected quote across source markup or a link destination                                                                                                      | Matches rendered text only; containment, not uniqueness                                                                                                         | [§4.2](#42-binding)                                             |
-| Scan cost                                                                                                                                                      | A whole-project `index` run per distinct document content, serialized                                                                                           | [§3](#3-the-scanner-bridge)                                     |
-| A scan failure in the offline line | Only failed review reads count toward offline; the scan has no generation or boot id of its own | [§8](#8-update-reconcile-and-selection-anchors) |
-| _Not checked — checker not installed_ on a card | The band's conditions come from the browser's scan, which never yields this; the server's reason shows only as the comment's "(checker not installed)" cue | [§5](#5-lifecycle-labels) |
-| _Id appears N times_ | The band and the maintenance row say _more than once_: the scan records that an id has several claims, not how many, and counting them would change `vantage-md`'s published scan | [§5](#5-lifecycle-labels) |
-| A compacted answer shown under its document as _Ruling recorded, waiting for the agent's reply_ | Listed with the other comments without a question, as _Compacted_ | [§4.3](#43-how-the-page-reads-ownership) |
-| The changed-sample pill text at page level                                                                                                                     | Covered at hook level only                                                                                                                                      | —                                                               |
-| Reply outcome enum                                                                                                                                             | Not built, by decision: [OQ-AP1](../design/answer-publication.md#OQ-AP1) is open                                                                                                                          | answer-publication                                              |
-| Replies without an id on a discarded new root                                                                                                                  | Cannot be recorded in `deleted_ids`                                                                                                                             | [§6](#6-editing-sessions)                                       |
+| Item                                                                                            | State                                                                                                                                                                                                                                                                                                                                                                                                                                 | Where it is specified                                                                      |
+| :---------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------- |
+| Legacy `blockLines` for math, raw HTML, hidden content                                          | Not built (below the 5-comment threshold): `blockLines` hashes parsed AST text (`textContentOf`), whereas the browser anchor hashes rendered `innerText` (KaTeX math, raw HTML, and hidden elements diverge), so those blocks never match `blockLines` and stay Unassigned. Measured on the 3-pair representative synthetic fixture (math, raw HTML, hidden content) in `frontend/src/lib/planningBindGap.test.ts`: 3 stay Unassigned | question-state [§4](../design/planning-question-state.md#4-ownership-and-legacy-migration) |
+| Selected quote across source markup or a link destination                                       | Matches rendered text only; containment, not uniqueness                                                                                                                                                                                                                                                                                                                                                                               | [§4.2](#42-binding)                                                                        |
+| _Not checked — checker not installed_ on a card                                                 | The band's conditions come from the browser's scan, which never yields this; the server's reason shows only as the comment's "(checker not installed)" cue                                                                                                                                                                                                                                                                            | [§5](#5-lifecycle-labels)                                                                  |
+| A compacted answer shown under its document as _Ruling recorded, waiting for the agent's reply_ | Listed with the other comments without a question, as _Compacted_                                                                                                                                                                                                                                                                                                                                                                     | [§4.3](#43-how-the-page-reads-ownership)                                                   |
+| Reply outcome enum                                                                              | Not built, by decision: [OQ-AP1](../design/answer-publication.md#OQ-AP1) is open                                                                                                                                                                                                                                                                                                                                                      | answer-publication                                                                         |
+| Replies without an id on a discarded new root                                                   | Cannot be recorded in `deleted_ids`                                                                                                                                                                                                                                                                                                                                                                                                   | [§6](#6-editing-sessions)                                                                  |
 
 ## 10. Tests
 
-| Behavior                        | Test                                                                                                                                                                                                                   |
-| :------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bind preconditions and proof    | `TestBindQuestionNeedsEveryPreconditionAndProofAndNeverRewritesABoundComment`, `TestBindThroughTheHandlerChecksIDFingerprintAndQuoteAgainstTheRealScanner`                                                             |
-| Create binds only on proof      | `TestCreateBindsOnlyWhatTheScannerProves`, `TestBareCreateIsBoundOnlyWhenTheRealScannerProvesTheIDUnique`                                                                                                              |
-| Recapture                       | `TestBoundRecaptureKeepsAWhenBTakesAsSlotWithSameNeighbours`, `TestLegacyUnboundCommentNeverCapturesAReplacingQuestion`                                                                                                |
-| Session protocol                | `TestBeginSessionSnapshotsBaselineAndReplaysIt`, `TestRestoreIsRefusedAfterAnExternalEditAndWritesNothing`, `TestRestoreNewRootDeletesItWithRepliesAndRecordsTheID`, `TestSessionEndpointsRoundTripRestoreAndConflict` |
-| Evidence                        | `TestDocumentGenerationIncreasesOnlyWhenTheHashChanges`, `TestPlanningReviewsCarryEvidence`                                                                                                                            |
-| Page ownership, groups, filters, live card status | `questionOwnership.test.ts` (`ownershipMap`, `lifecycleFor`); `ownership under a filter` and status band tests in `PlanningPage.test.tsx` |
-| Session client                  | `commentSession.test.ts`, `CommentSessionViews.test.tsx`, `CommentSessionLifecycle.test.tsx`                                                                                                                           |
-| Update guard and reconcile      | `usePlanningReviews.test.ts`, `PlanningPage.test.tsx` (`Update's verification read, the offline line and the reply guard`)                                                                                                                       |
-| Deletion record and Delete      | `TestDeleteCommentRecordsIdSoLateWritesAreRefused`, `TestReviewCommentDeleteOfMissingIDRecordsItAnd404s`, `TestMoveCarriesDeletedIDs`; `PlanningQuestionCard.test.tsx`                                                                          |
-| Selection anchors               | `selectionAnchor.test.ts`, `PlanningQuestionCard.test.tsx`                                                                                                                                                                                        |
+| Behavior                                                                | Test                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| :---------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bind preconditions and proof                                            | `TestBindQuestionNeedsEveryPreconditionAndProofAndNeverRewritesABoundComment`, `TestBindThroughTheHandlerChecksIDFingerprintAndQuoteAgainstTheRealScanner`                                                                                                                                                                                                                                                                                            |
+| Create binds only on proof                                              | `TestCreateBindsOnlyWhatTheScannerProves`, `TestBareCreateIsBoundOnlyWhenTheRealScannerProvesTheIDUnique`                                                                                                                                                                                                                                                                                                                                             |
+| Recapture                                                               | `TestBoundRecaptureKeepsAWhenBTakesAsSlotWithSameNeighbours`, `TestLegacyUnboundCommentNeverCapturesAReplacingQuestion`                                                                                                                                                                                                                                                                                                                               |
+| Session protocol                                                        | `TestBeginSessionSnapshotsBaselineAndReplaysIt`, `TestRestoreIsRefusedAfterAnExternalEditAndWritesNothing`, `TestRestoreNewRootDeletesItWithRepliesAndRecordsTheID`, `TestSessionEndpointsRoundTripRestoreAndConflict`                                                                                                                                                                                                                                |
+| Evidence                                                                | `TestDocumentGenerationIncreasesOnlyWhenTheHashChanges`, `TestPlanningReviewsCarryEvidence`, `planning_handlers_test.go` (scan `boot_id` and `document_generation`)                                                                                                                                                                                                                                                                                   |
+| Absent-id history (`question_absent`)                                   | `question_absent_test.go`, `review_question_scan_test.go`, `sessions_test.go`; `questionOwnership.test.ts` (rebind on equal `unit_fingerprint`, `ambiguous` on mismatch, id-only without mark)                                                                                                                                                                                                                                                        |
+| Page ownership, groups, filters, live card status, acceptance scenarios | `questionOwnership.test.ts` (`ownershipMap`, `lifecycleFor`, multi-unit/duplicate-hash/duplicate-id); `planningBindGap.test.ts`; `planningScan.test.ts`, `planningGuide.test.ts` (`directiveClaims`); `PlanningUpdates.test.tsx`, `planningLayout.test.ts`; `PlanningPage.test.tsx` (status band, painted-card labels, restored wording, changed-sample pill, scenarios 3, 9, 13, 17); `frontend/e2e/planning_space.spec.ts` (CLS layout-shift check) |
+| Session client                                                          | `commentSession.test.ts`, `CommentSessionViews.test.tsx`, `CommentSessionLifecycle.test.tsx`                                                                                                                                                                                                                                                                                                                                                          |
+| Update guard, reconcile, scan failures                                  | `usePlanningReviews.test.ts`, `usePlanningStore.test.ts`, `PlanningPage.test.tsx` (`Update's verification read, the offline line and the reply guard`)                                                                                                                                                                                                                                                                                                |
+| Deletion record and Delete                                              | `TestDeleteCommentRecordsIdSoLateWritesAreRefused`, `TestReviewCommentDeleteOfMissingIDRecordsItAnd404s`, `TestMoveCarriesDeletedIDs`; `PlanningQuestionCard.test.tsx`                                                                                                                                                                                                                                                                                |
+| Selection anchors                                                       | `selectionAnchor.test.ts`, `PlanningQuestionCard.test.tsx`                                                                                                                                                                                                                                                                                                                                                                                            |
 
 The real-scanner Go tests run `bun packages/vantage-check/src/main.ts` and skip
 where `bun` is missing.
@@ -540,13 +551,13 @@ where `bun` is missing.
 
 Rulings a maintainer reading only the sections above might undo on purpose.
 
-| ID | Ruling | Where it holds |
-| :--- | :--- | :--- |
-| D1 | Selecting words of a question on the planning page offers **Comment on selection** without toggling review mode or opening the document; the leaning aside never anchors because its text is the directive's `leaning=` attribute with no source block, so it offers **Open document** only | [§8](#8-update-reconcile-and-selection-anchors) |
-| D2 | Every stored answer is removable from the card with an explicit **Delete**, independent of empty-text behavior, backed by the durable `deleted_ids` record so late creates cannot resurrect it | [§7](#7-deleting-an-answer) |
-| OQ-PRA1 | Escape and × offer to undo this editing session (discard a new answer, or restore an existing answer's opening text without deleting its thread or replies); Save keeps the edits, and deleting an existing thread is always a separate explicit **Delete** action | [§6](#6-editing-sessions) |
-| OQ-FS1 | **Update** lays the page out from the data in hand at once and verifies afterwards; the layout never waits for the server. Pushes keep held data within milliseconds of the server, so the verification is a backstop | [§8](#8-update-reconcile-and-selection-anchors) |
-| OQ-FS2 | Comments no question owns, and notes, are a section group, **Comments without a question (N)**, among the page's sections — never a header control. It is drawn last, after _Maintenance_, because it can appear after the layout is painted and nothing painted may move | [§4.3](#43-how-the-page-reads-ownership) |
-| OQ-FS3 | While offline, cards and counts keep their last values under one header line that dates them; no card goes blank or reads _Unknown_ | [§8](#8-update-reconcile-and-selection-anchors) |
-| OQ-FS4 | **Update** is refused while any answer box is open, even with nothing typed, and never closes, saves or restores one | [§8](#8-update-reconcile-and-selection-anchors) |
-| OQ-FS5 | The button is **Update · N**: the reader wants the page brought up to date, not a mechanism applied | [§8](#8-update-reconcile-and-selection-anchors) |
+| ID      | Ruling                                                                                                                                                                                                                                                                                      | Where it holds                                  |
+| :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------- |
+| D1      | Selecting words of a question on the planning page offers **Comment on selection** without toggling review mode or opening the document; the leaning aside never anchors because its text is the directive's `leaning=` attribute with no source block, so it offers **Open document** only | [§8](#8-update-reconcile-and-selection-anchors) |
+| D2      | Every stored answer is removable from the card with an explicit **Delete**, independent of empty-text behavior, backed by the durable `deleted_ids` record so late creates cannot resurrect it                                                                                              | [§7](#7-deleting-an-answer)                     |
+| OQ-PRA1 | Escape and × offer to undo this editing session (discard a new answer, or restore an existing answer's opening text without deleting its thread or replies); Save keeps the edits, and deleting an existing thread is always a separate explicit **Delete** action                          | [§6](#6-editing-sessions)                       |
+| OQ-FS1  | **Update** lays the page out from the data in hand at once and verifies afterwards; the layout never waits for the server. Pushes keep held data within milliseconds of the server, so the verification is a backstop                                                                       | [§8](#8-update-reconcile-and-selection-anchors) |
+| OQ-FS2  | Comments no question owns, and notes, are a section group, **Comments without a question (N)**, among the page's sections — never a header control. It is drawn last, after _Maintenance_, because it can appear after the layout is painted and nothing painted may move                   | [§4.3](#43-how-the-page-reads-ownership)        |
+| OQ-FS3  | While offline, cards and counts keep their last values under one header line that dates them; no card goes blank or reads _Unknown_                                                                                                                                                         | [§8](#8-update-reconcile-and-selection-anchors) |
+| OQ-FS4  | **Update** is refused while any answer box is open, even with nothing typed, and never closes, saves or restores one                                                                                                                                                                        | [§8](#8-update-reconcile-and-selection-anchors) |
+| OQ-FS5  | The button is **Update · N**: the reader wants the page brought up to date, not a mechanism applied                                                                                                                                                                                         | [§8](#8-update-reconcile-and-selection-anchors) |

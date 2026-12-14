@@ -2,9 +2,9 @@
 title: "Planning question state — remaining build plan"
 date: 2026-12-12
 status: accepted
-stage: DECIDED
+stage: BUILT
 planning-actions: none
-next: "Build tasks q1 to q7; q1 is a measurement and settles whether q5 is built"
+next: "None — tasks q1 to q7 are built and graduated to planning-ownership.md"
 tags: [planning, plan, ownership, lifecycle]
 depends-on: [planning-question-state.md]
 ---
