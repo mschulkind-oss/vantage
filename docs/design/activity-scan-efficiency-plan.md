@@ -2,7 +2,7 @@
 title: "The activity warm was reading the whole disk every 30 seconds — implementation plan"
 date: 2026-12-15
 status: accepted
-stage: DECIDED
+stage: GRADUATED
 planning-actions: none
 tags: [performance, daemon, disk-io, watcher, plan]
 depends-on: [activity-scan-efficiency.md]

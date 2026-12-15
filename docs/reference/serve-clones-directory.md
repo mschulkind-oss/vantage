@@ -76,7 +76,7 @@ Three things come with the split:
 | The service tip and its probe | `cmd/vantage` (`serviceState`, `probeService`, `tipsEnabled`), `internal/config` (`DaemonAddress`, `LoadUserTips`) |
 | `install-service` and `--source-dir` | `cmd/vantage` (`installServiceWithSourceDirs`, `writeServiceDefinition`), `internal/config` (`AddSourceDirsChecked`) |
 | Repository boundaries | `internal/git` (`IsRepoBoundary`, `IsWorktree`, `Options.StopAtRepos`), `internal/fs` (`Config.StopAtRepos`, `ResolveFile`, `HasMarkdown`), `internal/live` (`Watcher.SetStopAtRepos`, `Watcher.Rescan`) |
-| The loose project in the server, the rescan, the mode header | `internal/server` (`repoServices`, `refreshLoop`, `handToLooseProject`, `cloneProjects`, `warmActivity`, `handleReposMulti`, `ModeHeader`) |
+| The loose project in the server, the rescan, the mode header | `internal/server` (`repoServices`, `refreshLoop`, `handToLooseProject`, `cloneProjects`, `warmActivity`, `scheduleActivityProbe`, `refreshLooseClones`, `handleReposMulti`, `ModeHeader`) |
 | Degradations | `internal/live` (`FileBudget`, `Watcher.SetDegradedHandler`), `internal/git` (`WalkReport`), `internal/server` (`reportDegraded`, `walkFinished`, `watcherFailed`), `internal/model` (`Degradation`), `internal/api` (`Handlers.Degraded`) |
 | Links into a clone, and the banner | `frontend/src/lib/cloneLinks.ts` (`projectFor`), `frontend/src/components/DegradedBanner.tsx`, `frontend/src/stores/useDegradedStore.ts` |
 
@@ -325,13 +325,23 @@ The viewer resolves `.` and `..` in the link, and sends a link or image whose
 first folder is in that map to the clone's project, with the folder dropped
 (`projectFor`). Every other path stays in the loose project.
 
-`/api/repos` serves each project's entry from a cache, and the map is recomputed
-when the server probes that repository's activity (`warmActivity`): at startup,
-on a pass whose watcher has reported a change, on the periodic reconcile pass,
-and whenever a WebSocket connects while no other is open. A rescan
-refreshes it before it pushes `repos_changed`, so a clone the rescan adds is in
-the map when the browser refetches. A symlink to a clone made between passes is
-missing from it until the next pass that probes the repository.
+`/api/repos` serves each project's entry from a cache. Each repository's
+`last_activity` (and, for a loose project, its `clones` map) is updated by the
+file watcher: whenever a watcher flushes a Markdown or `.git` state change
+(`Watcher.SetActivityHandler`), the server schedules a bounded, per-repository
+coalesced activity probe (`scheduleActivityProbe`, capped at
+`activityWarmConcurrency`) without waiting for a rescan tick. `warmActivity`
+remains as the startup seed, the 0→1 WebSocket warm (whenever a WebSocket
+connects while no other is open), and the timer reconciliation backstop on
+`refreshLoop` passes (probing uncached or watcher-less repositories, any missed
+watcher changes, and forcing a full reconciliation every
+`activityReconcileEvery` passes). When a rescan adds or removes repositories,
+`refreshLooseClones` refreshes every loose project's `clones` map before
+`repos_changed` is pushed, even when the loose project's own watcher has not
+reported a change, so a clone the rescan adds or removes is reflected in the map
+when the browser refetches. A symlink to a clone made between passes without a
+watcher event on the loose project is missing from it until a watcher-driven
+probe or a reconciliation pass probes the loose project.
 
 ### 4.4 When there is a loose project
 
@@ -711,7 +721,7 @@ prose uses with where each is defined.
 | Value | Setting | Defined in |
 | :--- | :--- | :--- |
 | Rescan interval (the refresh loop) | 30 s | `defaultRefreshInterval` in `internal/server` |
-| Activity probes at once | 4 repositories | `activityWarmConcurrency` in `internal/server` |
+| Activity probes at once | 4 repositories (watcher-driven and reconcile) | `activityWarmConcurrency` in `internal/server` |
 | Forced activity reconcile | every 20 passes, ten minutes at the default interval | `activityReconcileEvery` in `internal/server` |
 | The tip's probe timeout | 200 ms | `serviceProbeTimeout` in `cmd/vantage` |
 | Wait for a started service to answer | 3 s, asked every 100 ms | `serviceStartWait`, `awaitService` |

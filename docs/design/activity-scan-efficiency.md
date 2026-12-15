@@ -2,18 +2,20 @@
 title: "The activity warm was reading the whole disk every 30 seconds"
 date: 2026-10-10
 status: accepted
-stage: DECIDED
-next: "Move `last_activity` updates onto the file watcher with the timer as backstop (OQ-1 B), preserving newest visible Markdown timestamp semantics (OQ-2 A) and loose-project clone-map refreshes"
+stage: GRADUATED
 tags: [performance, daemon, disk-io, watcher]
 summary: "The daemon's 30s last-activity warm ran four git processes per repository, including an unexcluded working-tree walk, with no concurrency limit. The bounded warm shipped in fe075e46 and cache sharing in 6be08a56 removed the disk saturation; OQ-1 (B: watcher-driven updates with timer backstop) and OQ-2 (A: newest visible Markdown timestamp) are settled."
 ---
 
 # The activity warm was reading the whole disk every 30 seconds
 
-**Status:** 2026-12-15. Decided ([OQ-1](#OQ-1) ruled B, [OQ-2](#OQ-2) ruled A).
-The bounded warm shipped in `fe075e46` (with per-repository cache scoping and
-limit sharing in `4e3c1ebd` and `6be08a56`); watcher-driven `last_activity`
-updates with the timer kept as a reconciliation backstop remain to be built.
+**Status:** 2026-12-15. Retired (`GRADUATED`; [OQ-1](#OQ-1) ruled B,
+[OQ-2](#OQ-2) ruled A, all built). The bounded warm shipped in `fe075e46` (with
+per-repository cache scoping and limit sharing in `4e3c1ebd` and `6be08a56`),
+watcher-driven `last_activity` updates with the timer kept as a reconciliation
+backstop shipped in `b98d36fa`, and
+[`serve-clones-directory.md`](../reference/serve-clones-directory.md#43-links-from-a-loose-note-into-a-clone)
+carries the current behavior.
 
 > **In short.** `last_activity` is one timestamp shown on each repository in the
 > project list, and the daemon was computing it by running four git processes
@@ -153,5 +155,5 @@ All open questions are settled. See [Decision Ledger](#decision-ledger).
 
 | ID | Ruling / Decision | Date | Settled in | Built |
 | :--- | :--- | :--- | :--- | :--- |
-| OQ-1 | **B — Move updates to the watcher, timer as backstop.** The watcher already receives every Markdown write and `.git` state change, so `last_activity` updates move onto the watcher with a startup seed and the timer retained only as a reconciliation backstop (keeping loose-project `clones` refreshes intact). | 2026-12-15 | [§2.1](#21-settled-target-behavior-watcher-driven-updates--newest-visible-markdown) | — |
+| OQ-1 | **B — Move updates to the watcher, timer as backstop.** The watcher already receives every Markdown write and `.git` state change, so `last_activity` updates move onto the watcher with a startup seed and the timer retained only as a reconciliation backstop (keeping loose-project `clones` refreshes intact). | 2026-12-15 | [§2.1](#21-settled-target-behavior-watcher-driven-updates--newest-visible-markdown) | ✅ |
 | OQ-2 | **A — Newest visible Markdown timestamp.** Keep `last_activity` as the newest visible Markdown timestamp (commit or uncommitted mtime, excluding ignored files), matching Recents. | 2026-12-15 | [§2.1](#21-settled-target-behavior-watcher-driven-updates--newest-visible-markdown) | ✅ |
