@@ -2,8 +2,8 @@
 title: "Color themes — a runtime palette over the colors the app already uses"
 author: "Paul Gaggl"
 date: 2026-09-21
-status: in-review # draft | in-review | accepted | deprecated
-stage: DESIGN
+status: accepted
+stage: BUILT
 tags: [frontend, theming, config, server]
 summary: "A color theme is one stylesheet of CSS variables on `:root` and `:root.dark`. It works with no component changes because Tailwind v4 already compiles every color utility to a variable, and with the built-in look selected nothing on the page changes."
 vantage:
@@ -12,14 +12,11 @@ vantage:
 
 # Color themes — a runtime palette over the colors the app already uses
 
-**Status:** PROTOTYPE (2026-09-21), built as a pull request in answer to "feel
-free to send a PR with your theme, but we might need a theme system too". The
-mechanism below is implemented, and the five questions this design opened were
-ruled on 2026-09-21 — they are in the [Decision Ledger](#decision-ledger), and
-two of the rulings are built in the sections they govern
-([§2.2](#22-a-built-in-is-a-stylesheet-not-a-string-in-the-bundle),
-[§2.5](#25-a-repository-may-offer-a-default)). One call is still open,
-[OQ-CT6](#OQ-CT6), and nothing here waits on it.
+**Status:** BUILT (2026-12-15). The mechanism below is implemented, and all six
+questions this design opened are settled in the
+[Decision Ledger](#decision-ledger) — including [OQ-CT6](#OQ-CT6) (ruled A:
+`.vantage.toml` stays name-only; repositories do not ship custom CSS theme
+files). Ready to graduate to a system reference.
 
 **The short version.** A color theme is a CSS stylesheet that sets custom
 properties on `:root` (light) and `:root.dark` (dark — the class the app already
@@ -320,7 +317,10 @@ and a re-stat at most once every two seconds rather than a read per request.
 > unrelated file. Every place this key is documented says "before any `[table]`
 > header" for that reason.
 
-**A repository offers; it never overrides.** Highest first:
+**A repository offers by name only; it never overrides and never ships CSS
+files ([OQ-CT6](#OQ-CT6) A).** The theme name resolves only against built-in
+palettes and the reader's own `~/.config/vantage/themes/` directory, so cloned
+repositories never introduce untrusted CSS or a trust prompt. Highest first:
 
 1. The choice stored in this browser — picking **Slate** is a choice.
 2. `theme` in the reader's `~/.config/vantage/config.toml`.
@@ -539,35 +539,8 @@ vocabulary still in flight has to be redone.
 | OQ-CT3 | The control stays **Colors**. Settled by indifference, not by argument: no preference was expressed, so what carries it is the leaning's one reason — it does not collide with light/dark, which the user guide already calls themes | 2026-09-21 | [§2.1](#21-delivery) |
 | OQ-CT4 | **Yes, narrowed to an offer.** A repository may name a default in `.vantage.toml`; it may never override the reader. Highest first: the reader's choice in their browser, the reader's `config.toml`, then the repository. Narrower than the question asked, and ruled in now rather than deferred as the leaning had it | 2026-09-21 | [§2.5](#25-a-repository-may-offer-a-default) |
 | OQ-CT5 | **Ship both** Catppuccin and Lila as built-ins — the project maintains two palettes, which is what keeps the contract honest. More community favorites may follow, cheaply, because a theme can be as small as one ramp | 2026-09-21 | [§2.1](#21-delivery), [§9](#9-follow-ups) |
+| OQ-CT6 | **A — No, keep `.vantage.toml` name-only.** Repositories may only name a built-in or user-installed theme and may not ship custom CSS theme files, avoiding any untrusted-CSS trust prompt. | 2026-12-15 | [§2.5](#25-a-repository-may-offer-a-default) |
 
 ## Open Questions
 
-Settled questions move to the [Decision Ledger](#decision-ledger) above.
-
-1. 💬 **OQ-CT6: Should repositories be allowed to ship custom CSS theme files, or stay limited to naming an existing theme?**
-
-   A reader clones a repository whose `.vantage.toml` sets `theme = "catppuccin"`
-   and opens it in Vantage. Today ([§2.5](#25-a-repository-may-offer-a-default))
-   Vantage only resolves that name against built-in palettes and the reader's own
-   `~/.config/vantage/themes/` folder; a repository cannot bundle a custom CSS
-   file of its own. Allowing committed CSS files would let a project ship a
-   brand palette, but because CSS can fetch remote fonts and images on first
-   paint, serving an untrusted repo's stylesheet changes Vantage's trust boundary
-   and requires per-repository reader consent (or a CSS sanitizer).
-
-   - **A — No, keep `.vantage.toml` name-only.** Repositories can only name a
-     built-in or user-installed theme; custom CSS stays in the reader's config
-     directory, zero new trust surface, and this design can graduate immediately.
-   - **B — Yes, with one-time reader consent per repository.** List theme CSS
-     files from a configured repo folder, but do not load one until the reader
-     explicitly accepts custom themes for that repository.
-
-   <!-- vantage: question id=OQ-CT6 leaning="A (No, keep `.vantage.toml` name-only) — built-in palettes plus user themes cover normal use without adding a trust prompt or serving untrusted CSS from cloned repos." -->
-
-   _Leaning:_ A (No, keep `.vantage.toml` name-only) — built-in palettes plus
-   user themes cover normal use without adding a trust prompt or serving
-   untrusted CSS from cloned repos.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
+All open questions are settled. See the [Decision Ledger](#decision-ledger) above.
