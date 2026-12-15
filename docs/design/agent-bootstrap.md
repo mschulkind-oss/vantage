@@ -1,22 +1,24 @@
 ---
 title: "Bootstrapping an agent: the one channel we get"
 status: accepted
-stage: DECIDED
+stage: GRADUATED
 date: 2026-12-15
-next: "Implement `vantage-check init` (`--format agents-md|skill`, stdout default, human-invoked `--write`) and append the one-sentence read-only proactive pointer to `respondingInstructions`"
 tags: [agents, cli, onboarding, review, packaging]
 summary: "Vantage cannot initiate contact with an agent. The review payload is not a late channel — it is the first channel, and today it spends its one shot on a fix for the document already written. It will carry a one-sentence read-only pointer to `vantage-check init` (emitting `AGENTS.md` and `SKILL.md` pointers, with human-invoked `--write`)."
 ---
 
 # The first thing we ever say to an agent, and how to make it stick
 
-**Status:** 2026-12-15. Decided ([OQ-B1](#OQ-B1), [OQ-B2](#OQ-B2),
-[OQ-B3](#OQ-B3), and [OQ-B5](#OQ-B5) all ruled A). Nothing built beyond the
-dogfood pointer in [`AGENTS.md`](../../AGENTS.md) and the shipped
-`vantage-check` PyPI distribution ([§5.1](#51-where-the-packaging-stands)).
-Claims against the tree verified at `984d89c6`. Extends
-[`agent-cli.md`](../reference/agent-cli.md), whose
-[**P1**–**P3**](../reference/agent-cli.md#11-principles) hold unchanged here.
+**Status:** 2026-12-15. Retired (`GRADUATED`; [OQ-B1](#decision-ledger),
+[OQ-B2](#decision-ledger), [OQ-B3](#decision-ledger), and
+[OQ-B5](#decision-ledger) all ruled A, all built). `vantage-check init`
+(`--format agents-md|skill`, stdout default, human-invoked `--write`) and the
+one-sentence read-only proactive pointer in `respondingInstructions` have
+shipped, and [`agent-cli.md`](../reference/agent-cli.md) and
+[`userguide/guides/vantage-check.md`](../../userguide/guides/vantage-check.md)
+carry the current behavior. Extends [`agent-cli.md`](../reference/agent-cli.md),
+whose [**P1**–**P3**](../reference/agent-cli.md#11-principles) hold unchanged
+here.
 
 > **In short.** The review payload is not a late reminder — it is first contact
 > between Vantage and an agent, so it should carry both a fixative check for the
@@ -467,16 +469,16 @@ remaining work, in build order:
 
 | ID | Ruling / Decision | Date | Settled in | Built |
 | :--- | :--- | :--- | :--- | :--- |
-| — | Designer decision (owner may overturn): build the generator as a subcommand of `vantage-check`, not a second PyPI distribution or a second entrypoint | 2026-08-31 | [§5.3](#53-why-a-second-entrypoint-is-expensive-and-a-subcommand-is-free) | — |
+| — | Designer decision (owner may overturn): build the generator as a subcommand of `vantage-check`, not a second PyPI distribution or a second entrypoint | 2026-08-31 | [§5.3](#53-why-a-second-entrypoint-is-expensive-and-a-subcommand-is-free) | ✅ |
 | OQ-B4 | Settled by release `v0.5.4` (recorded by designer; owner may overturn): register and publish the CLI on PyPI under `vantage-check` (see [`pypi-distribution.md` §7](../reference/pypi-distribution.md#7-two-pypi-projects-at-one-version)) | 2026-09-01 | [§5.1](#51-where-the-packaging-stands) | ✅ |
 | OQ-B6 | Designer decision (owner may overturn): no schema version, token, or conditionality in the payload — the state it would probe is unobservable, and [`inline-markup.md`](../reference/inline-markup.md) **D3** forbids version negotiation | 2026-09-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** | ✅ |
 | — | Designer decision from [OQ-VS1](../reference/checker-version-skew.md#why-its-this-way) B (owner may overturn): [OQ-B6](#decision-ledger) amended so the payload is a pure function of the document *and the build*, with a release viewer's own release riding in front of the checker command as `VANTAGE_VIEWER` ([`checker-version-skew.md` §5](../reference/checker-version-skew.md#5-the-viewers-version-in-the-review-payload)) | 2026-10-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** | ✅ |
 | OQ-B7 | Designer decision from [OQ-P2](../reference/pypi-distribution.md#why-its-this-way) (owner may overturn): separate PyPI distributions for server (`vantage-md`) and CLI (`vantage-check`), moved to and settled in [`pypi-distribution.md` §7](../reference/pypi-distribution.md#7-two-pypi-projects-at-one-version) | 2026-09-01 | [§5.1](#51-where-the-packaging-stands) | ✅ |
-| OQ-B1 | **A — `vantage-check init`** (with `--format agents-md\|skill`). Reads as setup rather than another check and keeps `style-guide` meaning one thing. | 2026-12-15 | [§4.1](#41-generator-contract-and-edge-cases), [§8](#8-what-i-would-build-in-order) | — |
-| OQ-B2 | **A — Read-only in the payload; `--write` is human-invoked only.** The review payload mentions `vantage-check init` without asking the agent to edit repository config. | 2026-12-15 | [§3](#3-fixative-and-proactive), [§4.1](#41-generator-contract-and-edge-cases), [§8](#8-what-i-would-build-in-order) | — |
-| OQ-B3 | **A — Both `AGENTS.md` stanza and `SKILL.md`, and stop there.** Covers the portable always-in-context file and progressive disclosure without tool-specific formats. | 2026-12-15 | [§4](#4-what-proactive-persists), [§4.1](#41-generator-contract-and-edge-cases) | — |
-| OQ-B5 | **A — One sentence.** Append a single sentence naming `vantage-check init` after the check paragraph in `respondingInstructions`. | 2026-12-15 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), [§8](#8-what-i-would-build-in-order) | — |
-| — | Designer decision (owner may overturn): `vantage-check init --write` resolves `AGENTS.md` for `agents-md` and `.agents/skills/vantage-markdown/SKILL.md` for `skill` relative to `io.cwd`, matching `name: vantage-markdown` under the tool-agnostic Agent Skills directory | 2026-12-15 | [§4.1](#41-generator-contract-and-edge-cases) | — |
+| OQ-B1 | **A — `vantage-check init`** (with `--format agents-md\|skill`). Reads as setup rather than another check and keeps `style-guide` meaning one thing. | 2026-12-15 | [§4.1](#41-generator-contract-and-edge-cases), [§8](#8-what-i-would-build-in-order) | ✅ |
+| OQ-B2 | **A — Read-only in the payload; `--write` is human-invoked only.** The review payload mentions `vantage-check init` without asking the agent to edit repository config. | 2026-12-15 | [§3](#3-fixative-and-proactive), [§4.1](#41-generator-contract-and-edge-cases), [§8](#8-what-i-would-build-in-order) | ✅ |
+| OQ-B3 | **A — Both `AGENTS.md` stanza and `SKILL.md`, and stop there.** Covers the portable always-in-context file and progressive disclosure without tool-specific formats. | 2026-12-15 | [§4](#4-what-proactive-persists), [§4.1](#41-generator-contract-and-edge-cases) | ✅ |
+| OQ-B5 | **A — One sentence.** Append a single sentence naming `vantage-check init` after the check paragraph in `respondingInstructions`. | 2026-12-15 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), [§8](#8-what-i-would-build-in-order) | ✅ |
+| — | Designer decision (owner may overturn): `vantage-check init --write` resolves `AGENTS.md` for `agents-md` and `.agents/skills/vantage-markdown/SKILL.md` for `skill` relative to `io.cwd`, matching `name: vantage-markdown` under the tool-agnostic Agent Skills directory | 2026-12-15 | [§4.1](#41-generator-contract-and-edge-cases) | ✅ |
 
 ## Open Questions
 

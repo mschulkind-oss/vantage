@@ -50,7 +50,7 @@ Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps,
 
 Turn the first review payload into proactive agent setup via `vantage-check` so authoring conventions stick across future documents.
 
-1. [Bootstrapping an agent: the one channel we get](docs/design/agent-bootstrap.md), needs a fresh design pass before implementation, because `pypi-distribution`, `vantage-check index`, and planning workflows have all shipped since the sketch was written.
+1. [Bootstrapping an agent: the one channel we get](docs/design/agent-bootstrap.md), built and retired: `vantage-check init` (`--format agents-md|skill`, stdout default, human-invoked `--write`) and the one-sentence read-only proactive pointer in `respondingInstructions` have shipped.
 
 ---
 

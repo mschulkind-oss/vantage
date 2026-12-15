@@ -214,9 +214,9 @@ is in git, and this is now where the term is defined.
 
 ## 3. Commands
 
-The command surface is `check`, `style-guide`, `index`, `version` and `help`.
-`vantage-check help` lists them with every option and every rule id; that
-output is the enumeration of record, and nothing below restates it.
+The command surface is `check`, `style-guide`, `index`, `init`, `version` and
+`help`. `vantage-check help` lists them with every option and every rule id;
+that output is the enumeration of record, and nothing below restates it.
 
 ### 3.1 `check`
 
@@ -393,6 +393,29 @@ A reader that stops reading, as `head` does, ends the output quietly: the
 remaining writes are dropped and the command exits with the code it would have
 given a reader that read to the end. Any other write error still ends the
 process.
+
+### 3.6 `init`
+
+`init` emits a thin-pointer snippet (`agents-md` or `skill`, selected with
+`--format agents-md|skill` or `--format=…`, defaulting to `agents-md`) backed by
+a pure template builder in `src/commands/init.ts`. By default it prints to
+stdout and exits `0`, reading and writing nothing on disk and requiring no
+network or server. Both formats emit a thin pointer rather than embedding
+`STYLE_GUIDE`: run `uvx vantage-check style-guide` before writing, run
+`uvx vantage-check <file>` before delivering, and carry on leaving
+`.vantage.toml` untouched if `uvx` or `vantage-check` is unavailable or exits
+`2`. The `skill` template emits a `SKILL.md` with YAML frontmatter
+(`name: vantage-markdown`, `description: Write and check Markdown documents viewed in Vantage.`)
+that itself passes `vantage-check`.
+
+With explicit human-invoked `--write`, `init` resolves the target relative to
+the working directory (`AGENTS.md` for `agents-md`, or
+`.agents/skills/vantage-markdown/SKILL.md` for `skill`, creating parent
+directories only for the skill path). If the target already contains the
+Vantage pointer stanza, it refuses with exit `2` without modifying the file; if
+the file exists without the stanza, it appends after a blank line; if missing,
+it creates it. Every `--write` writes to a temporary file in the target's
+directory and moves it into place via atomic rename.
 
 ## 4. A check run, step by step
 
@@ -694,22 +717,29 @@ name. The same line says
 the check is a quality gate and not a delivery dependency: if the command
 cannot run, or exits `2`, the agent delivers anyway and leaves `.vantage.toml`
 as it is. That sentence exists because an agent told only to "fix what it
-reports" would otherwise "fix" a refusal by editing the configuration. The
-payload is copied on every review turn, so the pointer reaches whatever
-environment the agent has, and it arrives just before the work goes back.
+reports" would otherwise "fix" a refusal by editing the configuration. Immediately
+after that check paragraph, `respondingInstructions` appends one read-only
+proactive sentence unconditionally (``For future documents, `uvx vantage-check init` prints a reusable setup pointer to stdout without modifying repository files.``),
+which names `vantage-check init` without asking the agent to edit `AGENTS.md`,
+`SKILL.md`, or any repository configuration. The
+payload is copied on every review turn, so both pointers reach whatever
+environment the agent has, and they arrive just before the work goes back.
 
 **The planning page.** The agent requests the planning page copies, which
 `vantage-check index --request` prints too, end by telling the agent to run
 `vantage-check` on every Markdown file it changed
 ([`planning-index.md`](planning-index.md)).
 
-**The style guide.** The in-app modal and `style-guide` serve one text
-([§3.2](#32-style-guide)); the command is how an agent fetches it, and the modal
-is how a human finds it.
+**The style guide and `init`.** The in-app modal and `style-guide` serve one
+text ([§3.2](#32-style-guide)); the command is how an agent fetches it, and the
+modal is how a human finds it. `vantage-check init` ([§3.6](#36-init)) lets a
+human (or an agent printing to stdout) generate a thin-pointer stanza for
+`AGENTS.md` or `SKILL.md`, with explicit human-invoked `--write` to persist it
+so future documents are covered before any review round.
 
-A document drafted before any review round, with no agent request behind it,
-gets no pointer. That gap is
-[`agent-bootstrap.md`](../design/agent-bootstrap.md)'s subject.
+A document drafted before any review round, with no agent request and no prior
+`vantage-check init` setup behind it, gets no pointer — an inherent consequence
+of P1 ([`agent-bootstrap.md`](../design/agent-bootstrap.md)).
 
 ## 8. One binary, built and shipped
 
@@ -749,7 +779,9 @@ checker handed to other people's agents has to pass the tree it ships from.
 | Situation                                                                                                                                                                                         | What happens                                                                                                                                              | Exit                        |
 | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------- |
 | No arguments                                                                                                                                                                                      | Help on stdout                                                                                                                                            | `0`                         |
-| An unknown option; an option other than help or version in first position, where `check` is implied; arguments to `style-guide`; a command name as the first path after `check`                   | One message and the usage, on stderr                                                                                                                      | `2`                         |
+| An unknown option; an option other than help or version in first position, where `check` is implied; arguments to `style-guide`; an unknown `--format`, unknown option, or positional argument to `init`; a command name as the first path after `check` | One message and the usage, on stderr (stdout empty for `init`) | `2` |
+| `init --write` when the target file already contains the Vantage pointer stanza | Refusal message on stderr; target file left untouched | `2` |
+| `init --write` when reading the target, creating parent directories, or writing/renaming the temporary file fails | Error on stderr; temporary file cleaned up and no partial target left | `3` |
 | A named path does not exist; a directory in the walk cannot be read                                                                                                                               | Each named on stderr; nothing is checked                                                                                                                  | `2`                         |
 | The run's `.vantage.toml` does not parse, holds a bad value for a known key, holds a top-level name inside one of the checker's tables, is too large, or is a directory; `--config` names nothing | One message naming the file                                                                                                                               | `2`                         |
 | Another project root's `.vantage.toml`, read for its `[planning]` table, has any of those problems                                                                                                | A `planning` failure for that root's files; the other checks go on                                                                                        | `3`                         |
@@ -773,8 +805,11 @@ checker handed to other people's agents has to pass the tree it ships from.
   existing tool can check it.
 - **Not an npm CLI.** No `npx` entry point and no npm package, beside the binary
   or instead of it ([OQ-A1](#why-its-this-way), [OQ-A2](#why-its-this-way)).
-- **Not editing anyone's agent configuration.** No `AGENTS.md`, `CLAUDE.md` or
-  `.gitignore` writes, and no file writes but one: `index --filter` keeps the
+- **Not automatically editing anyone's agent configuration.** Automatic writes to
+  `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, or `.gitignore` remain forbidden:
+  default `init` prints to stdout only, and the review payload never asks an
+  agent to edit repository configuration. Explicit human-invoked `init --write`
+  is opt-in ([§3.6](#36-init)), alongside `index --filter` keeping the
   checkout's space id in `.vantage/space`, Vantage's own directory, with a
   `.vantage/.gitignore` when it made that directory
   ([§3.3](#33-index-version-and-help)).

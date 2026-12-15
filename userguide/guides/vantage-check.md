@@ -11,6 +11,7 @@ the second one never reached it at all, because nothing checked the result.
 $ uvx vantage-check docs/            # check that documents really render
 $ uvx vantage-check style-guide      # print this release's conventions
 $ uvx vantage-check index            # list what the planning documents still owe
+$ uvx vantage-check init             # print a thin-pointer snippet for AGENTS.md or SKILL.md
 ```
 
 Both the checks and the conventions are those of the checker's own release, and
@@ -673,7 +674,51 @@ the `vantage-md` package, so within one release they can never disagree. See
 
 Nothing writes to your `AGENTS.md`, `CLAUDE.md` or `.gitignore` on your behalf.
 If you want an agent to read the guide, point its instructions at the command
-yourself.
+yourself, or generate a pointer snippet with [`vantage-check init`](#vantage-check-init).
+
+---
+
+## `vantage-check init`
+
+```bash
+vantage-check init [--format agents-md|skill] [--write]
+```
+
+Generates a reusable setup pointer for your repository's agent instructions so
+agents fetch Vantage's conventions before writing and check documents before
+delivering.
+
+| Option | Effect |
+| :--- | :--- |
+| `--format agents-md\|skill` | Snippet format. `agents-md` (the default) emits a `## Vantage Markdown` stanza for `AGENTS.md` or `CLAUDE.md`. `skill` emits a `SKILL.md` with YAML frontmatter (`name: vantage-markdown`) for agents that load skills on demand. Also `--format=<value>`. |
+| `--write` | Write the snippet to disk instead of printing to stdout: `AGENTS.md` for `agents-md`, or `.agents/skills/vantage-markdown/SKILL.md` for `skill` (creating parent directories as needed). Human-invoked only. |
+
+**Stdout by default.** Without `--write`, `vantage-check init` prints the
+snippet to stdout and exits `0`. It reads nothing from disk, writes nothing to
+disk, and needs no network or running server. Unknown options, unknown
+`--format` values, or unexpected positional arguments exit `2` with usage on
+stderr and empty stdout.
+
+**Human-invoked `--write`.** Only an explicit `--write` writes to the
+filesystem. Every write goes through a temporary file in the target's directory
+and an atomic rename, so an I/O or permission error exits non-zero without
+leaving a partial file. If the target file already exists without the Vantage
+pointer stanza, `--write` appends it after a blank line; if the stanza is
+already present, `--write` refuses with exit `2` without modifying the file.
+Nothing writes repository configuration on your behalf.
+
+**Thin-pointer rule (P5).** Both formats emit a short pointer rather than
+embedding the style guide's text: run `uvx vantage-check style-guide` before
+writing, run `uvx vantage-check <file>` before delivering, and if `uvx` or
+`vantage-check` is unavailable or exits `2`, carry on and leave `.vantage.toml`
+untouched. An embedded copy freezes at one release and drifts; a pointer always
+fetches the conventions of the release that runs.
+
+**Version pinning.** The generated snippet names bare `uvx vantage-check` (the
+latest release). Where your CI or readers pin an older release (see
+[Which release it writes for](#which-release-it-writes-for) and
+[In CI](#in-ci)), edit the generated pointer to name that version, as
+`uvx vantage-check@<version>` (for example, `uvx vantage-check@0.8.0`).
 
 ---
 
@@ -1216,12 +1261,20 @@ sends the bare command, since it is at least as new as every release.
 
 That channel needs no setup from you, it reaches whatever environment the agent
 happens to have, and it arrives at the moment it is useful — just before the
-work comes back to you. The planning page's agent requests carry the same
-pointer: each ends by telling the agent to run `vantage-check` on every
-Markdown file it changed ([Agent requests](#agent-requests)). Nothing writes it
-into the agent's own configuration. The trade-off is that a document being
-drafted with no review round and no agent request behind it gets no pointer;
-`vantage-check style-guide` is there for anyone who wants to wire it in earlier.
+work comes back to you. Immediately after that check paragraph, the review
+payload also carries one read-only sentence naming `uvx vantage-check init`,
+noting that it prints a reusable setup pointer to stdout without modifying
+repository files. It never asks the agent to edit `AGENTS.md`, `SKILL.md`, or
+any repository configuration: nothing writes repository configuration on your
+behalf, and `vantage-check init` touches disk only when a human explicitly
+invokes `--write`.
+
+The planning page's agent requests carry the same check pointer: each ends by
+telling the agent to run `vantage-check` on every Markdown file it changed
+([Agent requests](#agent-requests)). A document being drafted with no review
+round and no agent request behind it gets no pointer on its own;
+[`vantage-check init`](#vantage-check-init) and `vantage-check style-guide` are
+there for anyone who wants to wire it in earlier.
 
 ---
 

@@ -7,6 +7,7 @@ renderer expects, and checks that a document really renders.
 $ vantage-check docs/                       # check every Markdown file under docs/
 $ vantage-check check docs/design/api.md --format json
 $ vantage-check style-guide                 # print this release's conventions
+$ vantage-check init                        # print a thin-pointer snippet for AGENTS.md or SKILL.md
 ```
 
 Every command speaks for the binary's own release: the checks it runs and the

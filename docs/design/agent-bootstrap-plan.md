@@ -2,7 +2,7 @@
 title: "Bootstrapping an agent: the one channel we get — implementation plan"
 date: 2026-12-15
 status: accepted
-stage: DECIDED
+stage: GRADUATED
 planning-actions: none
 tags: [agents, cli, onboarding, review, plan]
 depends-on: [agent-bootstrap.md]
