@@ -38,6 +38,8 @@ Usage:
                                      section, what it means and who acts on it,
                                      then the chosen roadmap with each link's
                                      badge
+  vantage-check init                 print a thin-pointer snippet for AGENTS.md
+                                     or SKILL.md
   vantage-check style-guide          print the Vantage Markdown style guide
   vantage-check version              print the version
   vantage-check help                 print this message
@@ -113,6 +115,9 @@ ${REQUEST_SECTION_LIST}
                                      --filter)
   --config <path>                    use this .vantage.toml
   --no-config                        ignore .vantage.toml entirely
+
+Options for init:
+  --format agents-md|skill           snippet format (default: agents-md)
 
 A command's name is not a path: to check a file or directory called index,
 write ./index.

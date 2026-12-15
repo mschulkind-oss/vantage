@@ -77,6 +77,8 @@ describe("parseArgs", () => {
     [["check", "-h"]],
     [["index", "--help"]],
     [["index", "-h"]],
+    [["init", "--help"]],
+    [["init", "-h"]],
     [["style-guide", "--help"]],
   ])("treats %j as help", (argv) => {
     expect(parseArgs(argv)).toEqual({ kind: "help" });
@@ -287,6 +289,32 @@ describe("parseArgs", () => {
 
   // `index` is a command word now, so `vantage-check index` no longer checks a
   // path called index. `./index` still does.
+  it("parses init, defaulting to agents-md", () => {
+    expect(parseArgs(["init"])).toEqual({
+      kind: "init",
+      options: { format: "agents-md" },
+    });
+    expect(parseArgs(["init", "--format", "agents-md"])).toEqual({
+      kind: "init",
+      options: { format: "agents-md" },
+    });
+    expect(parseArgs(["init", "--format=skill"])).toEqual({
+      kind: "init",
+      options: { format: "skill" },
+    });
+  });
+
+  it.each([
+    [["init", "--format", "json"]],
+    [["init", "--format"]],
+    [["init", "--format="]],
+    [["init", "--unknown"]],
+    [["init", "extra"]],
+    [["init", "--", "extra"]],
+  ])("refuses invalid init args: %j", (argv) => {
+    expect(parseArgs(argv)).toMatchObject({ kind: "usage-error" });
+  });
+
   it("takes index as a command, and ./index as a path", () => {
     expect(parseArgs(["index"]).kind).toBe("index");
     expect(parseArgs(["./index"])).toMatchObject({
@@ -518,6 +546,24 @@ describe("run", () => {
 
   // Running from source is a development build, and says so rather than
   // printing a version no release ever had (checker-version-skew.md §4.2).
+  it("lists init and its --format option in the help", async () => {
+    const io = bufferIo();
+    await run(["help"], io);
+
+    expect(io.stdout).toContain("vantage-check init ");
+    expect(io.stdout).toContain("Options for init:");
+    expect(io.stdout).toContain("--format agents-md|skill");
+  });
+
+  it("prints usage to stderr and exits 2 on invalid init --format", async () => {
+    const io = bufferIo();
+    const code = await run(["init", "--format", "bogus"], io);
+
+    expect(code).toBe(EXIT_USAGE);
+    expect(io.stdout).toBe("");
+    expect(io.stderr).toContain("--format takes agents-md or skill");
+  });
+
   it("prints a version, which from source is a development build", async () => {
     const io = bufferIo();
     const code = await run(["version"], io);

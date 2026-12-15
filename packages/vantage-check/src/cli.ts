@@ -9,17 +9,26 @@ import {
 } from "./commands/check.js";
 import type { RunShard } from "./core/parallel.js";
 import { indexCommand, type IndexOptions } from "./commands/index.js";
+import { initCommand, type InitOptions } from "./commands/init.js";
 import { isPlanningRequestId } from "../../vantage-md/src/planning/index.js";
 
 export type Invocation =
   | { kind: "check"; options: CheckOptions }
   | { kind: "index"; options: IndexOptions }
+  | { kind: "init"; options: InitOptions }
   | { kind: "style-guide" }
   | { kind: "version" }
   | { kind: "help" }
   | { kind: "usage-error"; message: string };
 
-const COMMANDS = new Set(["check", "index", "style-guide", "version", "help"]);
+const COMMANDS = new Set([
+  "check",
+  "index",
+  "init",
+  "style-guide",
+  "version",
+  "help",
+]);
 
 /**
  * Turn argv (already stripped of node and the script path) into an invocation.
@@ -59,6 +68,7 @@ export function parseArgs(argv: string[]): Invocation {
   }
   if (first === "check") return parseCheck(argv.slice(1));
   if (first === "index") return parseIndex(argv.slice(1));
+  if (first === "init") return parseInit(argv.slice(1));
   return parseCheck(argv);
 }
 
@@ -331,6 +341,54 @@ function parseIndex(argv: string[]): Invocation {
   return { kind: "index", options };
 }
 
+function parseInit(argv: string[]): Invocation {
+  const options: InitOptions = { format: "agents-md" };
+
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index] as string;
+
+    if (!arg.startsWith("-") || arg === "--") {
+      return {
+        kind: "usage-error",
+        message: `init takes no positional arguments (got ${argv.slice(index).join(" ")})`,
+      };
+    }
+
+    const equals = arg.indexOf("=");
+    const name = equals === -1 ? arg : arg.slice(0, equals);
+    const inlineValue = equals === -1 ? undefined : arg.slice(equals + 1);
+    const takeValue = (): string | undefined => {
+      if (inlineValue !== undefined) return inlineValue;
+      index++;
+      return argv[index];
+    };
+
+    switch (name) {
+      case "-h":
+      case "--help":
+        return { kind: "help" };
+      case "--format": {
+        const value = takeValue();
+        if (value !== "agents-md" && value !== "skill") {
+          return {
+            kind: "usage-error",
+            message: `--format takes agents-md or skill (got ${value ?? "nothing"})`,
+          };
+        }
+        options.format = value;
+        break;
+      }
+      default:
+        return {
+          kind: "usage-error",
+          message: `unknown option for init: ${name}`,
+        };
+    }
+  }
+
+  return { kind: "init", options };
+}
+
 /** Run one invocation and return the process exit code. */
 export async function run(
   argv: string[],
@@ -351,6 +409,8 @@ export async function run(
       return styleGuideCommand(io);
     case "index":
       return indexCommand(invocation.options, io);
+    case "init":
+      return initCommand(invocation.options, io);
     case "check":
       return runShard === undefined
         ? checkCommand(invocation.options, io)
