@@ -143,12 +143,13 @@ release-build injection in `checkCommand`
     [`help.ts`](../../packages/vantage-check/src/help.ts) documents `--write`
     in `USAGE`.
   - **c2:** `init.ts` (`packages/vantage-check/src/commands/init.ts`) resolves
-    the target file relative to `io.cwd` (`AGENTS.md` for `agents-md`, and the
-    `SKILL.md` target path for `skill`, creating parent directories only when
-    writing `SKILL.md`): if the target file already contains the Vantage pointer
-    stanza, refuse with `EXIT_USAGE` (`2`) on stderr without modifying the file;
-    if the target file exists without the stanza, append the stanza after a
-    blank line; if missing, create it.
+    the target file relative to `io.cwd` (`AGENTS.md` for `agents-md`, and
+    `.agents/skills/vantage-markdown/SKILL.md` for `skill`, creating parent
+    directories only when writing `.agents/skills/vantage-markdown/SKILL.md`):
+    if the target file already contains the Vantage pointer stanza, refuse with
+    `EXIT_USAGE` (`2`) on stderr without modifying the file; if the target file
+    exists without the stanza, append the stanza after a blank line; if missing,
+    create it.
   - **c3:** Every `--write` writes to a temporary file in the target's directory
     and moves it into place via atomic rename, cleaning up the temporary file
     and exiting non-zero on I/O or permission errors so no half-written target
@@ -158,9 +159,9 @@ release-build injection in `checkCommand`
     `AGENTS.md`, appending after a blank line to an existing `AGENTS.md`,
     refusing with exit `2` when the Vantage pointer stanza is already present
     (leaving the file untouched), creating parent directories and writing
-    `SKILL.md` (and confirming the written file passes `vantage-check`), and
-    failing cleanly without leaving a partial file when the target directory is
-    unwritable.
+    `.agents/skills/vantage-markdown/SKILL.md` (and confirming the written file
+    passes `vantage-check`), and failing cleanly without leaving a partial file
+    when the target directory is unwritable.
 
 ### Task ab4: User guide, reference updates, and design retirement
 
@@ -192,7 +193,7 @@ release-build injection in `checkCommand`
     [`agent-bootstrap.md`](./agent-bootstrap.md) entry under
     `## Agent Onboarding` so it no longer says it needs a fresh design pass.
   - **c4:** [`agent-bootstrap.md`](./agent-bootstrap.md) marks the Decision
-    Ledger rows for the subcommand decision,
+    Ledger rows for the subcommand decision, the `--write` target-path decision,
     [OQ-B1](./agent-bootstrap.md#decision-ledger),
     [OQ-B2](./agent-bootstrap.md#decision-ledger),
     [OQ-B3](./agent-bootstrap.md#decision-ledger), and

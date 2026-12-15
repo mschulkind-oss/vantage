@@ -288,13 +288,19 @@ on explicit human-invoked `--write`, [OQ-B2](#OQ-B2) A).
   the pointer to `uvx vantage-check@<version>` themselves, matching
   [`userguide/guides/vantage-check.md`](../../userguide/guides/vantage-check.md#which-release-it-writes-for).
 - **Write mode (`--write`, human-invoked only; [OQ-B2](#OQ-B2) A).** Only an
-  explicit `--write` invocation may touch the filesystem (one-writer rule). If
-  the target file already contains the Vantage pointer stanza, refuse with exit
-  `2` rather than duplicating it. If the target file exists without the stanza,
-  append it
-  after a blank line; if missing, create it (creating parent directories only
-  when writing `SKILL.md`). Write via a temporary file and atomic rename so an
-  I/O or permission error exits non-zero and leaves no half-written file.
+  explicit `--write` invocation may touch the filesystem (one-writer rule).
+  Target paths resolve relative to the working directory (`io.cwd`): `AGENTS.md`
+  for `agents-md`, and `.agents/skills/vantage-markdown/SKILL.md` for `skill`
+  (designer decision, 2026-12-15; owner may overturn — matches the generated
+  frontmatter `name: vantage-markdown` under the portable, tool-agnostic Agent
+  Skills directory rather than a tool-specific path such as `.claude/skills/`,
+  consistent with [OQ-B3](#OQ-B3) A). If the target file already contains the
+  Vantage pointer stanza, refuse with exit `2` rather than duplicating it. If
+  the target file exists without the stanza, append it after a blank line; if
+  missing, create it (creating parent directories only when writing
+  `.agents/skills/vantage-markdown/SKILL.md`). Write via a temporary file and
+  atomic rename so an I/O or permission error exits non-zero and leaves no
+  half-written file.
 - **Forbidden behavior.** Never embed the style guide body (**P5**); never write
   to disk without an explicit write flag; never probe document or agent state to
   conditionally omit the proactive line (**P6**).
@@ -470,6 +476,7 @@ remaining work, in build order:
 | OQ-B2 | **A — Read-only in the payload; `--write` is human-invoked only.** The review payload mentions `vantage-check init` without asking the agent to edit repository config. | 2026-12-15 | [§3](#3-fixative-and-proactive), [§4.1](#41-generator-contract-and-edge-cases), [§8](#8-what-i-would-build-in-order) | — |
 | OQ-B3 | **A — Both `AGENTS.md` stanza and `SKILL.md`, and stop there.** Covers the portable always-in-context file and progressive disclosure without tool-specific formats. | 2026-12-15 | [§4](#4-what-proactive-persists), [§4.1](#41-generator-contract-and-edge-cases) | — |
 | OQ-B5 | **A — One sentence.** Append a single sentence naming `vantage-check init` after the check paragraph in `respondingInstructions`. | 2026-12-15 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), [§8](#8-what-i-would-build-in-order) | — |
+| — | Designer decision (owner may overturn): `vantage-check init --write` resolves `AGENTS.md` for `agents-md` and `.agents/skills/vantage-markdown/SKILL.md` for `skill` relative to `io.cwd`, matching `name: vantage-markdown` under the tool-agnostic Agent Skills directory | 2026-12-15 | [§4.1](#41-generator-contract-and-edge-cases) | — |
 
 ## Open Questions
 
