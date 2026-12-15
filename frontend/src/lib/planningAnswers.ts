@@ -34,9 +34,9 @@ import {
   type PlanningSections,
   type QuestionRef,
 } from "vantage-md/planning";
-import { isPendingForAgent } from "../stores/useReviewStore";
 import type { ReviewComment } from "../types";
 import { listedQuestions, ownerOfComment } from "./planningPages";
+import { commentReplyState, type CommentReplyState } from "./questionOwnership";
 
 /** A question's key on the page: its document and its host block's line. */
 export const questionKey = (ref: { path: string; line: number }): string =>
@@ -145,8 +145,11 @@ export function pendingAnswers(
   const answered = new Set<string>();
   /** Each listed question's key, kept or not. */
   const kept = new Map<string, boolean>();
+  const questionByKey = new Map<string, PlanningQuestion>();
   for (const question of questions) {
-    kept.set(questionKey(question), keeps?.(question) ?? true);
+    const key = questionKey(question);
+    kept.set(key, keeps?.(question) ?? true);
+    questionByKey.set(key, question);
   }
   const leftOutQuestions = new Set<string>();
   let unplaced = 0;
@@ -160,20 +163,73 @@ export function pendingAnswers(
       reports,
       allByPath?.[path],
     );
-    const pending: ReviewComment[] = [];
+    const statesByComment = new Map<string, CommentReplyState>();
+    const flagsByQuestion = new Map<
+      string,
+      {
+        hasPending: boolean;
+        hasClarification: boolean;
+        hasRecorded: boolean;
+        hasDeferred: boolean;
+      }
+    >();
     for (const comment of comments) {
-      if (!isPendingForAgent(comment)) continue;
+      const state = commentReplyState(comment);
+      statesByComment.set(comment.id, state);
+      if (state.kind === "resolved") continue;
       const key = owner.get(comment.id);
       if (key === undefined) {
-        unplaced++;
+        if (state.kind === "pending") unplaced++;
         continue;
       }
+      let flags = flagsByQuestion.get(key);
+      if (flags === undefined) {
+        flags = {
+          hasPending: false,
+          hasClarification: false,
+          hasRecorded: false,
+          hasDeferred: false,
+        };
+        flagsByQuestion.set(key, flags);
+      }
+      if (state.kind === "pending") flags.hasPending = true;
+      else if (state.outcome === "clarification") flags.hasClarification = true;
+      else if (state.outcome === "recorded") flags.hasRecorded = true;
+      else if (state.outcome === "deferred") flags.hasDeferred = true;
+    }
+
+    const agentOwnedKept = new Set<string>();
+    for (const [key, flags] of flagsByQuestion) {
+      const isAnsweredQuestion = questionByKey.get(key)?.state === "answered";
+      const agentOwned =
+        flags.hasPending ||
+        (!flags.hasClarification &&
+          !isAnsweredQuestion &&
+          (flags.hasRecorded || flags.hasDeferred));
+      if (!agentOwned) continue;
       if (kept.get(key) === false) {
         leftOutQuestions.add(key);
-        continue;
+      } else {
+        agentOwnedKept.add(key);
+        answered.add(key);
       }
-      pending.push(comment);
-      answered.add(key);
+    }
+
+    const pending: ReviewComment[] = [];
+    for (const comment of comments) {
+      const key = owner.get(comment.id);
+      if (key === undefined || !agentOwnedKept.has(key)) continue;
+      const state = statesByComment.get(comment.id);
+      if (state === undefined || state.kind === "resolved") continue;
+      const isAnsweredQuestion = questionByKey.get(key)?.state === "answered";
+      if (
+        state.kind === "pending" ||
+        (!isAnsweredQuestion &&
+          state.kind === "replied" &&
+          (state.outcome === "recorded" || state.outcome === "deferred"))
+      ) {
+        pending.push(comment);
+      }
     }
     if (pending.length > 0) groups.push({ path, comments: pending });
   }

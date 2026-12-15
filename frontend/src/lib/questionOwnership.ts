@@ -14,8 +14,13 @@
  * line, a quote or a likeness of words is never identity.
  */
 import type { PlanningIndex, PlanningQuestion } from "vantage-md/planning";
-import { hasAgentReaction, isPendingForAgent } from "../stores/useReviewStore";
-import type { CommentSession, ReviewComment } from "../types";
+import { isPendingForAgent } from "../stores/useReviewStore";
+import type {
+  CommentReaction,
+  CommentSession,
+  ReplyOutcome,
+  ReviewComment,
+} from "../types";
 import type {
   EvidenceByPath,
   ReviewEvidence,
@@ -370,6 +375,8 @@ export function unresolvedCount(map: OwnershipMap): number {
 export type Lifecycle =
   | "Open"
   | "Response saved, waiting for agent"
+  | "Agent replied — document still open"
+  | "Waiting on the agent"
   | "Agent replied, question still open"
   | "Restored — agent replied to discarded wording"
   | "Restored — reply coverage unknown"
@@ -423,6 +430,74 @@ export function isRestoredComment(
   return false;
 }
 
+export type CommentReplyState =
+  | { kind: "resolved" }
+  | { kind: "pending" }
+  | {
+      kind: "replied";
+      reaction: CommentReaction;
+      outcome: ReplyOutcome | undefined;
+    };
+
+/**
+ * Pure round-aware reply-outcome state for one comment:
+ * - Only the latest non-`noted` agent reaction for the current round governs.
+ * - A newer reviewer edit or follow-up (`needs_clarification` / `answers_round`)
+ *   remains `pending`.
+ * - `reply_coverage` with `covers === "other"` never settles or governs newer
+ *   wording regardless of outcome.
+ * - `covers === "unknown"` still applies an explicit `outcome` for its round
+ *   (preserving the "coverage unknown" cue elsewhere), while an absent-outcome
+ *   `unknown` reply remains `pending`.
+ */
+export function commentReplyState(comment: ReviewComment): CommentReplyState {
+  if (comment.resolved) return { kind: "resolved" };
+  const reactions = comment.reactions ?? [];
+  const lastReaction = reactions[reactions.length - 1];
+  if (
+    lastReaction &&
+    lastReaction.actor === "agent" &&
+    lastReaction.answers_round != null
+  ) {
+    const round = lastReaction.answers_round;
+    if (
+      reactions.some(
+        (r, idx) =>
+          idx >= round &&
+          r.actor === "reviewer" &&
+          r.kind === "needs_clarification",
+      )
+    ) {
+      return { kind: "pending" };
+    }
+  }
+  let i = reactions.length - 1;
+  while (i >= 0 && reactions[i].kind === "noted") i--;
+  const last = i >= 0 ? reactions[i] : undefined;
+  const answered =
+    !!last &&
+    last.actor === "agent" &&
+    (last.kind === "addressed" || last.kind === "wont_fix");
+  if (!answered) return { kind: "pending" };
+
+  let lastEdit = comment.edited_at ?? 0;
+  for (const r of reactions) {
+    if (r.actor === "reviewer" && (r.edited_at ?? 0) > lastEdit) {
+      lastEdit = r.edited_at!;
+    }
+  }
+  if (lastEdit > last.timestamp) return { kind: "pending" };
+
+  const coverage = (comment.reply_coverage ?? []).find(
+    (entry) => entry.reaction_index === i,
+  )?.covers;
+  if (coverage === "other") return { kind: "pending" };
+  if (coverage === "unknown" && last.outcome === undefined) {
+    return { kind: "pending" };
+  }
+  return { kind: "replied", reaction: last, outcome: last.outcome };
+}
+
 export function lifecycleOf(
   question: PlanningQuestion,
   bound: readonly ReviewComment[],
@@ -457,8 +532,22 @@ export function lifecycleOf(
       }
     }
   }
-  if (bound.some(isPendingForAgent)) return "Response saved, waiting for agent";
-  if (bound.some((c) => !c.resolved && hasAgentReaction(c))) {
+  const states = bound.map(commentReplyState);
+  if (states.some((s) => s.kind === "pending")) {
+    return "Response saved, waiting for agent";
+  }
+  if (
+    states.some((s) => s.kind === "replied" && s.outcome === "clarification")
+  ) {
+    return "Agent replied, question still open";
+  }
+  if (states.some((s) => s.kind === "replied" && s.outcome === "recorded")) {
+    return "Agent replied — document still open";
+  }
+  if (states.some((s) => s.kind === "replied" && s.outcome === "deferred")) {
+    return "Waiting on the agent";
+  }
+  if (states.some((s) => s.kind === "replied")) {
     return "Agent replied, question still open";
   }
   return "Open";

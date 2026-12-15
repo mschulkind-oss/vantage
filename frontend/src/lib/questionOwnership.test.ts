@@ -16,9 +16,10 @@ import {
   unresolvedCount,
 } from "./questionOwnership";
 import { blockTextHash } from "../../../packages/vantage-md/src/planning/evidence";
+import { replyCoverageLabel } from "./replyCoverage";
 import type { ReviewEvidence } from "../hooks/usePlanningReviews";
 import type { PlanningQuestion } from "vantage-md/planning";
-import type { ReviewComment } from "../types";
+import type { CommentReaction, ReviewComment } from "../types";
 
 const OPEN = "\u{1F4AC}";
 const q = (id: string, marker = OPEN) =>
@@ -639,5 +640,369 @@ describe("carriesDuplicateId", () => {
     expect(carriesDuplicateId(duplicated, paintedBefore)).toBe(true);
     const paintedTwin = duplicated.documents[0].questions[0];
     expect(carriesDuplicateId(single, paintedTwin)).toBe(false);
+  });
+});
+
+describe("reply outcomes and document evidence (answer-publication §3.3)", () => {
+  const BLOCKED = "\u{1F512}";
+  const index = indexOf(
+    {
+      "a.md": doc(
+        q("OQ-A1"),
+        "",
+        q("OQ-B1", BLOCKED),
+        "",
+        q("OQ-R1", "\u2705"),
+      ),
+    },
+    STAGES,
+  );
+  const [open, blocked, ruled] = index.documents[0].questions;
+  const reply = (patch: Partial<CommentReaction> = {}): CommentReaction => ({
+    actor: "agent",
+    kind: "addressed",
+    summary: "s",
+    before_text: "",
+    after_text: "",
+    timestamp: 10,
+    ...patch,
+  });
+
+  it("evaluates all reply outcomes on open and blocked questions", () => {
+    expect(
+      lifecycleOf(open, [
+        comment({ reactions: [reply({ outcome: "recorded" })] }),
+      ]),
+    ).toBe("Agent replied — document still open");
+    expect(
+      lifecycleOf(blocked, [
+        comment({ reactions: [reply({ outcome: "recorded" })] }),
+      ]),
+    ).toBe("Agent replied — document still open");
+    expect(
+      lifecycleOf(open, [
+        comment({ reactions: [reply({ outcome: "deferred" })] }),
+      ]),
+    ).toBe("Waiting on the agent");
+    expect(
+      lifecycleOf(open, [
+        comment({ reactions: [reply({ outcome: "clarification" })] }),
+      ]),
+    ).toBe("Agent replied, question still open");
+    expect(lifecycleOf(open, [comment({ reactions: [reply()] })])).toBe(
+      "Agent replied, question still open",
+    );
+    expect(
+      lifecycleOf(ruled, [
+        comment({ reactions: [reply({ outcome: "recorded" })] }),
+      ]),
+    ).toBe("Ruling recorded");
+  });
+
+  it("uses only the latest agent reaction for the current round, superseding earlier outcomes", () => {
+    // Later absent-outcome reaction supersedes earlier deferred or recorded
+    expect(
+      lifecycleOf(open, [
+        comment({
+          reactions: [
+            reply({ outcome: "deferred", timestamp: 10 }),
+            reply({ timestamp: 20 }),
+          ],
+        }),
+      ]),
+    ).toBe("Agent replied, question still open");
+
+    expect(
+      lifecycleOf(open, [
+        comment({
+          reactions: [
+            reply({ outcome: "recorded", timestamp: 10 }),
+            reply({ timestamp: 20 }),
+          ],
+        }),
+      ]),
+    ).toBe("Agent replied, question still open");
+
+    // Later recorded supersedes earlier deferred
+    expect(
+      lifecycleOf(open, [
+        comment({
+          reactions: [
+            reply({ outcome: "deferred", timestamp: 10 }),
+            reply({ outcome: "recorded", timestamp: 20 }),
+          ],
+        }),
+      ]),
+    ).toBe("Agent replied — document still open");
+  });
+
+  it("keeps newer reviewer follow-ups and edits pending via round-aware rules", () => {
+    // Reviewer follow-up after recorded reply
+    expect(
+      lifecycleOf(open, [
+        comment({
+          reactions: [
+            reply({ outcome: "recorded", timestamp: 10 }),
+            {
+              actor: "reviewer",
+              kind: "needs_clarification",
+              summary: "follow-up",
+              before_text: "",
+              after_text: "",
+              timestamp: 20,
+            },
+          ],
+        }),
+      ]),
+    ).toBe("Response saved, waiting for agent");
+
+    // Out-of-order agent recorded reply for an older round
+    expect(
+      lifecycleOf(open, [
+        comment({
+          reactions: [
+            {
+              actor: "reviewer",
+              kind: "needs_clarification",
+              summary: "follow-up",
+              before_text: "",
+              after_text: "",
+              timestamp: 20,
+            },
+            reply({ outcome: "recorded", timestamp: 30, answers_round: 0 }),
+          ],
+        }),
+      ]),
+    ).toBe("Response saved, waiting for agent");
+
+    // Reviewer edit after recorded reply
+    expect(
+      lifecycleOf(open, [
+        comment({
+          edited_at: 25,
+          reactions: [reply({ outcome: "recorded", timestamp: 10 })],
+        }),
+      ]),
+    ).toBe("Response saved, waiting for agent");
+  });
+
+  it("composes with reply_coverage: current applies outcome, other never settles, unknown still applies outcome while preserving cue", () => {
+    const currentRecorded = comment({
+      reactions: [reply({ outcome: "recorded" })],
+      reply_coverage: [{ reaction_index: 0, covers: "current" }],
+    });
+    expect(lifecycleOf(open, [currentRecorded])).toBe(
+      "Agent replied — document still open",
+    );
+    expect(replyCoverageLabel(currentRecorded, 0)).toBe(
+      "reply to the current wording",
+    );
+
+    const currentDeferred = comment({
+      reactions: [reply({ outcome: "deferred" })],
+      reply_coverage: [{ reaction_index: 0, covers: "current" }],
+    });
+    expect(lifecycleOf(open, [currentDeferred])).toBe("Waiting on the agent");
+    expect(replyCoverageLabel(currentDeferred, 0)).toBe(
+      "reply to the current wording",
+    );
+
+    const currentClarification = comment({
+      reactions: [reply({ outcome: "clarification" })],
+      reply_coverage: [{ reaction_index: 0, covers: "current" }],
+    });
+    expect(lifecycleOf(open, [currentClarification])).toBe(
+      "Agent replied, question still open",
+    );
+    expect(replyCoverageLabel(currentClarification, 0)).toBe(
+      "reply to the current wording",
+    );
+
+    const currentAbsent = comment({
+      reactions: [reply()],
+      reply_coverage: [{ reaction_index: 0, covers: "current" }],
+    });
+    expect(lifecycleOf(open, [currentAbsent])).toBe(
+      "Agent replied, question still open",
+    );
+    expect(replyCoverageLabel(currentAbsent, 0)).toBe(
+      "reply to the current wording",
+    );
+
+    for (const outcome of ["recorded", "deferred", "clarification"] as const) {
+      expect(
+        lifecycleOf(open, [
+          comment({
+            reactions: [reply({ outcome })],
+            reply_coverage: [{ reaction_index: 0, covers: "other" }],
+          }),
+        ]),
+      ).toBe("Response saved, waiting for agent");
+    }
+
+    const unknownRecorded = comment({
+      reactions: [reply({ outcome: "recorded" })],
+      reply_coverage: [{ reaction_index: 0, covers: "unknown" }],
+    });
+    expect(lifecycleOf(open, [unknownRecorded])).toBe(
+      "Agent replied — document still open",
+    );
+    expect(replyCoverageLabel(unknownRecorded, 0)).toBe("coverage unknown");
+
+    const unknownDeferred = comment({
+      reactions: [reply({ outcome: "deferred" })],
+      reply_coverage: [{ reaction_index: 0, covers: "unknown" }],
+    });
+    expect(lifecycleOf(open, [unknownDeferred])).toBe("Waiting on the agent");
+    expect(replyCoverageLabel(unknownDeferred, 0)).toBe("coverage unknown");
+
+    const unknownClarification = comment({
+      reactions: [reply({ outcome: "clarification" })],
+      reply_coverage: [{ reaction_index: 0, covers: "unknown" }],
+    });
+    expect(lifecycleOf(open, [unknownClarification])).toBe(
+      "Agent replied, question still open",
+    );
+    expect(replyCoverageLabel(unknownClarification, 0)).toBe(
+      "coverage unknown",
+    );
+  });
+
+  it("follows multi-comment precedence in exact §3.3 order", () => {
+    const pendingC = comment();
+    const clarificationC = comment({
+      reactions: [reply({ outcome: "clarification" })],
+    });
+    const recordedC = comment({
+      reactions: [reply({ outcome: "recorded" })],
+    });
+    const deferredC = comment({
+      reactions: [reply({ outcome: "deferred" })],
+    });
+    const absentC = comment({
+      reactions: [reply()],
+    });
+
+    // 1. Any pending beats clarification, recorded, deferred, absent
+    expect(
+      lifecycleOf(open, [clarificationC, recordedC, deferredC, pendingC]),
+    ).toBe("Response saved, waiting for agent");
+    // 2. Any clarification beats recorded, deferred, absent
+    expect(lifecycleOf(open, [recordedC, deferredC, clarificationC])).toBe(
+      "Agent replied, question still open",
+    );
+    // 3. Recorded beats deferred and absent; deferred beats absent
+    expect(lifecycleOf(open, [absentC, deferredC, recordedC])).toBe(
+      "Agent replied — document still open",
+    );
+    expect(lifecycleOf(open, [absentC, deferredC])).toBe(
+      "Waiting on the agent",
+    );
+    // 4. Absent only
+    expect(lifecycleOf(open, [absentC])).toBe(
+      "Agent replied, question still open",
+    );
+  });
+
+  it("never produces successful verification on negative document evidence even with a recorded reply", () => {
+    const painted = index.documents[0].questions[0];
+    const recordedComment = comment({
+      question_id: "OQ-A1",
+      reactions: [reply({ outcome: "recorded" })],
+    });
+    const statusFor = (
+      live: Record<string, string>,
+      mutate?: (idx: ReturnType<typeof indexOf>) => ReturnType<typeof indexOf>,
+      pairing?: Parameters<typeof ownershipMap>[2],
+    ) => {
+      const idx = mutate
+        ? mutate(indexOf(live, STAGES))
+        : indexOf(live, STAGES);
+      const map = ownershipMap(idx, { "a.md": [recordedComment] }, pairing);
+      return lifecycleFor(map, idx, painted, true);
+    };
+
+    // Compacted in Decision Ledger -> Compacted
+    const ledger = [
+      "",
+      "## Decision Ledger",
+      "",
+      "| ID | Decision |",
+      "| --- | --- |",
+      "| OQ-A1 | Ruled |",
+      "",
+    ].join("\n");
+    expect(statusFor({ "a.md": doc(own("OQ-B1"), ledger) })).toBe("Compacted");
+
+    // Removed ID -> Question removed from document
+    expect(statusFor({ "a.md": doc(own("OQ-B1")) })).toBe(
+      "Question removed from document",
+    );
+
+    // Duplicate ID -> Id appears more than once
+    expect(statusFor({ "a.md": doc(q("OQ-A1"), "", q("OQ-A1")) })).toBe(
+      "Id appears more than once",
+    );
+
+    // ID outside a directive -> Id outside a directive
+    expect(statusFor({ "a.md": doc(own("OQ-B1"), "", "See OQ-A1.") })).toBe(
+      "Id outside a directive",
+    );
+
+    // Refused, skipped, unreadable scans
+    expect(
+      statusFor({ "other.md": doc(own("OQ-B1")) }, (i) => ({
+        ...i,
+        refused: true,
+      })),
+    ).toBe("Not checked — scan refused");
+    expect(
+      statusFor({ "other.md": doc(own("OQ-B1")) }, (i) => ({
+        ...i,
+        skipped: [{ path: "a.md", size: 1 }],
+      })),
+    ).toBe("Not checked — too large to scan");
+    expect(
+      statusFor({ "other.md": doc(own("OQ-B1")) }, (i) => ({
+        ...i,
+        unreadable: [{ path: "a.md", reason: "bad" }],
+      })),
+    ).toBe("Not checked — scan failed");
+
+    // Unpaired readings (missing evidence, sample_changed, hash mismatch)
+    expect(
+      statusFor({ "a.md": doc(own("OQ-A1")) }, undefined, {
+        evidence: {},
+        hashes: { "a.md": "h1" },
+      }),
+    ).toBe("Checking");
+    expect(
+      statusFor({ "a.md": doc(own("OQ-A1")) }, undefined, {
+        evidence: {
+          "a.md": {
+            boot_id: "b",
+            document_generation: 1,
+            content_hash: "h1",
+            mutation_revision: 1,
+            sample_changed: true,
+          },
+        },
+        hashes: { "a.md": "h1" },
+      }),
+    ).toBe("Checking");
+    expect(
+      statusFor({ "a.md": doc(own("OQ-A1")) }, undefined, {
+        evidence: {
+          "a.md": {
+            boot_id: "b",
+            document_generation: 1,
+            content_hash: "other",
+            mutation_revision: 1,
+            sample_changed: false,
+          },
+        },
+        hashes: { "a.md": "h1" },
+      }),
+    ).toBe("Checking");
   });
 });

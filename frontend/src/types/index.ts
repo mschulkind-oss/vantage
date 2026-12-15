@@ -180,6 +180,7 @@ export interface CommentAnchor {
 export type ReactionActor = "agent" | "reviewer";
 export type ReactionKind =
   "addressed" | "wont_fix" | "needs_clarification" | "noted";
+export type ReplyOutcome = "recorded" | "clarification" | "deferred";
 
 export interface CommentReaction {
   /**
@@ -214,6 +215,12 @@ export interface CommentReaction {
    * its delivery, never filled in by the server.
    */
   root_text_version?: string;
+  /**
+   * Optional agent reply outcome (`docs/design/answer-publication.md` §3):
+   * `"recorded"` | `"clarification"` | `"deferred"`. Absent on legacy
+   * deliveries and ordinary prose replies.
+   */
+  outcome?: ReplyOutcome;
 }
 
 /**

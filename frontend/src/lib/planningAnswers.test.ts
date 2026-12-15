@@ -387,3 +387,147 @@ describe("under a planning filter (planning-index.md §6.7)", () => {
     ).toBe(true);
   });
 });
+
+describe("reply outcomes in pendingAnswers, needYou, and answeredPerSection", () => {
+  const replyWith = (
+    outcome?: "recorded" | "clarification" | "deferred",
+    timestamp = 10,
+  ) => ({
+    ...agentReply,
+    timestamp,
+    ...(outcome !== undefined ? { outcome } : {}),
+  });
+
+  it("excludes unrecorded recorded and deferred questions from Needs you and keeps them in Copy answers", () => {
+    const a1 = byId("OQ-A1");
+    const a2 = byId("OQ-A2");
+    const a3 = byId("OQ-A3"); // ✅ answered in TREE
+    const cRecorded = on(a1, { reactions: [replyWith("recorded")] });
+    const cDeferred = on(a2, { reactions: [replyWith("deferred")] });
+    const cAlreadyRuled = on(a3, { reactions: [replyWith("recorded")] });
+
+    const { groups, answered } = pendingAnswers(
+      listed,
+      { "a.md": [cRecorded, cDeferred, cAlreadyRuled] },
+      {},
+    );
+    expect(groups).toEqual([
+      { path: "a.md", comments: [cRecorded, cDeferred] },
+    ]);
+    expect([...answered]).toEqual([questionKey(a1), questionKey(a2)]);
+
+    const counts = needYou(index, sections, answered);
+    expect(counts.roadmaps.get("roadmap.md")).toBe(0);
+    expect(counts.roadmaps.get("plans/roadmap.md")).toBe(1);
+    expect(Object.fromEntries(answeredPerSection(sections, answered))).toEqual({
+      "needs-you": 2,
+    });
+  });
+
+  it("returns clarification and absent-outcome replies to Needs you and leaves them out of Copy answers", () => {
+    const a1 = byId("OQ-A1");
+    const a2 = byId("OQ-A2");
+    const cClarify = on(a1, { reactions: [replyWith("clarification")] });
+    const cAbsent = on(a2, { reactions: [replyWith(undefined)] });
+
+    const { groups, answered } = pendingAnswers(
+      listed,
+      { "a.md": [cClarify, cAbsent] },
+      {},
+    );
+    expect(groups).toEqual([]);
+    expect(answered.size).toBe(0);
+    expect(needYou(index, sections, answered).roadmaps.get("roadmap.md")).toBe(
+      2,
+    );
+    expect(answeredPerSection(sections, answered).size).toBe(0);
+  });
+
+  it("applies §3.3 multi-comment precedence and latest-reaction superseding", () => {
+    const a1 = byId("OQ-A1");
+    const a2 = byId("OQ-A2");
+
+    // clarification beats recorded on the same question -> returns to Needs you
+    const recorded = on(a1, { reactions: [replyWith("recorded")] });
+    const clarify = on(a1, { reactions: [replyWith("clarification")] });
+    const res1 = pendingAnswers(listed, { "a.md": [recorded, clarify] }, {});
+    expect(res1.answered.has(questionKey(a1))).toBe(false);
+    expect(res1.groups).toEqual([]);
+
+    // pending beats clarification -> stays agent-owned
+    const pending = on(a1);
+    const res2 = pendingAnswers(listed, { "a.md": [clarify, pending] }, {});
+    expect(res2.answered.has(questionKey(a1))).toBe(true);
+    expect(res2.groups).toEqual([{ path: "a.md", comments: [pending] }]);
+
+    // later absent-outcome supersedes earlier deferred -> returns to Needs you
+    const superseded = on(a2, {
+      reactions: [replyWith("deferred", 10), replyWith(undefined, 20)],
+    });
+    const res3 = pendingAnswers(listed, { "a.md": [superseded] }, {});
+    expect(res3.answered.size).toBe(0);
+    expect(res3.groups).toEqual([]);
+  });
+
+  it("composes with reply_coverage (current applies outcome, other stays pending, unknown applies outcome)", () => {
+    const a1 = byId("OQ-A1");
+    const a2 = byId("OQ-A2");
+    const b1 = byId("OQ-B1");
+
+    const otherClarify = on(a1, {
+      reactions: [replyWith("clarification")],
+      reply_coverage: [{ reaction_index: 0, covers: "other" }],
+    });
+    const unknownRecorded = on(a2, {
+      reactions: [replyWith("recorded")],
+      reply_coverage: [{ reaction_index: 0, covers: "unknown" }],
+    });
+    const unknownClarify = on(b1, {
+      reactions: [replyWith("clarification")],
+      reply_coverage: [{ reaction_index: 0, covers: "unknown" }],
+    });
+
+    const { groups, answered } = pendingAnswers(
+      listed,
+      { "a.md": [otherClarify, unknownRecorded], "b.md": [unknownClarify] },
+      {},
+    );
+    expect(groups).toEqual([
+      { path: "a.md", comments: [otherClarify, unknownRecorded] },
+    ]);
+    expect([...answered]).toEqual([questionKey(a1), questionKey(a2)]);
+
+    const currentDeferred = on(a1, {
+      reactions: [replyWith("deferred")],
+      reply_coverage: [{ reaction_index: 0, covers: "current" }],
+    });
+    const currentClarify = on(a2, {
+      reactions: [replyWith("clarification")],
+      reply_coverage: [{ reaction_index: 0, covers: "current" }],
+    });
+    const currentRes = pendingAnswers(
+      listed,
+      { "a.md": [currentDeferred, currentClarify] },
+      {},
+    );
+    expect(currentRes.groups).toEqual([
+      { path: "a.md", comments: [currentDeferred] },
+    ]);
+    expect([...currentRes.answered]).toEqual([questionKey(a1)]);
+  });
+
+  it("never credits unbound comments to any question regardless of outcome", () => {
+    const unboundRecorded = on(1, { reactions: [replyWith("recorded")] });
+    const unboundDeferred = on(1, { reactions: [replyWith("deferred")] });
+    const unboundPending = on(1);
+
+    const { groups, answered, unplaced } = pendingAnswers(
+      listed,
+      { "a.md": [unboundRecorded, unboundDeferred, unboundPending] },
+      {},
+    );
+    expect(groups).toEqual([]);
+    expect(answered.size).toBe(0);
+    expect(unplaced).toBe(1);
+  });
+});

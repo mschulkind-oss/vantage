@@ -30,6 +30,14 @@ const LOOKS: Readonly<Record<CardStatus, { Icon: LucideIcon; tone: string }>> =
       Icon: Clock,
       tone: "border-2 border-amber-600 dark:border-amber-400",
     },
+    "Agent replied — document still open": {
+      Icon: MessageSquareReply,
+      tone: "border-2 border-amber-600 dark:border-amber-400",
+    },
+    "Waiting on the agent": {
+      Icon: Clock,
+      tone: "border-2 border-amber-600 dark:border-amber-400",
+    },
     "Agent replied, question still open": {
       Icon: MessageSquareReply,
       tone: "border-2 border-blue-600 dark:border-blue-400",
