@@ -1,20 +1,17 @@
 ---
 title: "An agent reply is not a recorded decision"
-status: in-review
-stage: DESIGN
-next: "Rule OQ-AP1 — choose the product safeguard beyond document-first instructions"
-design-audit:
-  content-sha256: "1f433b645fe2395de9bd289792accba5c07f261668f0d90106f8041815027e26"
-  open-oqs:
-    - OQ-AP1
+status: accepted
+stage: DECIDED
+next: "Write the companion implementation plan and build optional reply outcomes plus planning-page state handling"
 ---
 
 # An agent reply is not a recorded decision
 
-**Status:** 2026-12-13. Shared authoring instructions (`618f86ed`) and the
+**Status:** 2026-12-14. Shared authoring instructions (`618f86ed`) and the
 scanner-proved ownership, lifecycle-label, and ledger-evidence layer
-([`planning-ownership.md`](../reference/planning-ownership.md)) are built; the
-reply-outcome safeguard below remains a proposal awaiting [OQ-AP1](#OQ-AP1).
+([`planning-ownership.md`](../reference/planning-ownership.md)) are built;
+[OQ-AP1](#OQ-AP1) is settled for **B** (explicit reply outcomes plus document
+evidence), and the reply-outcome safeguard is ready for its build plan.
 
 > **In short.** Record a user's ruling before working through its consequences.
 > Vantage should distinguish an agent asking for another ruling from an agent
@@ -29,8 +26,6 @@ review store, plus planning-page states that combine that outcome with the live
 scan.
 
 **Start at:** [The proposed safeguard](#3-the-proposed-safeguard).
-
-**Needs your ruling:** [OQ-AP1](#OQ-AP1).
 
 **Reads with:** [Planning ownership, sessions and updates](../reference/planning-ownership.md)
 (built question binding, `ledgerIds`, `reply_coverage`, and coherent readings),
@@ -322,35 +317,12 @@ unknown evidence under those limits must stay visible as unknown.
 - Legacy responses, non-question comments, dismissal, nonce retries, and
   independent responses within a batch preserve their stated behavior.
 
+## Decision Ledger
+
+| ID | Ruling / Decision | Date | Settled in | Built |
+| :--- | :--- | :--- | :--- | :--- |
+| OQ-AP1 | Owner ruling (B): add optional explicit reply outcomes (`recorded`, `clarification`, `deferred`) combined with live document evidence so only `clarification` returns a question to *Needs you*, while `deferred` or unrecorded `recorded` claims stay agent-owned and ready for **Copy answers**. | 2026-12-14 | [§3](#3-the-proposed-safeguard), [§5](#5-observable-acceptance-criteria) | — |
+
 ## Open Questions
 
-1. 💬 **OQ-AP1: Should Vantage distinguish reply outcomes, or keep only today's "question still open" label?**
-
-   Maya answers three open questions on the planning page and copies them to her
-   coding agent. The agent replies to each comment with "Got it, updating the
-   design and running the test suite now" before editing the Markdown file. Today
-   that reply ends the pending state: each card shows *Agent replied, question
-   still open*, and all three questions jump back into *Needs you* —
-   indistinguishable from an agent genuinely asking Maya for a clarification.
-   That leaves a choice between keeping today's factual label or extending the
-   reply contract so Vantage knows whether the agent still owes the edit.
-
-   - **A — Keep today's factual label only.** Every reply to an open question
-     shows *Agent replied, question still open* and returns the question to
-     *Needs you* until Markdown changes. No new delivery or storage field, but
-     Maya has to read each reply to tell a clarification apart from a postponed
-     update.
-   - **B — Explicit reply outcomes plus document evidence.** Agents tag planning
-     replies as recorded, clarification, or deferred. Only clarification returns
-     the question to *Needs you*; a deferred reply or a recorded claim whose
-     question is still open stays agent-owned and ready for **Copy answers**.
-     Adds one optional outcome field to inbox deliveries and stored reactions.
-
-   <!-- vantage: question id=OQ-AP1 leaning="B (Explicit reply outcomes plus document evidence) — a reply alone cannot distinguish clarification from postponed recording." -->
-
-   _Leaning:_ B (Explicit reply outcomes plus document evidence) — a reply alone
-   cannot distinguish clarification from postponed recording.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
+None — all open questions are settled in the [Decision Ledger](#decision-ledger) above.

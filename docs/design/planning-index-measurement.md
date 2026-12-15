@@ -178,26 +178,33 @@ Since 2026-10-01, two things have moved on `main`:
 
 ## Open Questions
 
-1. 💬 **OQ-PM2: Should we re-baseline, fix, or drop this repository's D2, D4, and D9 targets?**
+1. 💬 **OQ-PM2: Should we re-baseline, optimize for, or drop the speed and memory targets for this repository itself?**
 
-   On 2026-10-01, this repository missed D2 (cold and revisit), D4's cards, and
-   D9 — and the reference build `9507cac` missed D2's revisit and D9 too, while
-   `46c4091` added 0.17 MiB to D9. Since then, this repository moved from 19 to
-   31 planning documents (47 to 58 candidates, peaking at 33 / 60), so its
-   column tracks a moving tree rather than a fixed benchmark.
+   Vantage's planning-page benchmark (`just planning-perf`) checks two columns:
+   a **fixed-size scale fixture** (which passes every target) and **this
+   repository's own docs** (which currently fails three targets: page load
+   speed, card render time, and memory growth). Two things make this
+   repository's column noisy: even the earlier baseline build failed two of
+   those three targets, and this repository's doc count keeps changing as we
+   add and graduate designs (19 docs when the numbers were set, now 31). We
+   need to decide how to treat this repository's own column going forward.
 
-   - **A — Re-baseline the column** from an idle-machine alternating run against
-     `9507cac` (with room), and fix any regression the current build adds over it.
-   - **B — Keep the original numbers** and profile and optimize the build until
-     this repository meets them.
-   - **C — Drop this repository's D2, D4, and D9 targets** and hold only the
-     fixed-mix scale fixture's column.
+   - **A — Re-baseline this repository's numbers.** Measure a fresh baseline on
+     an idle machine with headroom, and only treat regressions above that new
+     baseline as failures.
+   - **B — Keep the original numbers and optimize.** Profile the planning page
+     and speed up load time, card rendering, and memory use until this
+     repository passes the original thresholds.
+   - **C — Drop pass/fail targets for this repository's column.** Keep only the
+     fixed-size scale fixture as the pass/fail gate so adding real docs to
+     Vantage never breaks the benchmark.
 
-   <!-- vantage: question id=OQ-PM2 leaning="A (Re-baseline the column) — D4 and D9 had never been run before and 9507cac misses too, though C is stronger now that this repository has grown from 19 to 31 planning documents and fluctuates as designs graduate." -->
+   <!-- vantage: question id=OQ-PM2 leaning="C (Drop pass/fail targets for this repository's column) — this repository's doc count moves as designs are added and graduated, whereas the fixed-size fixture measures real regressions cleanly; A is the fallback if you still want a gate on our own tree." -->
 
-   _Leaning:_ A (Re-baseline the column) — D4 and D9 had never been run before
-   and `9507cac` misses too, though C is stronger now that this repository has
-   grown from 19 to 31 planning documents and fluctuates as designs graduate.
+   _Leaning:_ C (Drop pass/fail targets for this repository's column) — this
+   repository's doc count moves as designs are added and graduated, whereas the
+   fixed-size fixture measures real regressions cleanly; A is the fallback if
+   you still want a gate on our own tree.
 
    **Answer:**
 
