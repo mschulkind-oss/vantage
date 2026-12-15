@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -2014,4 +2016,520 @@ func TestActivityWarmIgnoresGitignoredDocuments(t *testing.T) {
 	require.NotNil(t, repos[0].LastActivity)
 	require.WithinDuration(t, old, *repos[0].LastActivity, 2*time.Second,
 		"a gitignored document must not make the repository look active")
+}
+
+// A Markdown save or git commit updates GET /api/repos's last_activity via the
+// watcher without waiting for a refreshLoop tick.
+func TestWatcherUpdatesLastActivityWithoutRefreshTick(t *testing.T) {
+	isolateUserDirs(t)
+	root := initRepo(t, map[string]string{"tracked.md": "# T\n"})
+	old := time.Now().Add(-2 * time.Hour)
+	require.NoError(t, os.Chtimes(filepath.Join(root, "tracked.md"), old, old))
+	// Backdate the initial commit so its commit time is also old.
+	gitCommitAllAt := func(dir string, when time.Time, msg string) {
+		t.Helper()
+		ts := when.UTC().Format(time.RFC3339)
+		cmd := exec.Command("git", "commit", "--amend", "--no-edit", "--date="+ts)
+		cmd.Dir = dir
+		cmd.Env = append(gitenv.Scrubbed(),
+			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
+			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
+			"GIT_CONFIG_NOSYSTEM=1",
+			"GIT_COMMITTER_DATE="+ts, "GIT_AUTHOR_DATE="+ts)
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, "git commit --amend: %s", out)
+	}
+	gitCommitAllAt(root, old, "old commit")
+
+	cfg := config.Defaults()
+	cfg.MultiRepo = true
+	cfg.Repos = []config.RepoConfig{{Name: "alpha", Path: root}}
+	require.NoError(t, cfg.Resolve())
+	srv, err := NewServer(cfg)
+	require.NoError(t, err)
+	srv.refreshInterval = time.Hour // refreshLoop must not tick during this test
+	git.ClearRecentFilesCache()
+	t.Cleanup(git.ClearRecentFilesCache)
+
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	runCtx, stop := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- srv.Run(runCtx) }()
+	defer func() {
+		stop()
+		<-done
+		require.NoError(t, srv.Shutdown(context.Background()))
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ws, _, err := websocket.Dial(ctx, "ws"+ts.URL[len("http"):]+"/api/ws", nil)
+	require.NoError(t, err)
+	defer ws.Close(websocket.StatusNormalClosure, "")
+	_, _, err = ws.Read(ctx) // hello
+	require.NoError(t, err)
+	repoInfo := func() model.RepoInfo {
+		rec := doGET(t, srv.Handler(), "/api/repos")
+		require.Equal(t, http.StatusOK, rec.Code)
+		var infos []model.RepoInfo
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &infos))
+		require.Len(t, infos, 1)
+		return infos[0]
+	}
+
+	awaitWatching(ctx, t, ws, map[string]string{"alpha": root}, nil)
+	require.NoError(t, os.Remove(filepath.Join(root, "probe.md")))
+	waitFor(t, "last_activity returns to old after probe.md removed", func() bool {
+		info := repoInfo()
+		return info.LastActivity != nil && info.LastActivity.Before(old.Add(time.Minute))
+	})
+	initial := repoInfo()
+	require.NotNil(t, initial.LastActivity)
+	require.WithinDuration(t, old, *initial.LastActivity, 2*time.Second)
+
+	// 1) A Markdown save advances last_activity via the watcher.
+	saveTime := time.Now()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "new.md"), []byte("# New\n"), 0o644))
+	waitFor(t, "last_activity updated on markdown save", func() bool {
+		info := repoInfo()
+		return info.LastActivity != nil && info.LastActivity.After(old.Add(time.Minute))
+	})
+	require.WithinDuration(t, saveTime, *repoInfo().LastActivity, 5*time.Second)
+
+	// 2) A git commit also advances last_activity via the watcher. Update
+	// new.md's mtime (an attributes-only change the watcher ignores) and then
+	// commit it so the .git state change is what triggers the probe.
+	futureCommit := time.Now().Add(10 * time.Minute).Truncate(time.Second)
+	require.NoError(t, os.Chtimes(filepath.Join(root, "new.md"), futureCommit, futureCommit))
+	addCmd := exec.Command("git", "add", "new.md")
+	addCmd.Dir = root
+	addCmd.Env = gitenv.Scrubbed()
+	require.NoError(t, addCmd.Run())
+	commitTS := futureCommit.UTC().Format(time.RFC3339)
+	commitCmd := exec.Command("git", "commit", "-m", "add new.md")
+	commitCmd.Dir = root
+	commitCmd.Env = append(gitenv.Scrubbed(),
+		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
+		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_COMMITTER_DATE="+commitTS, "GIT_AUTHOR_DATE="+commitTS)
+	out, err := commitCmd.CombinedOutput()
+	require.NoError(t, err, "git commit: %s", out)
+
+	waitFor(t, "last_activity updated on git commit", func() bool {
+		info := repoInfo()
+		return info.LastActivity != nil && info.LastActivity.After(saveTime.Add(time.Minute))
+	})
+	require.WithinDuration(t, futureCommit, *repoInfo().LastActivity, 5*time.Second)
+}
+
+// Gitignored .md writes trigger a watcher flush, but the resulting probe still
+// excludes gitignored files so last_activity does not advance.
+func TestWatcherGitignoredMarkdownDoesNotAdvanceLastActivity(t *testing.T) {
+	isolateUserDirs(t)
+	root := initRepo(t, map[string]string{
+		"tracked.md": "# T\n",
+		".gitignore": "ignored.md\n",
+	})
+	old := time.Now().Add(-2 * time.Hour)
+	require.NoError(t, os.Chtimes(filepath.Join(root, "tracked.md"), old, old))
+	tsOld := old.UTC().Format(time.RFC3339)
+	amend := exec.Command("git", "commit", "--amend", "--no-edit", "--date="+tsOld)
+	amend.Dir = root
+	amend.Env = append(gitenv.Scrubbed(),
+		"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
+		"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_COMMITTER_DATE="+tsOld, "GIT_AUTHOR_DATE="+tsOld)
+	out, err := amend.CombinedOutput()
+	require.NoError(t, err, "git commit --amend: %s", out)
+
+	cfg := config.Defaults()
+	cfg.MultiRepo = true
+	cfg.Repos = []config.RepoConfig{{Name: "alpha", Path: root}}
+	require.NoError(t, cfg.Resolve())
+	srv, err := NewServer(cfg)
+	require.NoError(t, err)
+	srv.refreshInterval = time.Hour
+	git.ClearRecentFilesCache()
+	t.Cleanup(git.ClearRecentFilesCache)
+
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	runCtx, stop := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- srv.Run(runCtx) }()
+	defer func() {
+		stop()
+		<-done
+		require.NoError(t, srv.Shutdown(context.Background()))
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ws, _, err := websocket.Dial(ctx, "ws"+ts.URL[len("http"):]+"/api/ws", nil)
+	require.NoError(t, err)
+	defer ws.Close(websocket.StatusNormalClosure, "")
+	_, _, err = ws.Read(ctx) // hello
+	require.NoError(t, err)
+	awaitWatching(ctx, t, ws, map[string]string{"alpha": root}, nil)
+	require.NoError(t, os.Remove(filepath.Join(root, "probe.md")))
+	waitFor(t, "last_activity returns to old after probe.md removed", func() bool {
+		rec := doGET(t, srv.Handler(), "/api/repos")
+		if rec.Code != http.StatusOK {
+			return false
+		}
+		var infos []model.RepoInfo
+		if err := json.Unmarshal(rec.Body.Bytes(), &infos); err != nil || len(infos) != 1 || infos[0].LastActivity == nil {
+			return false
+		}
+		return infos[0].LastActivity.Before(old.Add(time.Minute))
+	})
+
+	beforeChanges, ok := srv.watcherChanges("alpha")
+	require.True(t, ok)
+
+	require.NoError(t, os.WriteFile(filepath.Join(root, "ignored.md"), []byte("# Ignored\n"), 0o644))
+	waitFor(t, "watcher-driven probe completes after ignored write", func() bool {
+		cur, has := srv.watcherChanges("alpha")
+		return has && cur > beforeChanges && srv.seenActivityChanges("alpha") == cur
+	})
+
+	rec := doGET(t, srv.Handler(), "/api/repos")
+	require.Equal(t, http.StatusOK, rec.Code)
+	var infos []model.RepoInfo
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &infos))
+	require.Len(t, infos, 1)
+	require.NotNil(t, infos[0].LastActivity)
+	require.WithinDuration(t, old, *infos[0].LastActivity, 2*time.Second)
+}
+
+// Rapid saves coalesce per repository (at most one in-flight probe per repo
+// plus one follow-up re-probe) and concurrent probes stay within
+// activityWarmConcurrency.
+func TestWatcherActivityProbesCoalesceAndRespectConcurrency(t *testing.T) {
+	isolateUserDirs(t)
+	cfg := config.Defaults()
+	cfg.MultiRepo = true
+	repoNamesList := []string{"r1", "r2", "r3", "r4", "r5", "r6"}
+	for _, name := range repoNamesList {
+		cfg.Repos = append(cfg.Repos, config.RepoConfig{
+			Name: name,
+			Path: initRepo(t, map[string]string{"a.md": "# A\n"}),
+		})
+	}
+	require.NoError(t, cfg.Resolve())
+	srv, err := NewServer(cfg)
+	require.NoError(t, err)
+
+	var active atomic.Int32
+	var maxActive atomic.Int32
+	var r1Count atomic.Int32
+	var mu sync.Mutex
+	inFlightByRepo := map[string]int{}
+	var duplicatePerRepo atomic.Bool
+
+	r1Started := make(chan struct{})
+	r1Release := make(chan struct{})
+	allRelease := make(chan struct{})
+
+	srv.probeActivity = func(rs *repoServices, repos []*repoServices) model.RepoInfo {
+		cur := active.Add(1)
+		for {
+			prev := maxActive.Load()
+			if cur <= prev || maxActive.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		mu.Lock()
+		inFlightByRepo[rs.name]++
+		if inFlightByRepo[rs.name] > 1 {
+			duplicatePerRepo.Store(true)
+		}
+		mu.Unlock()
+
+		if rs.name == "r1" {
+			if r1Count.Add(1) == 1 {
+				close(r1Started)
+				<-r1Release
+			}
+		} else {
+			<-allRelease
+		}
+
+		mu.Lock()
+		inFlightByRepo[rs.name]--
+		mu.Unlock()
+		active.Add(-1)
+		return model.RepoInfo{Name: rs.name}
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Start r1 first and wait until its probe is in flight.
+	srv.scheduleActivityProbe(ctx, "r1")
+	<-r1Started
+
+	// Fire 10 rapid saves for r1 while its probe is in flight; they must
+	// coalesce into a single follow-up probe.
+	for range 10 {
+		srv.scheduleActivityProbe(ctx, "r1")
+	}
+	// Also schedule all other repos concurrently to exercise the 4-way cap.
+	for _, name := range repoNamesList[1:] {
+		srv.scheduleActivityProbe(ctx, name)
+	}
+
+	// Give goroutines a moment to contend on the semaphore, then release them.
+	time.Sleep(30 * time.Millisecond)
+	close(r1Release)
+	close(allRelease)
+	srv.wg.Wait()
+
+	require.False(t, duplicatePerRepo.Load(), "never run two concurrent probes for the same repo")
+	require.LessOrEqual(t, int(maxActive.Load()), activityWarmConcurrency,
+		"concurrent watcher probes must stay within activityWarmConcurrency")
+	require.Equal(t, int32(2), r1Count.Load(),
+		"rapid saves while a probe is in flight must coalesce into one follow-up probe")
+}
+
+// An in-flight probe must not resurrect a repository that was retired while
+// the probe was running.
+func TestInFlightActivityProbeDoesNotResurrectRetiredRepo(t *testing.T) {
+	srv, _ := daemonServer(t)
+
+	probeStarted := make(chan struct{})
+	probeRelease := make(chan struct{})
+	srv.probeActivity = func(rs *repoServices, repos []*repoServices) model.RepoInfo {
+		if rs.name == "alpha" {
+			close(probeStarted)
+			<-probeRelease
+		}
+		now := time.Now().UTC()
+		return model.RepoInfo{Name: rs.name, LastActivity: &now}
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	srv.scheduleActivityProbe(ctx, "alpha")
+	<-probeStarted
+
+	srv.unregister("alpha")
+	close(probeRelease)
+	srv.wg.Wait()
+
+	_, cached := srv.cachedActivity("alpha")
+	require.False(t, cached, "retired repo must not be resurrected in s.activity")
+	require.Equal(t, []string{"beta"}, repoNames(t, srv.Handler()))
+}
+
+// A concurrent warmActivity pass that skips a repository must not overwrite a
+// fresher watcher-driven update that landed while warmActivity was probing
+// other repositories.
+func TestWarmActivitySkippedRepoDoesNotClobberWatcherUpdate(t *testing.T) {
+	srv, _ := daemonServer(t)
+
+	oldTime := time.Now().Add(-3 * time.Hour).UTC().Truncate(time.Second)
+	newTime := time.Now().UTC().Truncate(time.Second)
+
+	// Seed alpha with oldTime and attach a mock-like watcher state by seeding
+	// s.activity and s.watchers? Instead, give alpha a real watcher so
+	// shouldProbeActivity returns false for alpha (cached, hasWatcher, seen==0),
+	// while beta is uncached so warmActivity probes beta.
+	alphaRS := srv.repoByName("alpha")
+	w, err := live.NewWatcher(alphaRS.root, "alpha", srv.manager, srv.reviews, false, srv.logger, nil)
+	require.NoError(t, err)
+	defer w.Close()
+	srv.watchersMu.Lock()
+	srv.watchers["alpha"] = w
+	srv.watchersMu.Unlock()
+
+	srv.mergeActivity(activityProbeResult{
+		name:       "alpha",
+		info:       model.RepoInfo{Name: "alpha", LastActivity: &oldTime},
+		changes:    0,
+		hasWatcher: true,
+	})
+
+	betaStarted := make(chan struct{})
+	betaRelease := make(chan struct{})
+	srv.probeActivity = func(rs *repoServices, repos []*repoServices) model.RepoInfo {
+		if rs.name == "beta" {
+			close(betaStarted)
+			<-betaRelease
+		}
+		return model.RepoInfo{Name: rs.name, LastActivity: &newTime}
+	}
+
+	warmDone := make(chan struct{})
+	go func() {
+		defer close(warmDone)
+		srv.warmActivity(context.Background())
+	}()
+
+	<-betaStarted
+	// Watcher-driven update lands for alpha while warmActivity is mid-pass.
+	srv.mergeActivity(activityProbeResult{
+		name:       "alpha",
+		info:       model.RepoInfo{Name: "alpha", LastActivity: &newTime},
+		changes:    1,
+		hasWatcher: true,
+	})
+	close(betaRelease)
+	<-warmDone
+
+	got, ok := srv.cachedActivity("alpha")
+	require.True(t, ok)
+	require.NotNil(t, got.LastActivity)
+	require.Equal(t, newTime, *got.LastActivity,
+		"warmActivity skipping alpha must not clobber the newer watcher-driven update")
+}
+
+// The reconciliation backstop refreshes a repository with no watcher on every
+// pass and refreshes a repository with missed watcher events every
+// activityReconcileEvery passes.
+func TestReconcileBackstopRefreshesWatcherlessAndMissedRepos(t *testing.T) {
+	isolateUserDirs(t)
+	alphaRoot := initRepo(t, map[string]string{"a.md": "# A\n"})
+	betaRoot := initRepo(t, map[string]string{"b.md": "# B\n"})
+	old := time.Now().Add(-2 * time.Hour).UTC().Truncate(time.Second)
+	require.NoError(t, os.Chtimes(filepath.Join(alphaRoot, "a.md"), old, old))
+	require.NoError(t, os.Chtimes(filepath.Join(betaRoot, "b.md"), old, old))
+
+	cfg := config.Defaults()
+	cfg.MultiRepo = true
+	cfg.Repos = []config.RepoConfig{
+		{Name: "alpha", Path: alphaRoot},
+		{Name: "beta", Path: betaRoot},
+	}
+	require.NoError(t, cfg.Resolve())
+	srv, err := NewServer(cfg)
+	require.NoError(t, err)
+	git.ClearRecentFilesCache()
+	t.Cleanup(git.ClearRecentFilesCache)
+
+	// Give alpha a watcher (not started, so its Changes() stays 0 to simulate
+	// missed events); leave beta watcherless.
+	w, err := live.NewWatcher(alphaRoot, "alpha", srv.manager, srv.reviews, false, srv.logger, nil)
+	require.NoError(t, err)
+	defer w.Close()
+	srv.watchersMu.Lock()
+	srv.watchers["alpha"] = w
+	srv.watchersMu.Unlock()
+
+	// Pass 1: warms both.
+	srv.warmActivity(context.Background())
+
+	// Update both files on disk without advancing alpha's watcher.
+	now := time.Now().UTC().Truncate(time.Second)
+	require.NoError(t, os.WriteFile(filepath.Join(alphaRoot, "a.md"), []byte("# A2\n"), 0o644))
+	require.NoError(t, os.Chtimes(filepath.Join(alphaRoot, "a.md"), now, now))
+	require.NoError(t, os.WriteFile(filepath.Join(betaRoot, "b.md"), []byte("# B2\n"), 0o644))
+	require.NoError(t, os.Chtimes(filepath.Join(betaRoot, "b.md"), now, now))
+	git.ClearRecentFilesCache()
+
+	// Pass 2: watcherless beta refreshes immediately; alpha (missed event) waits
+	// for the reconcile pass.
+	srv.warmActivity(context.Background())
+	betaInfo, ok := srv.cachedActivity("beta")
+	require.True(t, ok)
+	require.NotNil(t, betaInfo.LastActivity)
+	require.WithinDuration(t, now, *betaInfo.LastActivity, 2*time.Second)
+
+	alphaInfo, ok := srv.cachedActivity("alpha")
+	require.True(t, ok)
+	require.NotNil(t, alphaInfo.LastActivity)
+	require.WithinDuration(t, old, *alphaInfo.LastActivity, 2*time.Second)
+
+	// Advance through the remaining passes up to activityReconcileEvery.
+	for pass := 3; pass <= activityReconcileEvery; pass++ {
+		srv.warmActivity(context.Background())
+	}
+	alphaInfo, ok = srv.cachedActivity("alpha")
+	require.True(t, ok)
+	require.NotNil(t, alphaInfo.LastActivity)
+	require.WithinDuration(t, now, *alphaInfo.LastActivity, 2*time.Second)
+}
+
+// Adding or removing a clone refreshes the loose project's clones map before
+// repos_changed is broadcast, even when the loose project's own watcher has
+// not reported a change.
+func TestLooseProjectClonesRefreshedBeforeReposChanged(t *testing.T) {
+	isolateUserDirs(t)
+	code := linkedTempDir(t)
+	initRepoAt(t, filepath.Join(code, "alpha"), map[string]string{"a.md": "# A\n"})
+	require.NoError(t, os.WriteFile(filepath.Join(code, "notes.md"), []byte("# notes\n"), 0o644))
+
+	cfg := config.Defaults()
+	cfg.TargetRepo = code
+	cfg.MultiRepo = true
+	cfg.SourceDirs = []string{code}
+	cfg.Repos = []config.RepoConfig{{Name: "code", Path: code, Loose: true}}
+	require.NoError(t, cfg.Resolve())
+	cfg.DiscoverReposFromSourceDirs()
+
+	srv, err := NewServer(cfg)
+	require.NoError(t, err)
+	srv.refreshInterval = 25 * time.Millisecond
+	slowWatcherStarts(srv)
+
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	runCtx, stop := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- srv.Run(runCtx) }()
+	defer func() {
+		stop()
+		<-done
+		require.NoError(t, srv.Shutdown(context.Background()))
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ws, _, err := websocket.Dial(ctx, "ws"+ts.URL[len("http"):]+"/api/ws", nil)
+	require.NoError(t, err)
+	defer ws.Close(websocket.StatusNormalClosure, "")
+	_, _, err = ws.Read(ctx) // hello
+	require.NoError(t, err)
+
+	readReposChanged := func() reposChangedMessage {
+		for {
+			_, raw, err := ws.Read(ctx)
+			require.NoError(t, err)
+			var probe struct {
+				Type string `json:"type"`
+			}
+			require.NoError(t, json.Unmarshal(raw, &probe))
+			if probe.Type == "repos_changed" {
+				var msg reposChangedMessage
+				require.NoError(t, json.Unmarshal(raw, &msg))
+				return msg
+			}
+		}
+	}
+	looseClones := func() map[string]string {
+		rec := doGET(t, srv.Handler(), "/api/repos")
+		require.Equal(t, http.StatusOK, rec.Code)
+		var infos []model.RepoInfo
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &infos))
+		require.Equal(t, "code", infos[0].Name)
+		return infos[0].Clones
+	}
+
+	require.Equal(t, map[string]string{"alpha": "alpha"}, looseClones())
+
+	// Add beta while code's watcher is quiet: repos_changed must find code's
+	// clones map already updated.
+	betaPath := initRepoAt(t, filepath.Join(code, "beta"), map[string]string{"b.md": "# B\n"})
+	msg := readReposChanged()
+	require.Equal(t, []string{"beta"}, msg.Added)
+	require.Equal(t, map[string]string{"alpha": "alpha", "beta": "beta"}, looseClones())
+
+	// Remove beta: repos_changed must find beta dropped from code's clones map.
+	require.NoError(t, os.RemoveAll(betaPath))
+	msg = readReposChanged()
+	require.Equal(t, []string{"beta"}, msg.Removed)
+	require.Equal(t, map[string]string{"alpha": "alpha"}, looseClones())
 }

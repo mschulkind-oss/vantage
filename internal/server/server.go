@@ -172,6 +172,14 @@ type Server struct {
 	// Guarded by activityMu.
 	activityPasses int
 
+	// activitySchedMu guards the per-repository coalescing state for
+	// watcher-driven activity probes. activitySem caps concurrent probes at
+	// activityWarmConcurrency.
+	activitySchedMu  sync.Mutex
+	activityInFlight map[string]bool
+	activityDirty    map[string]bool
+	activitySem      chan struct{}
+
 	// watchersMu guards watchers, which Run fills at startup and the refresh
 	// loop adds to and deletes from as repositories come and go.
 	watchersMu sync.Mutex
@@ -213,6 +221,10 @@ type Server struct {
 	// watcherStart runs one watcher; nil means [live.Watcher.Start]. Only tests
 	// set it, to make a watcher fail to start without exhausting a real limit.
 	watcherStart func(*live.Watcher, context.Context) error
+	// probeActivity probes one repository's activity; nil means
+	// [Server.probeRepoActivity]. Only tests set it, to synchronize or inspect
+	// concurrent probes deterministically.
+	probeActivity func(rs *repoServices, repos []*repoServices) model.RepoInfo
 }
 
 // NewServer assembles a Server from a resolved [config.Config]. It constructs
@@ -242,6 +254,7 @@ func NewServer(cfg *config.Config) (*Server, error) {
 		repos:           map[string]*repoServices{},
 		watchers:        map[string]*live.Watcher{},
 		activity:        map[string]model.RepoInfo{},
+		activitySem:     make(chan struct{}, activityWarmConcurrency),
 		degraded:        map[string]map[string]model.Degradation{},
 		timedOutWalks:   map[string]map[git.WalkReport]bool{},
 		goos:            runtime.GOOS,
@@ -793,6 +806,11 @@ func (s *Server) startWatcher(ctx context.Context, rs *repoServices) {
 	}
 	w.SetStopAtRepos(rs.loose)
 	w.SetDegradedHandler(s.reportDegraded)
+	if s.cfg.MultiRepo {
+		w.SetActivityHandler(func(repo string, _ uint64) {
+			s.scheduleActivityProbe(ctx, repo)
+		})
+	}
 	if s.watchLimit > 0 {
 		w.SetWatchLimit(s.watchLimit)
 	}
@@ -874,6 +892,7 @@ func (s *Server) refreshLoop(ctx context.Context) {
 			added := s.discoverRepos(ctx)
 			s.warmActivity(ctx)
 			if len(added) > 0 || len(removed) > 0 {
+				s.refreshLooseClones()
 				s.broadcastReposChanged(added, removed)
 			}
 		}
@@ -1189,11 +1208,213 @@ func shouldProbeActivity(cached bool, seenChanges, currentChanges uint64, hasWat
 	return seenChanges != currentChanges
 }
 
+type activityProbeResult struct {
+	name       string
+	info       model.RepoInfo
+	changes    uint64
+	hasWatcher bool
+}
+
+// scheduleActivityProbe queues a non-blocking, per-repository coalesced
+// last-activity probe. If a probe for repo is already queued or in flight, it
+// records that another change arrived so repo is re-probed once after the
+// current probe finishes rather than spawning duplicate concurrent probes or
+// dropping the later change.
+func (s *Server) scheduleActivityProbe(ctx context.Context, repo string) {
+	if !s.cfg.MultiRepo || ctx.Err() != nil {
+		return
+	}
+	s.activitySchedMu.Lock()
+	if s.activityInFlight[repo] {
+		if s.activityDirty == nil {
+			s.activityDirty = make(map[string]bool)
+		}
+		s.activityDirty[repo] = true
+		s.activitySchedMu.Unlock()
+		return
+	}
+	if s.activityInFlight == nil {
+		s.activityInFlight = make(map[string]bool)
+	}
+	s.activityInFlight[repo] = true
+	delete(s.activityDirty, repo)
+	if s.activitySem == nil {
+		s.activitySem = make(chan struct{}, activityWarmConcurrency)
+	}
+	sem := s.activitySem
+	s.activitySchedMu.Unlock()
+
+	s.wg.Add(1)
+	go s.runActivityProbeLoop(ctx, repo, sem)
+}
+
+func (s *Server) runActivityProbeLoop(ctx context.Context, repo string, sem chan struct{}) {
+	defer s.wg.Done()
+	for {
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+			s.clearActivityInFlight(repo)
+			return
+		}
+		if ctx.Err() != nil {
+			<-sem
+			s.clearActivityInFlight(repo)
+			return
+		}
+
+		s.probeAndMergeRepo(repo)
+		<-sem
+
+		s.activitySchedMu.Lock()
+		if ctx.Err() != nil || !s.activityDirty[repo] {
+			delete(s.activityInFlight, repo)
+			delete(s.activityDirty, repo)
+			s.activitySchedMu.Unlock()
+			return
+		}
+		delete(s.activityDirty, repo)
+		s.activitySchedMu.Unlock()
+	}
+}
+
+func (s *Server) clearActivityInFlight(repo string) {
+	s.activitySchedMu.Lock()
+	delete(s.activityInFlight, repo)
+	delete(s.activityDirty, repo)
+	s.activitySchedMu.Unlock()
+}
+
+func (s *Server) probeAndMergeRepo(repo string) {
+	rs := s.repoByName(repo)
+	if rs == nil {
+		return
+	}
+	// Capture the watcher change count before running RecentsUnreported so a
+	// save arriving while the probe is in flight leaves the recorded count
+	// behind and still triggers a follow-up update.
+	changes, hasWatcher := s.watcherChanges(repo)
+	repos := s.repoList()
+	info := s.runRepoProbe(rs, repos)
+	s.mergeActivity(activityProbeResult{
+		name:       repo,
+		info:       info,
+		changes:    changes,
+		hasWatcher: hasWatcher,
+	})
+}
+
+func (s *Server) runRepoProbe(rs *repoServices, repos []*repoServices) model.RepoInfo {
+	if s.probeActivity != nil {
+		return s.probeActivity(rs, repos)
+	}
+	return s.probeRepoActivity(rs, repos)
+}
+
+func (s *Server) probeRepoActivity(rs *repoServices, repos []*repoServices) model.RepoInfo {
+	info := s.repoInfo(rs, repos)
+	// Unreported: this walk's result is nobody's list of files, so its
+	// timeout is no reader's (see TestTheActivityWarmReportsNoWalkTimeout).
+	//
+	// Gitignored files are excluded. An ignored document is one no reader
+	// can be shown, so it must not make a repository look active, and the
+	// walk that found it was the one reading node_modules.
+	if recents := rs.git.RecentsUnreported(1, nil, true, false); len(recents) > 0 {
+		t := recents[0].Date.UTC()
+		info.LastActivity = &t
+	}
+	return info
+}
+
+// mergeActivity merges probed RepoInfo results into s.activity using
+// copy-on-write under s.activityMu. It refuses to write back any repository
+// retired while its probe was in flight, preserves existing entries for
+// repositories not in updates (never clobbering a newer watcher-driven update
+// when warmActivity skips a repository), and refuses to overwrite a newer
+// watcher change count.
+func (s *Server) mergeActivity(updates ...activityProbeResult) int {
+	s.reposMu.RLock()
+	defer s.reposMu.RUnlock()
+	s.activityMu.Lock()
+	defer s.activityMu.Unlock()
+
+	next := maps.Clone(s.activity)
+	if next == nil {
+		next = make(map[string]model.RepoInfo, len(updates))
+	}
+	for name := range next {
+		if _, ok := s.repos[name]; !ok {
+			delete(next, name)
+		}
+	}
+	if s.activityChanges == nil {
+		s.activityChanges = make(map[string]uint64)
+	}
+	for _, u := range updates {
+		if _, ok := s.repos[u.name]; !ok {
+			continue
+		}
+		if seen, ok := s.activityChanges[u.name]; ok && u.hasWatcher && u.changes < seen {
+			continue
+		}
+		next[u.name] = u.info
+		if u.hasWatcher {
+			s.activityChanges[u.name] = u.changes
+		}
+	}
+	s.activity = next
+	return len(next)
+}
+
+// refreshLooseClones recomputes the clones map for every loose project in
+// s.activity without re-walking its Markdown files. Called when repositories
+// are added or removed so /api/repos serves an accurate clones map before
+// repos_changed is broadcast, even when the loose project's own watcher has
+// not reported a change.
+func (s *Server) refreshLooseClones() {
+	repos := s.repoList()
+	var hasLoose bool
+	for _, rs := range repos {
+		if rs.loose {
+			hasLoose = true
+			break
+		}
+	}
+	if !hasLoose {
+		return
+	}
+
+	s.reposMu.RLock()
+	defer s.reposMu.RUnlock()
+	s.activityMu.Lock()
+	defer s.activityMu.Unlock()
+
+	next := maps.Clone(s.activity)
+	if next == nil {
+		return
+	}
+	for _, rs := range repos {
+		if !rs.loose {
+			continue
+		}
+		if _, ok := s.repos[rs.name]; !ok {
+			continue
+		}
+		info, ok := next[rs.name]
+		if !ok {
+			continue
+		}
+		info.Clones = cloneProjects(rs, repos)
+		next[rs.name] = info
+	}
+	s.activity = next
+}
+
 // warmActivity recomputes last-activity for the repositories whose watchers
-// report a change since the last pass and swaps the cache atomically. A
-// repository the watcher says has not moved keeps its cached RepoInfo and is
-// not walked. A repo whose probe fails keeps a name-only RepoInfo
-// (last_activity null). It is a no-op in single-repo mode.
+// report a change since the last pass (or that lack a watcher, lack a cached
+// entry, or hit the reconciliation backstop) and merges them atomically. A
+// repo whose probe fails keeps a name-only RepoInfo (last_activity null). It is
+// a no-op in single-repo mode.
 func (s *Server) warmActivity(_ context.Context) {
 	if !s.cfg.MultiRepo {
 		return
@@ -1205,12 +1426,9 @@ func (s *Server) warmActivity(_ context.Context) {
 	reconcile := s.activityPasses%activityReconcileEvery == 0
 	s.activityMu.Unlock()
 
-	type result struct {
-		name string
-		info model.RepoInfo
-	}
 	repos := s.repoList()
-	results := make([]result, len(repos))
+	updates := make([]activityProbeResult, len(repos))
+	probedMask := make([]bool, len(repos))
 	probed := 0
 
 	g := new(errgroup.Group)
@@ -1218,41 +1436,35 @@ func (s *Server) warmActivity(_ context.Context) {
 	for i, rs := range repos {
 		name := rs.name
 		changes, hasWatcher := s.watcherChanges(name)
-		prev, cached := s.cachedActivity(name)
+		_, cached := s.cachedActivity(name)
 		if !shouldProbeActivity(cached, s.seenActivityChanges(name), changes, hasWatcher, reconcile) {
-			results[i] = result{name: name, info: prev}
 			continue
 		}
 		probed++
+		probedMask[i] = true
 		g.Go(func() error {
-			info := s.repoInfo(rs, repos)
-			// Unreported: this walk's result is nobody's list of files, so its
-			// timeout is no reader's (see TestTheActivityWarmReportsNoWalkTimeout).
-			//
-			// Gitignored files are excluded. An ignored document is one no reader
-			// can be shown, so it must not make a repository look active, and the
-			// walk that found it was the one reading node_modules.
-			if recents := rs.git.RecentsUnreported(1, nil, true, false); len(recents) > 0 {
-				t := recents[0].Date.UTC()
-				info.LastActivity = &t
+			probeChanges, probeHasWatcher := s.watcherChanges(name)
+			info := s.runRepoProbe(rs, repos)
+			updates[i] = activityProbeResult{
+				name:       name,
+				info:       info,
+				changes:    probeChanges,
+				hasWatcher: probeHasWatcher,
 			}
-			results[i] = result{name: name, info: info}
-			s.recordActivityChanges(name, changes)
 			return nil
 		})
 	}
 	_ = g.Wait()
 
-	next := make(map[string]model.RepoInfo, len(results))
-	for _, r := range results {
-		next[r.name] = r.info
+	var toMerge []activityProbeResult
+	for i, ok := range probedMask {
+		if ok {
+			toMerge = append(toMerge, updates[i])
+		}
 	}
+	total := s.mergeActivity(toMerge...)
 
-	s.activityMu.Lock()
-	s.activity = next
-	s.activityMu.Unlock()
-
-	s.logger.Info("server: repo activity cache warmed", "repos", len(next), "probed", probed, "took", time.Since(t0))
+	s.logger.Info("server: repo activity cache warmed", "repos", total, "probed", probed, "took", time.Since(t0))
 }
 
 // watcherChanges returns a repository's watcher change count and whether it has
@@ -1284,16 +1496,4 @@ func (s *Server) seenActivityChanges(name string) uint64 {
 	s.activityMu.RLock()
 	defer s.activityMu.RUnlock()
 	return s.activityChanges[name]
-}
-
-// recordActivityChanges remembers the watcher change count a probe observed. A
-// flush that lands while the probe is in flight leaves the recorded count stale
-// and makes the next pass probe again.
-func (s *Server) recordActivityChanges(name string, changes uint64) {
-	s.activityMu.Lock()
-	defer s.activityMu.Unlock()
-	if s.activityChanges == nil {
-		s.activityChanges = make(map[string]uint64)
-	}
-	s.activityChanges[name] = changes
 }
