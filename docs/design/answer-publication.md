@@ -2,16 +2,18 @@
 title: "An agent reply is not a recorded decision"
 status: accepted
 stage: DECIDED
-next: "Write the companion implementation plan and build optional reply outcomes plus planning-page state handling"
+next: "Update user guides and reference docs, then retire this design to GRADUATED"
 ---
 
 # An agent reply is not a recorded decision
 
-**Status:** 2026-12-14. Shared authoring instructions (`618f86ed`) and the
+**Status:** 2026-12-15. Shared authoring instructions (`618f86ed`), the
 scanner-proved ownership, lifecycle-label, and ledger-evidence layer
-([`planning-ownership.md`](../reference/planning-ownership.md)) are built;
-[OQ-AP1](#OQ-AP1) is settled for **B** (explicit reply outcomes plus document
-evidence), and the reply-outcome safeguard is ready for its build plan.
+([`planning-ownership.md`](../reference/planning-ownership.md)), and the
+reply-outcome safeguard settled in [OQ-AP1](#OQ-AP1) (`4b1340d4`, `23f0fcab`,
+`8c13d1e7`) are built. User-guide updates, reference updates, and design
+retirement remain
+([`answer-publication-plan.md`](./answer-publication-plan.md#task-ap4-user-guides-reference-updates-and-design-retirement)).
 
 > **In short.** Record a user's ruling before working through its consequences.
 > Vantage should distinguish an agent asking for another ruling from an agent
@@ -20,9 +22,10 @@ evidence), and the reply-outcome safeguard is ready for its build plan.
 **Why it matters.** A long agent workflow leaves answered questions visibly open,
 then an acknowledgment can make those questions appear to need the user again.
 
-**Cost.** Authoring instructions and scanner-proved ledger evidence are already
-built; the remaining safeguard adds one optional reply outcome to the inbox and
-review store, plus planning-page states that combine that outcome with the live
+**Cost.** Built across the review inbox and store (`4b1340d4`), the pure
+planning evaluator (`23f0fcab`), and the planning page UI and clipboard payload
+(`8c13d1e7`): one optional `outcome` field on inbox deliveries and stored
+reactions, plus planning-page states that combine that outcome with the live
 scan.
 
 **Start at:** [The proposed safeguard](#3-the-proposed-safeguard).
@@ -64,14 +67,18 @@ it in context.
 A pending comment bound to a question makes the planning page show *Response
 saved, waiting for agent* (derived from review state while the standalone
 checker reads only documents) and takes the question out of *Needs you*. Once
-the agent replies, the pending-comment exception ends: the card shows *Agent
-replied, question still open*, and if the question remains open in Markdown, it
-returns to *Needs you*. See
+the agent replies, the planning evaluator combines the reply's optional
+`outcome` with `reply_coverage` and live document scan evidence: a `recorded`
+reply against an unchanged open question shows *Agent replied — document still
+open* and stays agent-owned, a `deferred` reply shows *Waiting on the agent*
+and stays agent-owned, and a `clarification` or absent-outcome reply shows
+*Agent replied, question still open* and returns an unchanged open question to
+*Needs you*. See
 [how a comment becomes an answer](../../userguide/guides/planning.md#a-comment-on-a-question-is-your-answer),
 [the planning answer predicates](../../frontend/src/lib/planningAnswers.ts), and
 [the ownership map](../../frontend/src/lib/questionOwnership.ts).
 
-Three pieces of the surrounding foundation are already built
+Three pieces of the foundation and the reply-outcome safeguard are built
 ([`planning-ownership.md`](../reference/planning-ownership.md)):
 
 - **Shared authoring instructions** (`618f86ed`,
@@ -88,34 +95,38 @@ Three pieces of the surrounding foundation are already built
   [§3](../reference/planning-ownership.md#3-the-scanner-bridge)–[§5](../reference/planning-ownership.md#5-lifecycle-labels)):
   root comments carry scanner-proved `question_id`, the shared planning scan
   extracts `ledgerIds` from tables under a `Decision Ledger` heading, and the
-  page derives *Agent replied, question still open*, *Ruling recorded*,
-  *Compacted*, *Checking*, *Not checked — scan refused / too large to scan /
-  scan failed*, *Id appears more than once*, *Id outside a directive*, and
-  *Question removed from document* over coherent readings (`LastCoherent`).
-- **Reply wording coverage** ([`inbox.go`](../../internal/review/inbox.go),
+  page derives *Agent replied, question still open*, *Agent replied — document
+  still open*, *Waiting on the agent*, *Ruling recorded*, *Compacted*,
+  *Checking*, *Not checked — scan refused / too large to scan / scan failed*,
+  *Id appears more than once*, *Id outside a directive*, and *Question removed
+  from document* over coherent readings (`LastCoherent`).
+- **Reply wording coverage and optional reply outcomes**
+  ([`inbox.go`](../../internal/review/inbox.go),
   [`commands.go`](../../internal/review/commands.go),
   [`review-state-architecture.md`](review-state-architecture.md#62-agent-responses-become-deliveries)):
-  the inbox records agent responses, rounds, before/after text, and echoed
-  `root_text_version`, from which the server derives `reply_coverage`
-  (`current`, `other`, `unknown`). Coverage says *which wording* of the comment
-  the reply addressed; it does not say whether the agent recorded the ruling,
-  deferred it, or asked for clarification.
+  the inbox records agent responses, rounds, before/after text, echoed
+  `root_text_version` (from which the server derives `reply_coverage`:
+  `current`, `other`, `unknown`), and an optional `outcome` (`recorded`,
+  `clarification`, `deferred`; built in `4b1340d4`). Coverage says *which
+  wording* of the comment the reply addressed; `outcome` says whether the agent
+  claimed to record the ruling, deferred it, or asked for clarification.
 
-Because replies carry no outcome, an agent acknowledgment against an unchanged
-open question still ends the pending state and puts that question back in
-*Needs you*.
+Prior to `4b1340d4`, `23f0fcab`, and `8c13d1e7`, replies carried no outcome, so
+an agent acknowledgment against an unchanged open question ended the pending
+state and put that question back in *Needs you*. Absent-outcome replies preserve
+that legacy behavior, while `recorded` and `deferred` replies now keep
+unchanged open questions agent-owned.
 
 ## 3. The proposed safeguard
 
-**Recommendation (designer proposal, subject to [OQ-AP1](#OQ-AP1)): explicit
-reply outcomes plus document evidence.** An ordinary reply is too ambiguous to
-determine whether the human owes another answer.
+**Settled and built ([OQ-AP1](#OQ-AP1), commits `4b1340d4`, `23f0fcab`,
+`8c13d1e7`): explicit reply outcomes plus document evidence.** An ordinary reply
+is too ambiguous to determine whether the human owes another answer.
 
-For responses to planning questions, extend the inbox delivery and stored agent
-reaction with one optional **outcome** field. The exact field name and lowercase
-wire tokens are the implementer's choice (documented in
-[`review-inbox.md`](../../userguide/guides/review-inbox.md) and the clipboard
-payload when shipped); the meanings are not. Question identity continues to come
+For responses to planning questions, the inbox delivery (`inboxLine.Outcome`)
+and stored agent reaction (`CommentReaction.Outcome`) carry one optional
+**outcome** field with lowercase wire tokens `recorded`, `clarification`, and
+`deferred`. Question identity continues to come
 exclusively from the comment's scanner-proved `question_id`
 ([`planning-ownership.md` §1](../reference/planning-ownership.md#1-the-one-rule))
 rather than a delivery-supplied ID that could drift from or bypass scanner
@@ -288,11 +299,11 @@ record; it cannot stop an external agent from launching downstream work.
 | :--- | :--- | :--- | :--- |
 | Shared instructions only | Already built (`618f86ed`); no stored-state change | An agent can still postpone or ignore it | Built |
 | Factual label only (today's *Agent replied, question still open*) | Already built in [`questionOwnership.ts`](../../frontend/src/lib/questionOwnership.ts); no new delivery field | Cannot distinguish a valid clarification from a postponed edit; returns the question to *Needs you* | Built fallback, but ambiguous |
-| Explicit outcomes plus document evidence | One optional `outcome` on inbox deliveries and stored reactions; outcome-aware content dedup; planning UI states and tests (`question_id` binding and `ledgerIds` scan evidence are already built) | Cannot prove the body faithfully records the ruling or force agent scheduling | Recommended follow-up |
+| Explicit outcomes plus document evidence | One optional `outcome` on inbox deliveries and stored reactions; outcome-aware content dedup; planning UI states and tests (`question_id` binding and `ledgerIds` scan evidence are already built) | Cannot prove the body faithfully records the ruling or force agent scheduling | Built (`4b1340d4`, `23f0fcab`, `8c13d1e7`) |
 | Automatically copy comments into Markdown | A new competing document writer and interpretation rules | Cannot safely distinguish questions, partial rulings, and decisions | Reject |
 | Hold all work until a full rewrite passes review | No new schema, but latency remains the whole work wave | Recreates the reported experience | Reject |
 
-The recommended design adds no polling and no network dependency to the checker.
+This design adds no polling and no network dependency to the checker.
 Evidence is computed with each changed document scan, not separately for every
 card. Bound its work by the planning scanner's existing file and candidate limits;
 unknown evidence under those limits must stay visible as unknown.
@@ -321,7 +332,7 @@ unknown evidence under those limits must stay visible as unknown.
 
 | ID | Ruling / Decision | Date | Settled in | Built |
 | :--- | :--- | :--- | :--- | :--- |
-| OQ-AP1 | Owner ruling (B): add optional explicit reply outcomes (`recorded`, `clarification`, `deferred`) combined with live document evidence so only `clarification` returns a question to *Needs you*, while `deferred` or unrecorded `recorded` claims stay agent-owned and ready for **Copy answers**. | 2026-12-14 | [§3](#3-the-proposed-safeguard), [§5](#5-observable-acceptance-criteria) | — |
+| OQ-AP1 | Owner ruling (B): add optional explicit reply outcomes (`recorded`, `clarification`, `deferred`) combined with live document evidence so only `clarification` returns a question to *Needs you*, while `deferred` or unrecorded `recorded` claims stay agent-owned and ready for **Copy answers**. | 2026-12-14 | [§3](#3-the-proposed-safeguard), [§5](#5-observable-acceptance-criteria) | Built (2026-12-15: `4b1340d4`, `23f0fcab`, `8c13d1e7`) |
 
 ## Open Questions
 

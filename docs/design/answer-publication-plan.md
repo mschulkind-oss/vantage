@@ -195,7 +195,8 @@ server-derived `reply_coverage` in
     labels and [§9](../reference/planning-ownership.md#9-not-built) *Not
     built*) records the built reply-outcome contract and removes the stale note
     that [`OQ-AP1`](./answer-publication.md#OQ-AP1) is open.
-  - **c4:** [`answer-publication.md`](./answer-publication.md) marks the
-    [`OQ-AP1`](./answer-publication.md#OQ-AP1) Decision Ledger row built, and
+  - **c4:** [`answer-publication.md`](./answer-publication.md) confirms the
+    [`OQ-AP1`](./answer-publication.md#OQ-AP1) Decision Ledger row is marked
+    built, updates its **Status** line for retirement and removes `next:`, and
     both [`answer-publication.md`](./answer-publication.md) and this plan are
     stamped `stage: GRADUATED`.
