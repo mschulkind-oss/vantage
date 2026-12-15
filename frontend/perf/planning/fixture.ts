@@ -136,6 +136,22 @@ function withStage(text: string, stage: string): string {
   return `${header}\nstage: ${stage}${body}`;
 }
 
+/**
+ * Give `OQ-9` in the pinned `open-questions.md` a `blocked-on=` attribute:
+ * since `waitingBlockedOn` only lists a `🔒` question with a live referent or
+ * external blocker, the pre-319894d1 source alone no longer populates *Blocked*.
+ */
+export function withBlockedOn(text: string): string {
+  const target = "<!-- vantage: question id=OQ-9 -->";
+  if (!text.includes(target)) {
+    throw new Error("the open-questions source has no OQ-9 directive");
+  }
+  return text.replace(
+    target,
+    '<!-- vantage: question id=OQ-9 blocked-on="the specimens above" -->',
+  );
+}
+
 /** A header that does not parse: the title's closing quote dropped. */
 function unparseable(text: string): string {
   const broken = text.replace(/^title: "(.*)"$/m, 'title: "$1');
@@ -276,7 +292,13 @@ export function writeFixture(size: number, parent = tmpdir()): FixtureReport {
     );
   }
   const texts = new Map<string, string>(
-    [...SOURCES, TOO_LARGE_SOURCE].map((file) => [file, gitShow(file)]),
+    [...SOURCES, TOO_LARGE_SOURCE].map((file) => {
+      const raw = gitShow(file);
+      return [
+        file,
+        file === "docs/gallery/open-questions.md" ? withBlockedOn(raw) : raw,
+      ];
+    }),
   );
   const docs = plan(size, texts);
   const dir = mkdtempSync(
