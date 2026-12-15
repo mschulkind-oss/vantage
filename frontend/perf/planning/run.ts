@@ -11,9 +11,10 @@
  * comes after, one subject at a time.
  *
  * It prints each cell's runs and median and writes every raw run as JSON.
- * It judges nothing: §18 holds the targets, and a person compares. The typing
- * targets, T1 to T4, are §18's too, read as percentiles over every run's
- * keystrokes pooled.
+ * It judges nothing: §18 holds the targets, with the fixed-size scale fixture
+ * as the sole pass/fail gate (`--repo` and `first-build` runs are informational
+ * only, kept working for ad-hoc runs). The typing targets, T1 to T4, are §18's
+ * too, read as percentiles over every run's keystrokes pooled.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, loadavg, tmpdir } from "node:os";
@@ -91,8 +92,8 @@ Measures the planning index's scale targets (docs/reference/planning-index.md
 §18) on the production bundle in headless Chromium at 1440x900.
 
   --size <n>[,<n>…]     scale fixture sizes: 15, 30, 45, 60 (default: all four)
-  --repo <path>         measure this repository instead of the fixture, or
-                        beside it when --size is given too
+  --repo <path>         measure this repository (informational) instead of the
+                        fixture, or beside it when --size is given too
   --start <file>        the document every flow starts from (default: roadmap.md)
   --targets <t>[,<t>…]  D1 D2 D3 D4 D5 D6 D7 D9 D10 hold first-build T1 T2 T3 T4,
                         or typing for T1 to T4 (default: all)
@@ -112,11 +113,13 @@ Measures the planning index's scale targets (docs/reference/planning-index.md
   --help                print this
 
 first-build is this repository's first build (or --repo's), whatever --size
-says. T1 to T4 are §18's typing targets, and their percentiles pool every
-run's keystrokes; §18 asks for ten runs or more. D3 is the slope of D2 between
-the two largest sizes run; §18 defines it from 45 to 60, and three runs cannot
-resolve it (the README says how many can). Nothing here judges a result:
-compare with §18's tables.`;
+says. The fixed-size scale fixture is §18's sole pass/fail gate; --repo and
+first-build runs are informational rather than pass/fail targets, and remain
+available for ad-hoc runs. T1 to T4 are §18's typing targets, and their
+percentiles pool every run's keystrokes; §18 asks for ten runs or more. D3 is
+the slope of D2 between the two largest sizes run; §18 defines it from 45 to 60,
+and three runs cannot resolve it (the README says how many can). Nothing here
+judges a result: compare with §18's tables.`;
 
 interface Args {
   sizes: number[];

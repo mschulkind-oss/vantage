@@ -13,8 +13,8 @@ at one size.
 ```sh
 just planning-perf                                      # every target, the fixture at 15, 30, 45 and 60
 just planning-perf --size 45,60 --targets D3 --runs 40  # D3 is a slope from 45 to 60
-just planning-perf --repo . --targets D1,D2,D5,D7       # this repository's column of §18
-just planning-perf --targets first-build                # this repository's first build
+just planning-perf --repo . --targets D1,D2,D5,D7       # ad-hoc informational run on this repository
+just planning-perf --targets first-build                # ad-hoc informational first-build run on this repository
 just planning-perf --targets typing --size 15,60 --repo . --runs 10  # T1 to T4, the fixture beside this repository
 just planning-perf --targets typing --page-size 50      # T1 to T4 with fifty cards in Needs you
 just planning-perf --help                               # every option
@@ -28,8 +28,12 @@ as JSON to the OS temp directory, or to `--out`. It changes no tracked file.
 
 `--repo` replaces the fixture, unless `--size` is given too, and then the
 repository is one more subject beside the sizes, in the same interleaved runs.
+The fixed-size scale fixture is
+[§18](../../../docs/reference/planning-index.md#18-scale-targets-and-what-has-been-measured)'s
+sole pass/fail gate; `--repo` and `first-build` runs are informational rather
+than pass/fail targets, while still working for ad-hoc runs.
 
-It judges nothing. Compare its medians with
+It judges nothing. Compare scale-fixture medians with
 [§18's table](../../../docs/reference/planning-index.md#18-scale-targets-and-what-has-been-measured),
 and record a result there, with its date and commit, as
 [the measurement work](../../../docs/design/planning-index-measurement.md)
@@ -98,7 +102,7 @@ index --filter`, that the query keeps some of the page's entries and not all. Ea
 | D9          | heap                    | Once `g p` has settled: Chrome DevTools Protocol garbage collection, twice, then `Runtime.getHeapUsage`, in MiB (2²⁰ bytes)                                                                                                                                                                                                                                                                                                                                                                                                                |
 | D10         | heap                    | `document.getElementsByTagName("*").length` on the planning page                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | hold        | main                    | On each warm load (the start document's reload, then the first copy of each source), when each datum the hold waits for arrived, in ms after the document's content: the index as logged ready, then git status and history for the path, the recent-files list and `/info` as their responses ended. In hand means no later than the content                                                                                                                                                                                              |
-| first-build | first build             | The logged N of a cold load of this repository, or of `--repo`                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| first-build | first build             | The logged N of a cold load of this repository, or of `--repo` (informational; not a pass/fail target)                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | T1          | typing                  | Each keystroke's Event Timing duration: the longest of its `keydown`, `keypress`, `beforeinput`, `input` and `keyup` entries, from the keydown to the next paint after their handlers, as INP reads one. The browser rounds a duration to 8 ms and reports none under 16, so such a keystroke prints as `<16`. Beside it, _echo_ is the box's own text painted, unrounded, in ms after the keydown's `timeStamp`                                                                                                                           |
 | T2          | typing                  | For each keystroke whose text changes the applied filter, as [`filterText.ts`](./filterText.ts) reads it (12 of the query's 17), the sections painted under that text, in ms after its keydown's `timeStamp`. A key whose text keeps no entry on the tree is not counted, since the page holds such a text back until the idle pause ([§6.16](../../../docs/reference/planning-index.md#616-typing-and-the-url)); the harness finds those texts before its runs, and `T2.held` says how many keys they were. The sections' box carries the filter its layout was made under (`data-planning-filter`), set in the commit that swaps the sections in: the probe sees the change when it is committed (_committed_) and takes the next frame as its paint. One whose results never painted, because a later key's came first, counts as over |
 | T3          | typing                  | Long tasks from the first keydown until the whole query's results painted, attributed as D6's are, with the long animation frames of the same span. _After typing_ counts those from then until the flow's wait ends, which holds the URL's write after the idle pause                                                                                                                                                                                                                                                                     |

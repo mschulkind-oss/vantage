@@ -4586,6 +4586,11 @@ measurements, so the exact numbers are stated in the table.
   more, so no run builds a large input. Each document is a renamed copy of one of
   four real documents, 20.4 KB and 3.75 cards per document on average. D3 and D9 are
   slopes over that mix, so a fixture of another mix measures something else.
+- **The scale fixture is the sole pass/fail gate** for benchmarked targets
+  (D1–D7, D9, D10, T1–T4). This repository's own document count moves as designs
+  open, graduate, and retire, so `--repo` and `first-build` runs are
+  informational rather than pass/fail targets, while test-held invariants (D8,
+  D11, D12, D13) continue to hold on this repository.
 - **Both are in the tree.** The harness writes the scale fixture to a temporary
   directory on every run, from four documents read at a pinned commit, and checks
   its averages and its sections before it measures anything. The 2026-09-30 run
@@ -4594,23 +4599,23 @@ measurements, so the exact numbers are stated in the table.
 
 | #   | Target                                                                                                                                                                                                                                                                | This repository                                                                                                                             | Scale fixture                                                             |
 | :-- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------ |
-| D1  | `g p`, index ready: the frame painted, ms after the `p` keydown                                                                                                                                                                                                       | ≤ 50 cold, ≤ 45 warm and revisit                                                                                                            | ≤ 60 at every size                                                        |
-| D2  | `g p`, index ready: the first section's cards painted                                                                                                                                                                                                                 | ≤ 130 cold, ≤ 110 warm, ≤ 90 revisit                                                                                                        | ≤ 250 at every size                                                       |
+| D1  | `g p`, index ready: the frame painted, ms after the `p` keydown                                                                                                                                                                                                       | —                                                                                                                                           | ≤ 60 at every size                                                        |
+| D2  | `g p`, index ready: the first section's cards painted                                                                                                                                                                                                                 | —                                                                                                                                           | ≤ 250 at every size                                                       |
 | D3  | How D2 grows with documents, at a fixed number of cards                                                                                                                                                                                                               | —                                                                                                                                           | slope ≤ 0.5 ms per document from 45 to 60, where every shown page is full |
-| D4  | Dev server, index ready: frame / cards                                                                                                                                                                                                                                | ≤ 100 / ≤ 250                                                                                                                               | ≤ 120 / ≤ 450                                                             |
-| D5  | `g p` while the index builds: the frame, with its progress line                                                                                                                                                                                                       | ≤ 60                                                                                                                                        | ≤ 80                                                                      |
-| D6  | Main-thread long tasks from planning code (scan, index assembly, section commit), any scenario, production                                                                                                                                                            | none                                                                                                                                        | none                                                                      |
-| D7  | Index ready after first need, production, off the main thread                                                                                                                                                                                                         | warm ≤ 100 ms, cold ≤ 600 ms                                                                                                                | warm ≤ 150 ms, cold ≤ 2 s with one thread                                 |
+| D4  | Dev server, index ready: frame / cards                                                                                                                                                                                                                                | —                                                                                                                                           | ≤ 120 / ≤ 450                                                             |
+| D5  | `g p` while the index builds: the frame, with its progress line                                                                                                                                                                                                       | —                                                                                                                                           | ≤ 80                                                                      |
+| D6  | Main-thread long tasks from planning code (scan, index assembly, section commit), any scenario, production                                                                                                                                                            | —                                                                                                                                           | none                                                                      |
+| D7  | Index ready after first need, production, off the main thread                                                                                                                                                                                                         | —                                                                                                                                           | warm ≤ 150 ms, cold ≤ 2 s with one thread                                 |
 | D8  | A warm reload's stream                                                                                                                                                                                                                                                | no `file` line but the roadmaps'                                                                                                            | same                                                                      |
-| D9  | Main-thread JS heap after GC, planning page open                                                                                                                                                                                                                      | ≤ 12 MB                                                                                                                                     | ≤ 14 MB at 60, slope ≤ 0.05 MB per document                               |
-| D10 | DOM elements on the planning page                                                                                                                                                                                                                                     | ≤ 3,000                                                                                                                                     | ≤ 3,000 at every size                                                     |
+| D9  | Main-thread JS heap after GC, planning page open                                                                                                                                                                                                                      | —                                                                                                                                           | ≤ 14 MB at 60, slope ≤ 0.05 MB per document                               |
+| D10 | DOM elements on the planning page                                                                                                                                                                                                                                     | —                                                                                                                                           | ≤ 3,000 at every size                                                     |
 | D11 | Review requests per visit                                                                                                                                                                                                                                             | at most 2 POSTs, no per-document GET                                                                                                        | same                                                                      |
 | D12 | CLS after first paint                                                                                                                                                                                                                                                 | 0 on the planning page in every scenario; 0 from planning decorations and the header on warm loads of the roadmap and of planning documents | 0 on the planning page                                                    |
 | D13 | Server memory per stream                                                                                                                                                                                                                                              | no more than one file and one flush interval ever buffered                                                                                  | —                                                                         |
-| T1  | A filter keystroke's own echo: the Event Timing duration of its interaction, from the keydown to the next paint, the measure [INP](https://web.dev/articles/inp) uses                                                                                                 | p95 ≤ 32 ms, none over 50                                                                                                                   | p95 ≤ 32 ms, none over 50, at 60 documents                                |
-| T2  | Keystroke to results painted: from the keydown's `timeStamp` to the first frame that paints the sections of the text it made, for each keystroke that changes the applied filter. One whose results never paint, because a later text superseded them, counts as over | p95 ≤ 100 ms                                                                                                                                | p95 ≤ 100 ms at 60 documents                                              |
-| T3  | Main-thread long tasks from a keystroke until its results are painted                                                                                                                                                                                                 | none over 50 ms                                                                                                                             | none over 50 ms at 60 documents                                           |
-| T4  | Layout shift while typing, as D12 reads CLS                                                                                                                                                                                                                           | 0                                                                                                                                           | 0 at 60 documents                                                         |
+| T1  | A filter keystroke's own echo: the Event Timing duration of its interaction, from the keydown to the next paint, the measure [INP](https://web.dev/articles/inp) uses                                                                                                 | —                                                                                                                                           | p95 ≤ 32 ms, none over 50, at 60 documents                                |
+| T2  | Keystroke to results painted: from the keydown's `timeStamp` to the first frame that paints the sections of the text it made, for each keystroke that changes the applied filter. One whose results never paint, because a later text superseded them, counts as over | —                                                                                                                                           | p95 ≤ 100 ms at 60 documents                                              |
+| T3  | Main-thread long tasks from a keystroke until its results are painted                                                                                                                                                                                                 | —                                                                                                                                           | none over 50 ms at 60 documents                                           |
+| T4  | Layout shift while typing, as D12 reads CLS                                                                                                                                                                                                                           | —                                                                                                                                           | 0 at 60 documents                                                         |
 
 **What has been run against the build:**
 
@@ -4698,11 +4703,13 @@ measurements, so the exact numbers are stated in the table.
   stream test with `max-file-bytes` and the flush interval configured down (D13).
 
 The first build's target, under a second for this repository, is the first
-design's; the main-thread scan it was set against met it too.
+design's (informational only; the main-thread scan it was set against met it
+too).
 
-D6, D3's cold slope, and D2, D4 and D9 on this repository wait on rulings or runs
-in [the measurement work](../design/planning-index-measurement.md), which the
-roadmap places.
+D6 and D3's cold slope wait on runs in
+[the measurement work](../design/planning-index-measurement.md), which the
+roadmap places; repository-column pass/fail targets for D2, D4, and D9 were
+dropped there in favor of the scale fixture.
 
 **The planning filter's typing targets, T1 to T4,** were set by the planning-filter
 design on 2026-10-05 (F7) and are read by the harness's typing flow, `just
@@ -4732,12 +4739,12 @@ planning-perf --targets typing`:
 - **T3** is read with Long Animation Frames, every task from the first keydown to the
   last results painted, attributed as D6's tasks are. **T4** is reported both as the
   browser scores it and counting the shifts it forgives after an input.
-- **Runs.** At least ten runs a cell, the repository's (`--repo .`) interleaved with
-  the scale fixture's, and the p95s are over the pooled keystrokes: 170 or more for
-  T1, 120 or more for T2. Each batch records its one-minute load average when it
-  begins, and one that began above 4, the line the 2026-10-01 runs kept, is reported
-  and never judged. A comparison between two builds alternates their runs in one
-  batch.
+- **Runs.** At least ten runs a cell on the scale fixture at 60 documents (this
+  repository's `--repo .` may be interleaved as informational context), and the
+  p95s are over the pooled keystrokes: 170 or more for T1, 120 or more for T2.
+  Each batch records its one-minute load average when it begins, and one that
+  began above 4, the line the 2026-10-01 runs kept, is reported and never judged.
+  A comparison between two builds alternates their runs in one batch.
 - **What it cannot see:** a typist's irregular rhythm, typing on a page whose index
   is still building, and an input method composing.
 
@@ -4859,8 +4866,9 @@ questions, [OQ-E1](../../frontend/e2e/fixtures/test_repo/plans/design.md#OQ-E1) 
 15. `vantage-check index --filter 'stage:ready'` exits `0` with the notice saying
     `stage:` is not a filter key, `--filter 'nosuchword'` exits `0` keeping no entry,
     and `--filter '-path:plans/desing'` exits `2` naming the term.
-16. T1 to T4 are met on both trees, or this document's Status says which are not, by
-    how much, and on what machine load.
+16. T1 to T4 are met on the scale fixture at 60 documents (the sole pass/fail
+    gate; this repository is informational), or this document's Status says
+    which are not, by how much, and on what machine load.
 
 ---
 
