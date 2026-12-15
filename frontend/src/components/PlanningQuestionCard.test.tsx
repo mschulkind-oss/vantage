@@ -2924,3 +2924,121 @@ describe("a badge inside a question", () => {
     expect(getComputedStyle(part!).filter).not.toBe("grayscale(1)");
   });
 });
+
+describe("PlanningQuestionCard reply-outcome lifecycle and deferred obstacle", () => {
+  const sampleQuestion = QUESTION_PATHS.flatMap(questionsOf).find(
+    (q) => q.id !== null,
+  )!;
+  const sampleCard = blockOf(sampleQuestion)!;
+
+  it("renders Agent replied — document still open in the lifecycle banner", () => {
+    render(
+      <BrowserRouter>
+        <PlanningQuestionCard
+          question={sampleQuestion}
+          card={sampleCard}
+          badge={null}
+          comments={[]}
+          lifecycle="Agent replied — document still open"
+          href="/docs/plans/a.md"
+          onFile={async () => {}}
+        />
+      </BrowserRouter>,
+    );
+    expect(screen.getByTestId("lifecycle")).toHaveTextContent(
+      "Agent replied — document still open",
+    );
+    expect(screen.queryByTestId("deferred-obstacle")).toBeNull();
+  });
+
+  it("renders Waiting on the agent and displays a deferred reply's stated obstacle summary without claiming implementation", () => {
+    const deferredComment: ReviewComment = {
+      id: "c-def",
+      author: "reviewer",
+      comment: "Take leaning A",
+      anchor: {
+        block_text_hash: "h",
+        source_line: sampleQuestion.line,
+        selection_start: 0,
+        selection_length: 0,
+      },
+      question_id: sampleQuestion.id!,
+      created_at: 10,
+      resolved: false,
+      reactions: [
+        {
+          actor: "agent",
+          kind: "addressed",
+          outcome: "deferred",
+          summary: "Waiting for schema migration PR to land first",
+          timestamp: 20,
+        },
+      ],
+    };
+    render(
+      <BrowserRouter>
+        <PlanningQuestionCard
+          question={sampleQuestion}
+          card={sampleCard}
+          badge={null}
+          comments={[deferredComment]}
+          lifecycle="Waiting on the agent"
+          href="/docs/plans/a.md"
+          onFile={async () => {}}
+        />
+      </BrowserRouter>,
+    );
+    expect(screen.getByTestId("lifecycle")).toHaveTextContent(
+      "Waiting on the agent",
+    );
+    const obstacle = screen.getByTestId("deferred-obstacle");
+    expect(obstacle).toHaveTextContent(
+      "Waiting for schema migration PR to land first",
+    );
+    expect(obstacle.textContent).not.toMatch(/implemented/i);
+  });
+
+  it("does not display deferred-obstacle when lifecycle is Response saved, waiting for agent", () => {
+    const supersededComment: ReviewComment = {
+      id: "c-def-old",
+      author: "reviewer",
+      comment: "Take leaning A",
+      anchor: {
+        block_text_hash: "h",
+        source_line: sampleQuestion.line,
+        selection_start: 0,
+        selection_length: 0,
+      },
+      question_id: sampleQuestion.id!,
+      created_at: 10,
+      edited_at: 30,
+      resolved: false,
+      reactions: [
+        {
+          actor: "agent",
+          kind: "addressed",
+          outcome: "deferred",
+          summary: "Old obstacle",
+          timestamp: 20,
+        },
+      ],
+    };
+    render(
+      <BrowserRouter>
+        <PlanningQuestionCard
+          question={sampleQuestion}
+          card={sampleCard}
+          badge={null}
+          comments={[supersededComment]}
+          lifecycle="Response saved, waiting for agent"
+          href="/docs/plans/a.md"
+          onFile={async () => {}}
+        />
+      </BrowserRouter>,
+    );
+    expect(screen.getByTestId("lifecycle")).toHaveTextContent(
+      "Response saved, waiting for agent",
+    );
+    expect(screen.queryByTestId("deferred-obstacle")).toBeNull();
+  });
+});

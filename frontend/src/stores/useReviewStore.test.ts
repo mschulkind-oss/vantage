@@ -1326,7 +1326,7 @@ describe("useReviewStore", () => {
       seedNested();
       const payload = await copiedPayload();
       expect(payload).toContain(
-        '{"path":"docs/design/guide.md","id":"<short-id>","round":<round>,"root_text_version":"<the root_text_version shown beside that id; omit when none>","summary":"<one sentence: what you changed>","nonce":"<fresh random string>"}',
+        '{"path":"docs/design/guide.md","id":"<short-id>","round":<round>,"root_text_version":"<the root_text_version shown beside that id; omit when none>","outcome":"<optional: recorded | clarification | deferred>","summary":"<one sentence: what you changed>","nonce":"<fresh random string>"}',
       );
     });
 
@@ -2569,10 +2569,10 @@ describe("the planning page's review writes and payload", () => {
       expect(payload).toContain("`uvx vantage-check a.md docs/b.md`");
       // One example line per document, each with its own comment and nonce.
       expect(payload).toContain(
-        '{"path":"a.md","id":"aaaaaaaa","round":0,"summary":"Reworded the paragraph for clarity","nonce":"k7f29qd1x4"}',
+        '{"path":"a.md","id":"aaaaaaaa","round":0,"outcome":"recorded","summary":"Reworded the paragraph for clarity","nonce":"k7f29qd1x4"}',
       );
       expect(payload).toContain(
-        '{"path":"docs/b.md","id":"bbbbbbbb","round":2,"summary":"Reworded the paragraph for clarity","nonce":"k7f29qd1x4-2"}',
+        '{"path":"docs/b.md","id":"bbbbbbbb","round":2,"outcome":"recorded","summary":"Reworded the paragraph for clarity","nonce":"k7f29qd1x4-2"}',
       );
       // A fixed stem, since the filename is advisory.
       expect(payload).toContain("f=.vantage/inbox/planning.$RANDOM.jsonl");
@@ -2899,5 +2899,56 @@ describe("bindCommentQuestion", () => {
     );
     expect(bindRefusal({ response: { status: 500, data: {} } })).toBeNull();
     expect(bindRefusal(new Error("offline"))).toBeNull();
+  });
+});
+
+describe("answersPayload with reply outcomes", () => {
+  const lines = ["First line", "Second line"];
+
+  it("includes original answer, latest reply, and finish-recording instruction for recorded-disagreement and deferred threads", () => {
+    const recordedDisagreement: ReviewComment = {
+      ...mkThreadComment("rec-1111", "Take leaning A on OQ-1", [
+        {
+          actor: "agent",
+          kind: "addressed",
+          outcome: "recorded",
+          summary: "Claimed recorded in draft",
+          timestamp: 20,
+        },
+      ]),
+      question_id: "OQ-1",
+    };
+    const deferredThread: ReviewComment = {
+      ...mkThreadComment("def-2222", "Take leaning B on OQ-2", [
+        {
+          actor: "agent",
+          kind: "addressed",
+          outcome: "deferred",
+          summary: "Blocked on worktree lock",
+          timestamp: 20,
+        },
+      ]),
+      question_id: "OQ-2",
+    };
+    const payload = answersPayload([
+      {
+        path: "plans/a.md",
+        comments: [recordedDisagreement, deferredThread],
+        lines,
+      },
+    ])!;
+    expect(payload).toContain("**Comment:** Take leaning A on OQ-1");
+    expect(payload).toContain(
+      "**Agent response (recorded):** Claimed recorded in draft",
+    );
+    expect(payload).toContain("**Comment:** Take leaning B on OQ-2");
+    expect(payload).toContain(
+      "**Agent response (deferred):** Blocked on worktree lock",
+    );
+    expect(payload).toContain("finish recording the ruling");
+    expect(payload).not.toContain("These are follow-up rounds.");
+    expect(payload).toContain(
+      '"outcome":"<optional: recorded | clarification | deferred>"',
+    );
   });
 });

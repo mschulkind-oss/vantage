@@ -275,6 +275,7 @@ import {
   commandErrorMessage,
   deleteCommentFrom,
   isPendingForAgent,
+  isUnrecordedRulingThread,
   postCommentTo,
   reviewTarget,
   typedComments,
@@ -2261,7 +2262,7 @@ export const PlanningPage: React.FC = () => {
         pending.map((group) => ({
           ...group,
           comments: typedComments(group.path, group.comments).filter(
-            isPendingForAgent,
+            (c) => isPendingForAgent(c) || isUnrecordedRulingThread(c),
           ),
         })),
       ),

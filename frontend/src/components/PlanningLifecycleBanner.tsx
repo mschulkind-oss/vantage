@@ -77,6 +77,10 @@ const LOOKS: Readonly<Record<CardStatus, { Icon: LucideIcon; tone: string }>> =
 const NOTES: Readonly<Partial<Record<CardStatus, string>>> = {
   "Response saved, waiting for agent":
     "A response is saved on this question; this card was not refreshed.",
+  "Agent replied — document still open":
+    "The agent replied that the ruling was recorded, but the document still shows the question open.",
+  "Waiting on the agent":
+    "The agent deferred recording this ruling; the question stays with the agent.",
   "Restored — agent replied to discarded wording":
     "This answer was restored; the agent's reply addressed wording that was discarded.",
   "Restored — reply coverage unknown":

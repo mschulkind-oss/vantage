@@ -1458,7 +1458,8 @@ export function answersPayload(groups: readonly AnswerGroup[]): string | null {
 /** Human label for one turn in a comment thread, used in the clipboard payload. */
 function turnLabel(r: CommentReaction): string {
   if (r.actor === "agent") {
-    return r.kind === "wont_fix" ? "Agent declined" : "Agent response";
+    const base = r.kind === "wont_fix" ? "Agent declined" : "Agent response";
+    return r.outcome ? `${base} (${r.outcome})` : base;
   }
   return "Follow-up";
 }
@@ -1537,6 +1538,33 @@ function commentBlock(
   out.push("---");
   out.push("");
   return out;
+}
+
+/**
+ * Whether `c` is an agent-owned `recorded`-disagreement or `deferred` thread
+ * (no newer reviewer follow-up or edit, coverage not `"other"`, and the
+ * latest agent reaction carries `outcome` `"recorded"` or `"deferred"`).
+ */
+export function isUnrecordedRulingThread(c: ReviewComment): boolean {
+  if (c.resolved) return false;
+  const reactions = c.reactions ?? [];
+  if (answeredAnOlderRound(reactions)) return false;
+  let i = reactions.length - 1;
+  while (i >= 0 && reactions[i].kind === "noted") i--;
+  const last = i >= 0 ? reactions[i] : undefined;
+  if (
+    !last ||
+    last.actor !== "agent" ||
+    (last.kind !== "addressed" && last.kind !== "wont_fix")
+  ) {
+    return false;
+  }
+  if (lastReviewerEdit(c) > last.timestamp) return false;
+  const coverage = (c.reply_coverage ?? []).find(
+    (entry) => entry.reaction_index === i,
+  );
+  if (coverage?.covers === "other") return false;
+  return last.outcome === "recorded" || last.outcome === "deferred";
 }
 
 /**
@@ -1639,9 +1667,15 @@ function respondingInstructions(
   // pointing the agent at it is guaranteed to find something. A comment
   // re-queued purely by an edit has no such turn: telling the agent to read the
   // reviewer's Follow-up sends it looking for text that is not there.
-  const trueFollowUps = batch.filter(hasTrueFollowUp);
+  const unrecordedRulings = batch.filter(isUnrecordedRulingThread);
+  const trueFollowUps = batch.filter(
+    (c) => !isUnrecordedRulingThread(c) && hasTrueFollowUp(c),
+  );
   const editRequeued = batch.filter(
-    (c) => hasAgentReaction(c) && !hasTrueFollowUp(c),
+    (c) =>
+      !isUnrecordedRulingThread(c) &&
+      hasAgentReaction(c) &&
+      !hasTrueFollowUp(c),
   );
   const returning = trueFollowUps.length + editRequeued.length;
   const plural = returning !== 1;
@@ -1651,29 +1685,53 @@ function respondingInstructions(
         ? "These are follow-up rounds."
         : "This is a follow-up round."
       : `${returning} of these are follow-up round${plural ? "s" : ""}.`;
-  const followUpNote = returning
-    ? [
-        `> **${subject}**`,
-        ...(trueFollowUps.length
-          ? [
-              `> A thread above that already shows an _Agent response_ followed by a **Follow-up** means your earlier answer did not satisfy the reviewer — address *that*, rather than restating what you already did.`,
-            ]
-          : []),
-        ...(editRequeued.some((c) => !onlyAReplyEdited(c))
-          ? [
-              `> A thread marked ${COMMENT_EDITED_MARK} means the reviewer rewrote the request itself. Re-read the comment text as it now stands and answer that, rather than restating what you already did.`,
-            ]
-          : []),
-        // Only when one is marked, so a payload without an edited follow-up
-        // reads exactly as it always has.
-        ...(editRequeued.some(hasEditedReply)
-          ? [
-              `> A follow-up marked ${REPLY_EDITED_MARK} was rewritten after you answered it. Re-read it as it now stands and answer that.`,
-            ]
-          : []),
-        "",
-      ]
-    : [];
+  const unrecordedNote =
+    unrecordedRulings.length > 0
+      ? [
+          `> **Finish recording the ruling.**`,
+          ...(unrecordedRulings.some(
+            (c) => latestAgentReaction(c)?.outcome === "recorded",
+          )
+            ? [
+                `> A thread above shows the original answer and an agent reply claiming \`recorded\`, while the document still shows the question open. Finish recording the ruling in the saved document (\`✅\` or compacted into the \`Decision Ledger\`), then deliver your response.`,
+              ]
+            : []),
+          ...(unrecordedRulings.some(
+            (c) => latestAgentReaction(c)?.outcome === "deferred",
+          )
+            ? [
+                `> A thread above shows the original answer and a \`deferred\` reply stating an obstacle. Resolve the obstacle and finish recording the ruling in the saved document, then deliver your response.`,
+              ]
+            : []),
+          "",
+        ]
+      : [];
+  const followUpNote = [
+    ...unrecordedNote,
+    ...(returning
+      ? [
+          `> **${subject}**`,
+          ...(trueFollowUps.length
+            ? [
+                `> A thread above that already shows an _Agent response_ followed by a **Follow-up** means your earlier answer did not satisfy the reviewer — address *that*, rather than restating what you already did.`,
+              ]
+            : []),
+          ...(editRequeued.some((c) => !onlyAReplyEdited(c))
+            ? [
+                `> A thread marked ${COMMENT_EDITED_MARK} means the reviewer rewrote the request itself. Re-read the comment text as it now stands and answer that, rather than restating what you already did.`,
+              ]
+            : []),
+          // Only when one is marked, so a payload without an edited follow-up
+          // reads exactly as it always has.
+          ...(editRequeued.some(hasEditedReply)
+            ? [
+                `> A follow-up marked ${REPLY_EDITED_MARK} was rewritten after you answered it. Re-read it as it now stands and answer that.`,
+              ]
+            : []),
+          "",
+        ]
+      : []),
+  ];
   // Same flattening scheme as the server-side review store: both separators
   // become "__". The filename is advisory (the consumer reads meaning only from
   // each line's own `path`), so a per-delivery suffix keeps two turns for the
@@ -1692,7 +1750,7 @@ function respondingInstructions(
     const exampleVersion = example?.root_text_version
       ? `,"root_text_version":"${example.root_text_version}"`
       : "";
-    return `{"path":${JSON.stringify(path)},"id":"${exampleId}","round":${exampleRound}${exampleVersion},"summary":"Reworded the paragraph for clarity","nonce":"${exampleNonce(i)}"}`;
+    return `{"path":${JSON.stringify(path)},"id":"${exampleId}","round":${exampleRound}${exampleVersion},"outcome":"recorded","summary":"Reworded the paragraph for clarity","nonce":"${exampleNonce(i)}"}`;
   });
   const fieldsPath = single ? paths[0] : "<the document's path>";
   return [
@@ -1740,7 +1798,7 @@ function respondingInstructions(
     "One JSON object per line, one line per comment you acted on. The fields:",
     "",
     "```",
-    `{"path":${JSON.stringify(fieldsPath)},"id":"<short-id>","round":<round>,"root_text_version":"<the root_text_version shown beside that id; omit when none>","summary":"<one sentence: what you changed>","nonce":"<fresh random string>"}`,
+    `{"path":${JSON.stringify(fieldsPath)},"id":"<short-id>","round":<round>,"root_text_version":"<the root_text_version shown beside that id; omit when none>","outcome":"<optional: recorded | clarification | deferred>","summary":"<one sentence: what you changed>","nonce":"<fresh random string>"}`,
     "```",
     "",
     "The command writes to a `.writing` scratch name, then `mv`s it onto the `.jsonl` name. That rename is the completion signal: Vantage ignores every non-`.jsonl` name, so it never reads the file until the whole delivery is in place. **Do not write directly to the `.jsonl` name** (`cat > x.jsonl`) — that creates the file empty before the write lands, and Vantage can consume the empty file and drop your response. (If your shell has no `$RANDOM`, substitute any unique token for the suffix. Never append line-by-line.)",
@@ -1752,6 +1810,7 @@ function respondingInstructions(
     "- **Save the document before delivering.** Vantage reads the document from disk at delivery time to record what changed; delivering first records a stale version.",
     "- **One line per comment you acted on.** Skip the rest — a line claiming work you did not do reads to the reviewer as an answered comment.",
     "- **Copy `id` and `round` from the heading of the comment you are answering** (they are shown there as `` `[id]` `` and `` `round:N` ``). The round says which turn you answered, so a follow-up the reviewer writes while you work is not mistaken for something your answer already covered.",
+    '- **Optional `outcome` field (for planning questions):** `"recorded"` when the ruling is saved in the document, `"clarification"` when another human decision is needed (asking the narrower question in `summary`), or `"deferred"` when the ruling is not yet recorded (stating the obstacle in `summary`). Omit `outcome` for ordinary prose comments.',
     "- **Generate a fresh random nonce for every line**, and **do not re-deliver a line you have already delivered**. The nonce is how Vantage tells a new response from a redelivered one; a line with a reused nonce is silently dropped.",
     "- **A fresh `.jsonl` file per delivery.** The `$RANDOM` suffix ensures this; each file is consumed and deleted whole, so a new delivery never overwrites one still waiting.",
     "",

@@ -78,6 +78,7 @@
  * with it, so the focus it had goes to the card.
  */
 import {
+  commentReplyState,
   isRestoredComment,
   questionQuote,
   type CardStatus,
@@ -1322,6 +1323,24 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
     listComments !== undefined &&
     !commentsLate &&
     listed.length !== counted.length;
+  const deferredObstacles =
+    lifecycle === "Waiting on the agent"
+      ? (comments ?? [])
+          .filter(
+            (c) =>
+              stillThere(c) &&
+              (state.scoped.includes(c.id) ||
+                (question.id !== null && c.question_id === question.id)),
+          )
+          .flatMap((c) => {
+            const reply = commentReplyState(c);
+            return reply.kind === "replied" &&
+              reply.outcome === "deferred" &&
+              reply.reaction.summary.trim() !== ""
+              ? [reply.reaction.summary.trim()]
+              : [];
+          })
+      : [];
   // Moves a deletion the server refused from `deletions` to `refused`.
   const watchDeletion = (id: string, deletion: AnswerDeletion) => {
     const stop = deletion.subscribe(() => {
@@ -1500,6 +1519,15 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
 
       {lifecycle !== undefined && lifecycle !== null && (
         <PlanningLifecycleBanner status={lifecycle} checking={checking} />
+      )}
+      {deferredObstacles.length > 0 && (
+        <div
+          data-testid="deferred-obstacle"
+          className="mb-2 rounded-md border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs text-slate-700 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-slate-200"
+        >
+          <span className="font-semibold">Obstacle:</span>{" "}
+          {deferredObstacles.join(" · ")}
+        </div>
       )}
 
       {headed && <Headline question={question} id={headlineId} />}

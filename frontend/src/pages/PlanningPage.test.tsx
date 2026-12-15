@@ -10584,4 +10584,333 @@ describe("changed-sample pill, restored wording, and acceptance scenarios (q6)",
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(writeText.mock.calls[0][0]).toContain("My answer for OQ-T1");
   });
+
+  describe("reply outcomes on the planning page", () => {
+    it("keeps recorded disagreement agent-owned, discoverable, and copyable (including under planning filters)", async () => {
+      pageSize(10);
+      const tree = {
+        ...todoTree(2),
+        "plans/unrouted.md": doc("stage: DESIGN", q("OQ-U1", OPEN)),
+      };
+      seed(tree);
+
+      const { path: todoPath, comment: todoComment } = typedOnTitle(
+        tree,
+        "OQ-T1",
+      );
+      const { path: unroutedPath, comment: unroutedComment } = typedOnTitle(
+        tree,
+        "OQ-U1",
+      );
+      reviews[todoPath] = [
+        {
+          ...todoComment,
+          id: "c-rec-todo",
+          comment: "Take leaning A on OQ-T1",
+          reactions: [
+            {
+              actor: "agent",
+              kind: "addressed",
+              outcome: "recorded",
+              summary: "Claimed recorded in draft",
+              timestamp: todoComment.created_at + 10,
+            },
+          ],
+        },
+      ];
+      reviews[unroutedPath] = [
+        {
+          ...unroutedComment,
+          id: "c-rec-unrouted",
+          comment: "Take leaning B on OQ-U1",
+          reactions: [
+            {
+              actor: "agent",
+              kind: "addressed",
+              outcome: "recorded",
+              summary: "Claimed recorded elsewhere",
+              timestamp: unroutedComment.created_at + 10,
+            },
+          ],
+        },
+      ];
+
+      await renderPage("/.vantage/planning?filter=path:plans/todo.md");
+
+      // OQ-T1 is agent-owned (out of Needs you count: only OQ-T2 remains on todo.md)
+      expect(screen.getByTestId("pending-answers")).toHaveTextContent("1");
+      expect(screen.getByTestId("pending-hidden-questions")).toHaveTextContent(
+        "1 question with an outstanding answer hidden",
+      );
+
+      // Discoverable in answered rows and shows factual disagreement banner when expanded
+      const row = screen.getByRole("group", {
+        name: "OQ-T1: Question OQ-T1?",
+      });
+      await act(async () => {
+        fireEvent.click(within(row).getByRole("button", { name: /^Show /i }));
+      });
+      await settle();
+      expect(
+        within(cardFor("OQ-T1")).getByTestId("lifecycle"),
+      ).toHaveTextContent(/^Agent replied — document still open$/);
+
+      // Copy answers includes original answer, latest reply, and finish-recording note
+      const copyBtn = screen.getByTestId("pending-answers").closest("button")!;
+      await vi.waitFor(() => expect(copyBtn).toBeEnabled());
+      await act(async () => {
+        fireEvent.click(copyBtn);
+      });
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
+      const payload = writeText.mock.calls[0][0] as string;
+      expect(payload).toContain("**Comment:** Take leaning A on OQ-T1");
+      expect(payload).toContain(
+        "**Agent response (recorded):** Claimed recorded in draft",
+      );
+      expect(payload).toMatch(/finish recording the ruling/i);
+      expect(payload).not.toContain("Take leaning B on OQ-U1");
+    });
+
+    it("restores Needs you on clarification and displays deferred obstacle", async () => {
+      pageSize(10);
+      const tree = todoTree(2);
+      seed(tree);
+
+      const { path, comment: c1 } = typedOnTitle(tree, "OQ-T1");
+      const { comment: c2 } = typedOnTitle(tree, "OQ-T2");
+      reviews[path] = [
+        {
+          ...c1,
+          id: "c-clar",
+          comment: "Maybe option A or B",
+          reactions: [
+            {
+              actor: "agent",
+              kind: "addressed",
+              outcome: "clarification",
+              summary: "Which option do you prefer?",
+              timestamp: c1.created_at + 10,
+            },
+          ],
+        },
+        {
+          ...c2,
+          id: "c-def",
+          comment: "Use option C",
+          reactions: [
+            {
+              actor: "agent",
+              kind: "addressed",
+              outcome: "deferred",
+              summary: "Blocked on upstream API",
+              timestamp: c2.created_at + 10,
+            },
+          ],
+        },
+      ];
+
+      await renderPage();
+
+      // Only OQ-T2 (deferred) is in Copy answers; OQ-T1 (clarification) is back in Needs you
+      expect(screen.getByTestId("pending-answers")).toHaveTextContent("1");
+      expect(
+        within(cardFor("OQ-T1")).getByTestId("lifecycle"),
+      ).toHaveTextContent(/^Agent replied, question still open$/);
+
+      const row2 = screen.getByRole("group", {
+        name: "OQ-T2: Question OQ-T2?",
+      });
+      await act(async () => {
+        fireEvent.click(within(row2).getByRole("button", { name: /^Show /i }));
+      });
+      await settle();
+      expect(
+        within(cardFor("OQ-T2")).getByTestId("lifecycle"),
+      ).toHaveTextContent(/^Waiting on the agent$/);
+      expect(
+        within(cardFor("OQ-T2")).getByTestId("deferred-obstacle"),
+      ).toHaveTextContent("Blocked on upstream API");
+    });
+
+    it("clears recorded disagreement on compaction regardless of review-before-document or document-before-review push order", async () => {
+      pageSize(10);
+      const tree = todoTree(2);
+      seed(tree);
+      await renderPage();
+
+      // Order 1: review push arrives before document compaction push
+      const { path, comment } = typedOnTitle(tree, "OQ-T1");
+      reviews[path] = [
+        {
+          ...comment,
+          id: "c-order-1",
+          reactions: [
+            {
+              actor: "agent",
+              kind: "addressed",
+              outcome: "recorded",
+              summary: "Recorded OQ-T1",
+              timestamp: comment.created_at + 10,
+            },
+          ],
+        },
+      ];
+      await reviewPushed(path);
+      await act(async () => {
+        fireEvent.click(document.querySelector("[data-planning-updates]")!);
+      });
+      await settle();
+      expect(screen.getByTestId("pending-answers")).toHaveTextContent("1");
+
+      const compacted1 = {
+        ...tree,
+        "plans/todo.md": [
+          "---",
+          "status: draft",
+          "stage: DESIGN",
+          "---",
+          "",
+          "# Todo",
+          "",
+          "## Open Questions",
+          "",
+          q("OQ-T2", OPEN),
+          "",
+          "## Decision Ledger",
+          "",
+          "| ID | Decision |",
+          "| --- | --- |",
+          "| OQ-T1 | Settled |",
+          "",
+        ].join("\n"),
+      };
+      serveTree(compacted1);
+      setLoad(readyOf(compacted1, { stages: STAGES }));
+      await reviewPushed(path);
+      await act(async () => {
+        fireEvent.click(document.querySelector("[data-planning-updates]")!);
+      });
+      await settle();
+
+      expect(screen.getByTestId("pending-answers")).toHaveTextContent("0");
+      expect(
+        screen.queryByRole("group", { name: "OQ-T1: Question OQ-T1?" }),
+      ).toBeNull();
+
+      // Order 2: document ✅ push arrives before review push for OQ-T2
+      const { comment: comment2 } = typedOnTitle(compacted1, "OQ-T2");
+      const answered2 = {
+        ...compacted1,
+        "plans/todo.md": [
+          "---",
+          "status: draft",
+          "stage: DESIGN",
+          "---",
+          "",
+          "# Todo",
+          "",
+          "## Open Questions",
+          "",
+          q("OQ-T2", "✅"),
+          "",
+          "## Decision Ledger",
+          "",
+          "| ID | Decision |",
+          "| --- | --- |",
+          "| OQ-T1 | Settled |",
+          "",
+        ].join("\n"),
+      };
+      serveTree(answered2);
+      setLoad(readyOf(answered2, { stages: STAGES }));
+      reviews[path] = [
+        ...reviews[path],
+        {
+          ...comment2,
+          id: "c-order-2",
+          reactions: [
+            {
+              actor: "agent",
+              kind: "addressed",
+              outcome: "recorded",
+              summary: "Recorded OQ-T2",
+              timestamp: comment2.created_at + 10,
+            },
+          ],
+        },
+      ];
+      await reviewPushed(path);
+      await act(async () => {
+        fireEvent.click(document.querySelector("[data-planning-updates]")!);
+      });
+      await settle();
+
+      expect(screen.getByTestId("pending-answers")).toHaveTextContent("0");
+    });
+
+    it("supersedes an older recorded reply on newer user follow-up and handles dismissal and reopen", async () => {
+      pageSize(10);
+      const tree = todoTree(1);
+      seed(tree);
+      const { path, comment } = typedOnTitle(tree, "OQ-T1");
+      reviews[path] = [
+        {
+          ...comment,
+          id: "c-follow",
+          reactions: [
+            {
+              actor: "agent",
+              kind: "addressed",
+              outcome: "recorded",
+              summary: "Recorded earlier",
+              timestamp: comment.created_at + 10,
+              answers_round: 0,
+            },
+            {
+              actor: "reviewer",
+              kind: "needs_clarification",
+              summary: "Actually also update section 2",
+              timestamp: comment.created_at + 20,
+            },
+          ],
+        },
+      ];
+
+      await renderPage();
+
+      // Newer follow-up supersedes older recorded reply -> Response saved, waiting for agent
+      expect(screen.getByTestId("pending-answers")).toHaveTextContent("1");
+      const row = screen.getByRole("group", {
+        name: "OQ-T1: Question OQ-T1?",
+      });
+      await act(async () => {
+        fireEvent.click(within(row).getByRole("button", { name: /^Show /i }));
+      });
+      await settle();
+      expect(
+        within(cardFor("OQ-T1")).getByTestId("lifecycle"),
+      ).toHaveTextContent(/^Response saved, waiting for agent$/);
+
+      // Dismissing the comment removes it from Copy answers and returns question to Needs you
+      reviews[path] = [{ ...reviews[path][0], resolved: true }];
+      await reviewPushed(path);
+      await act(async () => {
+        fireEvent.click(document.querySelector("[data-planning-updates]")!);
+      });
+      await settle();
+      expect(screen.getByTestId("pending-answers")).toHaveTextContent("0");
+      expect(
+        within(cardFor("OQ-T1")).getByTestId("lifecycle"),
+      ).toHaveTextContent(/^Open$/);
+
+      // Reopening restores the active thread
+      reviews[path] = [{ ...reviews[path][0], resolved: false }];
+      await reviewPushed(path);
+      await act(async () => {
+        fireEvent.click(document.querySelector("[data-planning-updates]")!);
+      });
+      await settle();
+      expect(screen.getByTestId("pending-answers")).toHaveTextContent("1");
+    });
+  });
 });
