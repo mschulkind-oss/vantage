@@ -1,6 +1,6 @@
 # Roadmap
 
-**Updated:** 2026-12-14
+**Updated:** 2026-12-15
 
 The order is the one thing this file holds that no other document can. Each entry is a link and the reason it sits where it does. What the linked document owns, its status, its stage and its open questions, is not copied here: Vantage shows it in a badge beside the link, and on GitHub it is one click away in that document's frontmatter. Prose beneath an entry holds only what has no other home. What a link here routes, and how `vantage-check index` finds the questions this file misses: [Planning Documents](userguide/guides/planning.md#the-roadmap).
 
@@ -20,13 +20,13 @@ Ship 0.8.0 with forward-compatible notation, real scale measurements, and reliab
 
 Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps, then settle the semantic-token vocabulary.
 
-1. [A semantic-token vocabulary](docs/design/color-themes.md#9-follow-ups), before any component moves, because every PR after the first is a mapping onto its names.
+1. [A semantic-token vocabulary](docs/reference/color-themes.md#why-its-this-way), before any component moves, because every PR after the first is a mapping onto its names.
 
-   [`OQ-CT1`](docs/design/color-themes.md#decision-ledger) rules semantic tokens in as the layer above the color ramps — `--surface`, `--text-muted`, each defined over a ramp step — as a series of its own, one area of the app per PR so each diff stays reviewable.
+   [`OQ-CT1`](docs/reference/color-themes.md#why-its-this-way) rules semantic tokens in as the layer above the color ramps — `--surface`, `--text-muted`, each defined over a ramp step — as a series of its own, one area of the app per PR so each diff stays reviewable.
 
    **The vocabulary is the work; the migration only follows from it.** 1,368 color utility classes and 193 distinct light/dark pairings have to land on token names, and every PR after the first is a mapping onto whatever those names turned out to be — so a name that moves halfway through costs every area already converted. What is ready here is therefore the design note: it has to settle the names, and how much the built-in look may shift as pairings collapse onto fewer tokens. Nothing in the app is implementable until it exists.
 
-   Themes written against today's contract keep working through the migration, because a token is defined in terms of the ramps rather than instead of them ([`color-themes.md` §5](docs/design/color-themes.md#5-why-runtime-variables-now-and-not-a-semantic-token-migration)).
+   Themes written against today's contract keep working through the migration, because a token is defined in terms of the ramps rather than instead of them ([`color-themes.md`](docs/reference/color-themes.md#why-its-this-way)).
 
 2. [The rest of the app's accent glyphs onto per-mode ink](frontend/src/lib/contrast.ts), because each is unreadable in one mode and no guard can catch it.
 
@@ -34,13 +34,13 @@ Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps,
 
    **Nothing catches these and nothing can.** [`contrast.ts`](frontend/src/lib/contrast.ts) holds them in the tier it does not floor, because the built-in look misses the floor on them itself — flooring the tier would fail Slate, and no palette can fix a shade the app never steps. The fix is the one [`FileTree`](frontend/src/components/FileTree.tsx)'s git icons already had: a `dark:` half, so each mode's ink is chosen for its own surface, which moves each glyph in one mode only.
 
-   It changes the built-in look in a dozen small places at once, which is [`OQ-CT2`](docs/design/color-themes.md#decision-ledger)'s shape rather than a fix to fold into something else: a PR of its own, before/after in both modes. The guard's skip list is the work list, and each site's target ratio is in its output.
+   It changes the built-in look in a dozen small places at once, which is [`OQ-CT2`](docs/reference/color-themes.md#why-its-this-way)'s shape rather than a fix to fold into something else: a PR of its own, before/after in both modes. The guard's skip list is the work list, and each site's target ratio is in its output.
 
-3. [The review UI's literal colors onto the ramps](docs/design/color-themes.md#7-what-is-not-themed-yet), as a PR of its own, because it shifts the built-in look.
+3. [The review UI's literal colors onto the ramps](docs/reference/color-themes.md#5-known-gaps-and-boundaries), as a PR of its own, because it shifts the built-in look.
 
-   About 300 fixed colors in [`frontend/src/index.css`](frontend/src/index.css) — comment highlights, the inline comment cards, their hover and outdated states — ignore every color theme, so under a dark theme whose surfaces are not Tailwind's slate they are the parts that look wrong. [`OQ-CT2`](docs/design/color-themes.md#decision-ledger) rules the conversion in and accepts what it costs.
+   About 300 fixed colors in [`frontend/src/index.css`](frontend/src/index.css) — comment highlights, the inline comment cards, their hover and outdated states — ignore every color theme, so under a dark theme whose surfaces are not Tailwind's slate they are the parts that look wrong. [`OQ-CT2`](docs/reference/color-themes.md#why-its-this-way) rules the conversion in and accepts what it costs.
 
-   **It shifts the built-in look, which is the whole reason it is a PR of its own.** Of the 342 literals counted in that file, 301 are Tailwind v3 palette steps written as `rgb()`, and v4 defines the same steps in `oklch()` — different in the last digits. Snapping each literal to its nearest ramp step therefore moves some of them by a shade with no theme selected at all, which is the one thing the theme system promised not to do ([`color-themes.md` §4](docs/design/color-themes.md#4-the-zero-change-guarantee-and-how-each-piece-keeps-it)). So the PR does only this, and carries before/after screenshots in both modes, so that the shift is what gets reviewed rather than a side effect of something larger. The `¶` heading anchors, the `#L42` line highlight and the two amber flashes go in the same pass.
+   **It shifts the built-in look, which is the whole reason it is a PR of its own.** Of the 342 literals counted in that file, 301 are Tailwind v3 palette steps written as `rgb()`, and v4 defines the same steps in `oklch()` — different in the last digits. Snapping each literal to its nearest ramp step therefore moves some of them by a shade with no theme selected at all, which is the one thing the theme system promised not to do ([`color-themes.md` §4](docs/reference/color-themes.md#4-the-zero-change-guarantee)). So the PR does only this, and carries before/after screenshots in both modes, so that the shift is what gets reviewed rather than a side effect of something larger. The `¶` heading anchors, the `#L42` line highlight and the two amber flashes go in the same pass.
 
    Self-contained: nothing waits on it and it waits on nothing.
 

@@ -487,8 +487,8 @@ func NewReviewComment(id, comment string, createdAt float64) ReviewComment {
 // the file stem, the URL segment it is served under, and the value the frontend
 // stores; Name is what the settings menu shows. Name is always the ID today —
 // a directory listing has nothing else to go on — and is a field of its own so
-// that a display name (a `/* name: … */` header, docs/design/color-themes.md
-// §9) can arrive without changing the wire format.
+// that a display name (a `/* name: … */` header, docs/reference/color-themes.md
+// §5) can arrive without changing the wire format.
 //
 // HasDark says whether the stylesheet declares a dark half (`:root.dark`). A
 // theme sets its light palette on `:root`, which applies in *both* modes, so one

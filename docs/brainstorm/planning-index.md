@@ -35,7 +35,7 @@ All of these were coined here except the last.
   fact links to its home.
 - **Derived** and **judged** — a derived fact can be recomputed from the tree
   (*"`agent-bootstrap.md` has five live questions"*). A judged fact needs
-  someone to decide it (*"rule [`OQ-CT1`](../design/color-themes.md#decision-ledger)
+  someone to decide it (*"rule [`OQ-CT1`](../reference/color-themes.md#why-its-this-way)
   first"*). Derived facts are always computed. Judged facts are written once, at
   their home.
 - **Planning index** — the model Vantage builds by reading every document in the
@@ -69,7 +69,7 @@ On 2026-09-25 this repository had 12 docs under `docs/design/`:
 | Finding | Evidence | What it copied |
 | --- | --- | --- |
 | A design with five live questions has no roadmap row | [`agent-bootstrap.md`](../design/agent-bootstrap.md): `status: in-review`, 5 `oq` directives; `roadmap.md` never names it | a doc's existence and question count, never copied at all |
-| A live question is missing from the roadmap | [`OQ-CT6`](../design/color-themes.md#OQ-CT6) is live; the roadmap cites only [`OQ-CT1`](../design/color-themes.md#decision-ledger) and [`OQ-CT2`](../design/color-themes.md#decision-ledger), both ruled | the question list, copied once and never again |
+| A live question is missing from the roadmap | [`OQ-CT6`](../reference/color-themes.md#why-its-this-way) is live; the roadmap cites only [`OQ-CT1`](../reference/color-themes.md#why-its-this-way) and [`OQ-CT2`](../reference/color-themes.md#why-its-this-way), both ruled | the question list, copied once and never again |
 | Status is written twice and the two copies disagree | 4 of 12 docs have no `**Status:**` line; 4 more use words outside the `design-doc` skill's seven; frontmatter `status:` is on 8 | the doc's stage, copied from frontmatter into prose and then from prose into the roadmap |
 | Counting with grep gets the wrong answer | `rg -c 💬` found 4 in the contents design (which had none live), since graduated into [`contents-open-questions.md`](../reference/contents-open-questions.md); `rg 'oq id='` matched one inside a Mermaid block in the linked-references design, since graduated into [`linked-references.md`](../reference/linked-references.md) | a count, made with the wrong tool |
 | Most questions in the repository are demos | [`docs/gallery/`](../gallery/README.md) holds 11 `oq` directives, against 6 real ones | *which files count* is itself a decision |
@@ -307,7 +307,7 @@ the target's current state:
 | Written | Rendered in Vantage | On GitHub |
 | --- | --- | --- |
 | `[agent-bootstrap](docs/design/agent-bootstrap.md)` | agent-bootstrap `in-review · DESIGN · 💬 5` | the link |
-| a link to [`OQ-CT6`](../design/color-themes.md#OQ-CT6), a live question | the link, then `💬 open` | the link |
+| a link to [`OQ-CT6`](../reference/color-themes.md#why-its-this-way), a live question | the link, then `💬 open` | the link |
 | a link to a question since compacted into its ledger | the link, then `✅ ruled`, or `⚠ gone` if the id is found nowhere | the link; `vantage-check` flags the dead anchor as it does today |
 
 **Turn.** This is what makes the roadmap stop lying without making it stop being
@@ -360,7 +360,7 @@ Rule these first #1 · agent-cli.md section 6*. The planning page (#2) gets an
 
 **Turn.** Unrouted is the `roadmap` skill's step 7 ("find docs carrying live
 questions that no row names"), made permanent. On this repository it would have
-listed `agent-bootstrap.md`'s five questions and [`OQ-CT6`](../design/color-themes.md#OQ-CT6) on the day each was
+listed `agent-bootstrap.md`'s five questions and [`OQ-CT6`](../reference/color-themes.md#why-its-this-way) on the day each was
 written.
 
 **Cost.** ~250 LOC. The real cost is computation: backlinks need every link in
@@ -514,7 +514,7 @@ still resolve here, so links to them keep working.
   `⚠ gone`). That needs the ledger's id column to be findable, and it's a
   convention table, which axiom 1 excludes. It might need a directive on the
   ledger, or the chip might just say "not open."
-- **Found here and not fixed:** `agent-bootstrap.md` and [`OQ-CT6`](../design/color-themes.md#OQ-CT6) have no roadmap
+- **Found here and not fixed:** `agent-bootstrap.md` and [`OQ-CT6`](../reference/color-themes.md#why-its-this-way) have no roadmap
   row, and eight design docs carry missing or off-vocabulary status lines. That's
   reconcile work, not part of this brainstorm.
 - **Not considered yet:** planning pages across projects. Recents already works

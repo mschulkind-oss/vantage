@@ -516,7 +516,7 @@ func (s *Server) noteSpaceClash(id string, holders []string) {
 //
 // A repository only ever *offers* a theme. The reader's stored choice and the
 // `theme` key in their own config both outrank it, and the frontend applies that
-// order; see docs/design/color-themes.md.
+// order; see docs/reference/color-themes.md.
 func (s *Server) themeDefaults() map[string]string {
 	out := map[string]string{}
 	for _, rs := range s.repoList() {

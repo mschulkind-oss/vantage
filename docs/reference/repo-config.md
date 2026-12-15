@@ -74,7 +74,7 @@ so a filled star still means that the user chose the document.
 
 **Reads with:** [`planning-index.md`](planning-index.md) (the `[planning]` table, and
 the project root the checker scans from),
-[`color-themes.md` §2.5](../design/color-themes.md#25-a-repository-may-offer-a-default)
+[`color-themes.md` §2.5](color-themes.md#25-repository-offered-defaults)
 (what the `theme` offer means),
 [`checker-version-skew.md`](checker-version-skew.md) (the `target` key, and
 why the checker warns about a key it does not know), and
@@ -170,7 +170,7 @@ line-length = 100
 | `[check]`, `[check.rules]` | table | the checker | [`vantage-check`'s configuration](../../userguide/guides/vantage-check.md) |
 | `target` | top-level key | the checker; the server steps over it | [The Oldest Release Your Readers Use](../../userguide/reference/configuration.md#the-oldest-release-your-readers-use) |
 | `[starred]` | table | the server; the checker steps over it | [§4](#4-promotion-into-starred) |
-| `theme` | top-level key | the server; the checker steps over it | [`color-themes.md` §2.5](../design/color-themes.md#25-a-repository-may-offer-a-default) |
+| `theme` | top-level key | the server; the checker steps over it | [`color-themes.md` §2.5](color-themes.md#25-repository-offered-defaults) |
 | `[planning]` | table | both, in full | [`planning-index.md` §14](planning-index.md#14-configuration) |
 
 The authoritative lists are the code's: the server decodes the fields of
