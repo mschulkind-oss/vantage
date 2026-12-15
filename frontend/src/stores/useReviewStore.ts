@@ -1796,6 +1796,8 @@ function respondingInstructions(
     // before any release relies on a refusal.
     `**Before delivering, check the ${single ? "document" : "documents"}.** From the root of this repository run \`${checkCommand(paths)}\` — no install, no server — and fix what it reports. A broken link or a diagram that does not parse is cheaper to find here than in the next review round. If the command cannot run, or exits 2 (a configuration error or a refusal), deliver anyway and leave \`.vantage.toml\` as it is — this is a quality gate, not a delivery dependency.`,
     "",
+    "For future documents, `uvx vantage-check init` prints a reusable setup pointer to stdout without modifying repository files.",
+    "",
     single
       ? "After addressing your comments: **save the document first**, then deliver your responses with a single command from the root of this document's repository:"
       : "After addressing your comments: **save the documents first**, then deliver your responses with a single command from the root of these documents' repository:",

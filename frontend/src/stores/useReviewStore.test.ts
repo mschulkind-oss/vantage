@@ -1366,6 +1366,38 @@ describe("useReviewStore", () => {
       );
     });
 
+    it("includes a read-only proactive pointer to uvx vantage-check init on every Copy surface", async () => {
+      seedNested();
+      const all = await copiedPayload();
+      await useReviewStore.getState().copyCommentToClipboard("abcdef12-0000");
+      const one = writeText.mock.calls[1][0] as string;
+      const planning = answersPayload([
+        {
+          path: "docs/design/guide.md",
+          comments: useReviewStore.getState().comments,
+          lines: linesOfText("line one\nline two\n"),
+        },
+        {
+          path: "docs/other.md",
+          comments: [mkThreadComment("12345678-0000", "use option A", [])],
+          lines: linesOfText("other\n"),
+        },
+      ])!;
+      const proactiveSentence =
+        "For future documents, `uvx vantage-check init` prints a reusable setup pointer to stdout without modifying repository files.";
+      for (const payload of [all, one, planning]) {
+        const fixativeIdx = payload.indexOf("**Before delivering, check");
+        const proactiveIdx = payload.indexOf(proactiveSentence);
+        const deliverIdx = payload.indexOf("After addressing your comments:");
+        expect(fixativeIdx).toBeGreaterThanOrEqual(0);
+        expect(proactiveIdx).toBeGreaterThan(fixativeIdx);
+        expect(proactiveIdx).toBeLessThan(deliverIdx);
+        expect(payload).not.toContain("--write");
+        expect(payload).not.toContain("AGENTS.md");
+        expect(payload).not.toContain("SKILL.md");
+      }
+    });
+
     it("prioritizes recording rulings in the served checkout on every Copy surface", async () => {
       seedNested();
       const all = await copiedPayload();

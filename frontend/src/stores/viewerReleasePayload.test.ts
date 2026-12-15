@@ -105,6 +105,33 @@ describe("the review payload from a release viewer (checker-version-skew.md §5)
     expect(payload.match(/VANTAGE_VIEWER/g)).toHaveLength(1);
   });
 
+  it("includes the read-only proactive pointer without scoping VANTAGE_VIEWER to it", async () => {
+    await useReviewStore.getState().copyAllToClipboard();
+    const all = writeText.mock.calls[0][0] as string;
+    await useReviewStore.getState().copyCommentToClipboard("aaaaaaaa-0001");
+    const one = writeText.mock.calls[1][0] as string;
+    const multi = answersPayload([
+      {
+        path: "a.md",
+        comments: [comment("aaaaaaaa-0001")],
+        lines: linesOfText(content),
+      },
+      {
+        path: "docs/b.md",
+        comments: [comment("bbbbbbbb-0002")],
+        lines: linesOfText(content),
+      },
+    ])!;
+    for (const payload of [all, one, multi]) {
+      expect(payload).toContain("`uvx vantage-check init`");
+      expect(payload).not.toContain(
+        "VANTAGE_VIEWER=0.8.0 uvx vantage-check init",
+      );
+      expect(payload.match(/VANTAGE_VIEWER/g)).toHaveLength(1);
+      expect(payload).not.toContain("--write");
+    }
+  });
+
   // The agent runs the command as written. In a shell the assignment reaches
   // the checker's environment and no argument, and every path stays one word.
   it("runs as one command that hands the checker the variable and the paths", () => {
