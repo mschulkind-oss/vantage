@@ -21,12 +21,11 @@ const KINDS: readonly UnresolvedKind[] = [
   "compacted",
 ];
 
-/** The kinds a person may attach: ownership is known to be unresolved, not unread. */
+/** The kinds a person may attach: ownership is known to be unresolved, not unread or already compacted. */
 const ATTACHABLE: ReadonlySet<UnresolvedKind> = new Set([
   "unassigned",
   "ambiguous",
   "removed",
-  "compacted",
 ]);
 
 /** One unit's text as the proof shows it: whitespace collapsed, bounded. */
@@ -49,6 +48,7 @@ export function PlanningUnresolved({
   groups,
   questionsOf,
   onAttach,
+  onDismiss,
   refusals = {},
   open,
   onToggle,
@@ -61,6 +61,8 @@ export function PlanningUnresolved({
     entry: CommentOwnership,
     question: PlanningQuestion,
   ) => Promise<string | null>;
+  /** Mark a compacted comment resolved; resolves to an error message or null. */
+  onDismiss?: (entry: CommentOwnership) => Promise<string | null>;
   /** Refusals of automatic binds, by `path\ncomment id`, in plain words. */
   refusals?: Readonly<Record<string, string>>;
   open: boolean;
@@ -73,6 +75,10 @@ export function PlanningUnresolved({
   const [attachRefusal, setAttachRefusal] = useState<
     Readonly<Record<string, string>>
   >({});
+  const [dismissError, setDismissError] = useState<
+    Readonly<Record<string, string>>
+  >({});
+  const [dismissingAll, setDismissingAll] = useState(false);
   const total = KINDS.reduce((n, k) => n + groups[k].length, 0);
   const refused = Object.entries(refusals);
   const count = total > 0 ? total : refused.length;
@@ -130,11 +136,45 @@ export function PlanningUnresolved({
                 </p>
               )}
               {kind === "compacted" && (
-                <p>
-                  The question ID is recorded in the Decision Ledger, not newly
-                  unanswered. Its review comment still awaits an agent reply;
-                  the ledger entry is not a delivery receipt.
-                </p>
+                <div className="mt-1">
+                  <p>
+                    This question is already recorded in the Decision Ledger,
+                    not newly unanswered. Its review comment has not received a
+                    reply yet — if an agent is still finishing its update, wait
+                    a few seconds and this will clear on its own; otherwise mark
+                    it resolved if the recorded ruling looks right, or Copy
+                    requests to ask the agent to acknowledge it.
+                  </p>
+                  {onDismiss && groups.compacted.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={dismissingAll}
+                      onClick={() => {
+                        setDismissingAll(true);
+                        void Promise.all(
+                          groups.compacted.map(async (entry) => {
+                            const key = `${entry.path}\n${entry.comment.id}`;
+                            const message = await onDismiss(entry);
+                            return [key, message] as const;
+                          }),
+                        ).then((results) => {
+                          setDismissError((held) => {
+                            const next = { ...held };
+                            for (const [key, message] of results) {
+                              if (message === null) delete next[key];
+                              else next[key] = message;
+                            }
+                            return next;
+                          });
+                          setDismissingAll(false);
+                        });
+                      }}
+                      className="mt-1 rounded-md border border-slate-300 px-2 py-1 font-medium disabled:opacity-40 dark:border-slate-600"
+                    >
+                      Mark all resolved
+                    </button>
+                  )}
+                </div>
               )}
               <ul>
                 {groups[kind].map((entry) => {
@@ -142,7 +182,8 @@ export function PlanningUnresolved({
                   const key = `${path}\n${comment.id}`;
                   const targets = questionsOf?.(path) ?? [];
                   const target = targets.find((q) => q.id === chosen);
-                  const refusal = attachRefusal[key] ?? refusals[key];
+                  const refusal =
+                    dismissError[key] ?? attachRefusal[key] ?? refusals[key];
                   return (
                     <li
                       key={key}
@@ -164,6 +205,25 @@ export function PlanningUnresolved({
                         >
                           {refusal}
                         </div>
+                      )}
+                      {onDismiss && kind === "compacted" && (
+                        <button
+                          type="button"
+                          disabled={dismissingAll}
+                          onClick={() => {
+                            void onDismiss(entry).then((message) => {
+                              setDismissError((held) => {
+                                const { [key]: _gone, ...rest } = held;
+                                return message === null
+                                  ? rest
+                                  : { ...rest, [key]: message };
+                              });
+                            });
+                          }}
+                          className="mt-1 rounded-md border border-slate-300 px-2 py-1 font-medium disabled:opacity-40 dark:border-slate-600"
+                        >
+                          Mark resolved
+                        </button>
                       )}
                       {onAttach &&
                         ATTACHABLE.has(kind) &&
@@ -247,17 +307,19 @@ export function PlanningUnresolved({
               </ul>
             </section>
           ))}
-          <button
-            type="button"
-            data-testid="copy-unassigned"
-            className="mt-2 rounded-md border border-slate-300 px-2 py-1 font-medium dark:border-slate-600"
-            onClick={() => {
-              const text = unassignedRequestsText(groups);
-              if (text !== null) void copyTextOrWarn(text);
-            }}
-          >
-            Copy requests
-          </button>
+          {total > 0 && (
+            <button
+              type="button"
+              data-testid="copy-unassigned"
+              className="mt-2 rounded-md border border-slate-300 px-2 py-1 font-medium dark:border-slate-600"
+              onClick={() => {
+                const text = unassignedRequestsText(groups);
+                if (text !== null) void copyTextOrWarn(text);
+              }}
+            >
+              Copy requests
+            </button>
+          )}
         </div>
       )}
     </section>

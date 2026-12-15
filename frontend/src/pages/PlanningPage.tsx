@@ -150,6 +150,12 @@ import {
 
 /** How long a card's reading may be stale before its band says _checking_. */
 const CHECKING_AFTER_MS = 1000;
+/**
+ * How long a comment that just transitioned from active to _compacted_ mid-session
+ * waits before appearing under Comments without a question, so an agent's normal
+ * save-document → run-checker → deliver-inbox sequence never flashes a false alarm.
+ */
+const COMPACTED_GRACE_MS = 15_000;
 const NO_HASHES: Readonly<Record<string, string>> = {};
 const NO_PATHS: ReadonlySet<string> = new Set();
 
@@ -277,6 +283,7 @@ import {
   isPendingForAgent,
   isUnrecordedRulingThread,
   postCommentTo,
+  resolveCommentIn,
   reviewTarget,
   typedComments,
   type LineLookup,
@@ -2209,12 +2216,59 @@ export const PlanningPage: React.FC = () => {
     },
     [reviews],
   );
-  const unresolved = useMemo(() => {
+  const dismissComment = useCallback(
+    async (entry: CommentOwnership): Promise<string | null> => {
+      try {
+        const data = await resolveCommentIn(entry.path, entry.comment.id);
+        reviews.adopt(entry.path, data);
+        return null;
+      } catch (e) {
+        return commandErrorMessage(e, "Could not mark resolved");
+      }
+    },
+    [reviews],
+  );
+  // Comments that were active in this session before moving to the Decision
+  // Ledger wait briefly before surfacing under Comments without a question,
+  // because an agent saves the compacted Markdown before delivering its inbox
+  // reply. Comments already compacted on load appear at once.
+  const [seenActiveIds, setSeenActiveIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const newActiveIds = pendingGroups.flatMap((g) =>
+    g.comments.map((c) => c.id).filter((id) => !seenActiveIds.has(id)),
+  );
+  if (newActiveIds.length > 0) {
+    setSeenActiveIds(new Set([...seenActiveIds, ...newActiveIds]));
+  }
+  const rawUnresolved = useMemo(() => {
     const placed = new Set(
       pendingGroups.flatMap((g) => g.comments.map((c) => c.id)),
     );
     return unresolvedGroups(ownership, placed);
   }, [ownership, pendingGroups]);
+  const freshlyCompactedKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const entry of rawUnresolved.compacted) {
+      if (seenActiveIds.has(entry.comment.id)) {
+        keys.add(`${entry.path}\n${entry.comment.id}`);
+      }
+    }
+    return keys;
+  }, [rawUnresolved.compacted, seenActiveIds]);
+  const lingeringCompacted = useLingering(
+    freshlyCompactedKeys,
+    COMPACTED_GRACE_MS,
+  );
+  const unresolved = useMemo(() => {
+    if (freshlyCompactedKeys.size === 0) return rawUnresolved;
+    const kept = rawUnresolved.compacted.filter((entry) => {
+      const key = `${entry.path}\n${entry.comment.id}`;
+      return !freshlyCompactedKeys.has(key) || lingeringCompacted.has(key);
+    });
+    if (kept.length === rawUnresolved.compacted.length) return rawUnresolved;
+    return { ...rawUnresolved, compacted: kept };
+  }, [rawUnresolved, freshlyCompactedKeys, lingeringCompacted]);
   const { linesOf, loading: quotesLoading } = useQuotedText(
     onThisRepo ? repo : null,
     hashes,
@@ -4611,6 +4665,7 @@ export const PlanningPage: React.FC = () => {
                                   groups={unresolved}
                                   questionsOf={questionsOf}
                                   onAttach={attachComment}
+                                  onDismiss={dismissComment}
                                   refusals={bindRefusals}
                                   open={unattachedOpen}
                                   onToggle={toggleUnattached}

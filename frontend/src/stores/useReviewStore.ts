@@ -534,6 +534,29 @@ export async function deleteCommentFrom(
 }
 
 /**
+ * Mark the comment `id` resolved in the review of the document at `path`,
+ * without requiring that document to be open in the viewer (used by the
+ * planning page to dismiss compacted comments whose ruling is already in the
+ * Decision Ledger). Resolves to the review the server persisted.
+ */
+export async function resolveCommentIn(
+  path: string,
+  id: string,
+): Promise<ReviewData | null> {
+  const base = getApiBase();
+  if (!base) throw new Error("no repository is selected");
+  if (isStaticMode()) {
+    throw new Error("this is a static export, with no server to save to");
+  }
+  const { data } = await axios.patch<ReviewData | null>(
+    `${base}/review/comments/${encodeURIComponent(id)}`,
+    { resolved: true },
+    { params: { path } },
+  );
+  return data ?? null;
+}
+
+/**
  * Where a comment box opened on the document at `path` saves, for the
  * repository on screen now: kept by the box for its life, so its saves land
  * on that document even once the page has moved on. `null` when no repository

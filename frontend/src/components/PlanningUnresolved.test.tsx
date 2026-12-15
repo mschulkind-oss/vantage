@@ -130,24 +130,69 @@ describe("PlanningUnresolved", () => {
     ).toBeNull();
   });
 
-  it("explains that a ledger-recorded ID is not a new unanswered question or proof of a reply", () => {
+  it("explains that a ledger-recorded ID is not a new unanswered question, hides Attach, and offers Mark resolved", async () => {
     const groups = groupsOf([]);
     const compacted: CommentOwnership = {
       path: "a.md",
       comment: { ...legacy, question_id: "OQ-C1" },
       kind: "compacted",
       reason: "id OQ-C1 is in the Decision Ledger and has no question left",
+      reading,
     };
+    const onDismiss = vi.fn().mockResolvedValue(null);
     render(
       <PlanningUnresolved
         groups={{ ...groups, compacted: [compacted] }}
+        questionsOf={questionsOf}
+        onAttach={vi.fn()}
+        onDismiss={onDismiss}
         open
         onToggle={vi.fn()}
       />,
     );
-    expect(screen.getByTestId("unresolved-compacted")).toHaveTextContent(
-      "The question ID is recorded in the Decision Ledger, not newly unanswered. Its review comment still awaits an agent reply; the ledger entry is not a delivery receipt.",
+    const section = screen.getByTestId("unresolved-compacted");
+    expect(section).toHaveTextContent(
+      /already recorded in the Decision Ledger.*wait a few seconds/i,
     );
+    expect(
+      within(section).queryByRole("button", { name: "Attach to question…" }),
+    ).toBeNull();
+    fireEvent.click(
+      within(section).getByRole("button", { name: "Mark resolved" }),
+    );
+    expect(onDismiss).toHaveBeenCalledWith(compacted);
+  });
+
+  it("offers Mark all resolved when multiple compacted comments are listed and hides Copy requests when empty", async () => {
+    const groups = groupsOf([]);
+    const c1: CommentOwnership = {
+      path: "a.md",
+      comment: { ...legacy, id: "c1", question_id: "OQ-C1" },
+      kind: "compacted",
+      reason: "id OQ-C1 is in the Decision Ledger and has no question left",
+    };
+    const c2: CommentOwnership = {
+      path: "b.md",
+      comment: { ...legacy, id: "c2", question_id: "OQ-C2" },
+      kind: "compacted",
+      reason: "id OQ-C2 is in the Decision Ledger and has no question left",
+    };
+    const onDismiss = vi.fn().mockResolvedValue(null);
+    const { rerender } = render(
+      <PlanningUnresolved
+        groups={{ ...groups, compacted: [c1, c2] }}
+        onDismiss={onDismiss}
+        open
+        onToggle={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mark all resolved" }));
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    expect(onDismiss).toHaveBeenCalledWith(c1);
+    expect(onDismiss).toHaveBeenCalledWith(c2);
+
+    rerender(<PlanningUnresolved groups={groups} open onToggle={vi.fn()} />);
+    expect(screen.queryByTestId("copy-unassigned")).toBeNull();
   });
 
   it("lists each group with the original quote, and the Compacted and Ambiguous kinds apart", () => {
