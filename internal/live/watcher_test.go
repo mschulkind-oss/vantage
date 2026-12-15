@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/mschulkind-oss/vantage/internal/config"
+	gitsvc "github.com/mschulkind-oss/vantage/internal/git"
 	"github.com/mschulkind-oss/vantage/internal/ignore"
 	"github.com/mschulkind-oss/vantage/internal/model"
 	"github.com/mschulkind-oss/vantage/internal/review"
@@ -1169,4 +1170,82 @@ func TestWatcherChangesCountsFlushedBatches(t *testing.T) {
 	w.flush([]string{"a.md"})
 	w.flush([]string{"b.md"})
 	require.Equal(t, uint64(2), w.Changes())
+}
+
+func TestWatcherActivityHandler(t *testing.T) {
+	gitsvc.ClearRecentFilesCache()
+	t.Cleanup(gitsvc.ClearRecentFilesCache)
+
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "a.md"), []byte("# a\n"), 0o644))
+	svc := gitsvc.NewService(root, gitsvc.Options{})
+	recents := func() []string {
+		var out []string
+		for _, rf := range svc.RecentsUnreported(10, nil, true, true) {
+			out = append(out, rf.Path)
+		}
+		return out
+	}
+	require.Equal(t, []string{"a.md"}, recents())
+
+	m := NewManager(quietLogger(), nil)
+	w, err := NewWatcher(root, "repoX", m, nil, false, quietLogger())
+	require.NoError(t, err)
+
+	// A nil handler is a safe no-op.
+	w.flush([]string{"a.md"})
+	require.Equal(t, uint64(1), w.Changes())
+
+	type call struct {
+		repo    string
+		changes uint64
+		recents []string
+		current uint64
+	}
+	var calls []call
+	w.SetActivityHandler(func(repo string, changes uint64) {
+		// Calling w.Changes() here also verifies w.mu is not held.
+		calls = append(calls, call{
+			repo:    repo,
+			changes: changes,
+			recents: recents(),
+			current: w.Changes(),
+		})
+	})
+
+	// Empty and .vantage.toml-only flushes do not invoke the handler.
+	w.flush(nil)
+	require.Empty(t, calls)
+	w.flush([]string{".vantage.toml"})
+	require.Empty(t, calls)
+	require.Equal(t, uint64(2), w.Changes())
+
+	// Markdown write: cache is cleared before the handler runs.
+	require.NoError(t, os.WriteFile(filepath.Join(root, "b.md"), []byte("# b\n"), 0o644))
+	w.flush([]string{"b.md"})
+	require.Len(t, calls, 1)
+	require.Equal(t, "repoX", calls[0].repo)
+	require.Equal(t, uint64(3), calls[0].changes)
+	require.Equal(t, uint64(3), calls[0].current)
+	require.ElementsMatch(t, []string{"a.md", "b.md"}, calls[0].recents)
+
+	// Removed directory: invokes handler with monotonic change count.
+	w.flush([]string{"docs/"})
+	require.Len(t, calls, 2)
+	require.Equal(t, "repoX", calls[1].repo)
+	require.Equal(t, uint64(4), calls[1].changes)
+	require.Equal(t, uint64(4), calls[1].current)
+
+	// .git state change: invokes handler with monotonic change count.
+	w.flush([]string{".git/HEAD"})
+	require.Len(t, calls, 3)
+	require.Equal(t, "repoX", calls[2].repo)
+	require.Equal(t, uint64(5), calls[2].changes)
+	require.Equal(t, uint64(5), calls[2].current)
+
+	// Resetting to nil is a safe no-op.
+	w.SetActivityHandler(nil)
+	w.flush([]string{"c.md"})
+	require.Len(t, calls, 3)
+	require.Equal(t, uint64(6), w.Changes())
 }

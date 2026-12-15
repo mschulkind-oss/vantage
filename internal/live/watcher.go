@@ -162,6 +162,10 @@ type Watcher struct {
 	// onDegraded, when set, hears every watch the system's watch limit
 	// refused; see [Watcher.SetDegradedHandler].
 	onDegraded func(model.Degradation)
+	// onActivity, when set, hears every activity-relevant flush (Markdown,
+	// removed directories, or .git state) after the recent-files cache is
+	// cleared; see [Watcher.SetActivityHandler].
+	onActivity func(repo string, changes uint64)
 	// watchLimit, when positive, caps how many watches this watcher registers;
 	// see [Watcher.SetWatchLimit]. watched counts the ones it has.
 	watchLimit int
@@ -338,6 +342,16 @@ func (w *Watcher) SetDegradedHandler(fn func(model.Degradation)) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.onDegraded = fn
+}
+
+// SetActivityHandler registers fn to hear every activity-relevant flush
+// (Markdown writes, removed directories, or .git state changes) after the
+// watcher advances its change count and clears the repository's recent-files
+// cache. Call it before Start.
+func (w *Watcher) SetActivityHandler(fn func(repo string, changes uint64)) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.onActivity = fn
 }
 
 // SetWatchLimit caps the watches this watcher registers at n (0, the default,
@@ -756,7 +770,7 @@ func (w *Watcher) flush(batch []string) {
 	if len(batch) == 0 {
 		return
 	}
-	w.noteChange()
+	changes := w.noteChange()
 	paths, removedDirs := splitBatch(batch)
 
 	// Every cache below is shared by all the repositories a daemon serves,
@@ -791,6 +805,12 @@ func (w *Watcher) flush(batch []string) {
 	if hasGitState || hasMarkdown {
 		gitsvc.ClearRecentFilesCacheOf(w.root)
 		w.logger.Debug("cleared this repository's recent-files cache", "git_state", hasGitState, "paths", len(paths), "removed_dirs", len(removedDirs))
+		w.mu.Lock()
+		fn := w.onActivity
+		w.mu.Unlock()
+		if fn != nil {
+			fn(w.repoName, changes)
+		}
 	}
 
 	msg := filesChangedMessage{Type: "files_changed", Paths: paths, RemovedDirs: removedDirs}
@@ -833,11 +853,13 @@ func (w *Watcher) Stats() perf.WatcherStats {
 	}
 }
 
-// noteChange records one flushed change batch.
-func (w *Watcher) noteChange() {
+// noteChange records one flushed change batch and returns the updated count.
+func (w *Watcher) noteChange() uint64 {
 	w.mu.Lock()
 	w.changes++
+	changes := w.changes
 	w.mu.Unlock()
+	return changes
 }
 
 // removedDirSuffix marks a removed directory in the coalescer's batch, whose
