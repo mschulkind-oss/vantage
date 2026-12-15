@@ -302,12 +302,21 @@ describe("parseArgs", () => {
       kind: "init",
       options: { format: "skill" },
     });
+    expect(parseArgs(["init", "--write"])).toEqual({
+      kind: "init",
+      options: { format: "agents-md", write: true },
+    });
+    expect(parseArgs(["init", "--format", "skill", "--write"])).toEqual({
+      kind: "init",
+      options: { format: "skill", write: true },
+    });
   });
 
   it.each([
     [["init", "--format", "json"]],
     [["init", "--format"]],
     [["init", "--format="]],
+    [["init", "--write=true"]],
     [["init", "--unknown"]],
     [["init", "extra"]],
     [["init", "--", "extra"]],
@@ -553,6 +562,7 @@ describe("run", () => {
     expect(io.stdout).toContain("vantage-check init ");
     expect(io.stdout).toContain("Options for init:");
     expect(io.stdout).toContain("--format agents-md|skill");
+    expect(io.stdout).toContain("--write");
   });
 
   it("prints usage to stderr and exits 2 on invalid init --format", async () => {

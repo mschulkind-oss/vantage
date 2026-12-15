@@ -118,6 +118,10 @@ ${REQUEST_SECTION_LIST}
 
 Options for init:
   --format agents-md|skill           snippet format (default: agents-md)
+  --write                            write the snippet to AGENTS.md or
+                                     .agents/skills/vantage-markdown/SKILL.md
+                                     instead of stdout (refuses if already
+                                     present)
 
 A command's name is not a path: to check a file or directory called index,
 write ./index.

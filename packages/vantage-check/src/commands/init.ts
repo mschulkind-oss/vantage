@@ -1,10 +1,24 @@
-import { EXIT_OK } from "../exit.js";
+import { randomBytes } from "node:crypto";
+import {
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { EXIT_ENVIRONMENT, EXIT_OK, EXIT_USAGE } from "../exit.js";
 import type { Io } from "../io.js";
 
 export type InitFormat = "agents-md" | "skill";
 
 export interface InitOptions {
   format: InitFormat;
+  write?: boolean;
+}
+
+export interface InitFsOps {
+  renameSync?: (oldPath: string, newPath: string) => void;
 }
 
 const POINTER_BODY = [
@@ -39,13 +53,98 @@ export function buildInitTemplate(format: InitFormat): string {
   ].join("\n");
 }
 
+const SKILL_TARGET_PATH = ".agents/skills/vantage-markdown/SKILL.md";
+
+function targetRelativePath(format: InitFormat): string {
+  return format === "agents-md" ? "AGENTS.md" : SKILL_TARGET_PATH;
+}
+
+function hasVantageStanza(existing: string, format: InitFormat): boolean {
+  if (existing.includes(POINTER_BODY)) return true;
+  return format === "agents-md"
+    ? /^## Vantage Markdown\b/m.test(existing)
+    : /^# Vantage Markdown\b/m.test(existing);
+}
+
+function codeOf(error: unknown): string | undefined {
+  return (error as NodeJS.ErrnoException | undefined)?.code;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
- * Print the requested pointer snippet to stdout and exit 0.
- *
- * Reads nothing from disk, writes nothing to disk, and requires no network or
- * running server.
+ * Print the requested pointer snippet to stdout and exit 0, or with `--write`
+ * write it atomically to `AGENTS.md` or `.agents/skills/vantage-markdown/SKILL.md`.
  */
-export function initCommand(options: InitOptions, io: Io): number {
-  io.out(buildInitTemplate(options.format));
+export function initCommand(
+  options: InitOptions,
+  io: Io,
+  ops?: InitFsOps,
+): number {
+  const snippet = buildInitTemplate(options.format);
+  if (!options.write) {
+    io.out(snippet);
+    return EXIT_OK;
+  }
+
+  const targetRel = targetRelativePath(options.format);
+  const targetPath = resolve(io.cwd, targetRel);
+
+  let existing: string | undefined;
+  try {
+    existing = readFileSync(targetPath, "utf8");
+  } catch (error) {
+    if (codeOf(error) !== "ENOENT") {
+      io.err(`vantage-check: cannot read ${targetRel}: ${messageOf(error)}\n`);
+      return EXIT_ENVIRONMENT;
+    }
+  }
+
+  if (existing !== undefined && hasVantageStanza(existing, options.format)) {
+    io.err(
+      `vantage-check: ${targetRel} already contains the Vantage pointer stanza\n`,
+    );
+    return EXIT_USAGE;
+  }
+
+  const nextContent =
+    existing === undefined || existing.length === 0
+      ? snippet
+      : existing.replace(/\n*$/, "\n\n") + snippet;
+
+  const targetDir = dirname(targetPath);
+  if (options.format === "skill") {
+    try {
+      mkdirSync(targetDir, { recursive: true });
+    } catch (error) {
+      io.err(
+        `vantage-check: cannot create ${dirname(targetRel)}: ${messageOf(error)}\n`,
+      );
+      return EXIT_ENVIRONMENT;
+    }
+  }
+
+  const tempPath = join(
+    targetDir,
+    `.${basename(targetPath)}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`,
+  );
+  const rename = ops?.renameSync ?? renameSync;
+
+  try {
+    writeFileSync(tempPath, nextContent, { encoding: "utf8", flag: "wx" });
+    rename(tempPath, targetPath);
+  } catch (error) {
+    try {
+      unlinkSync(tempPath);
+    } catch {
+      // Temp file may not exist if writeFileSync failed (e.g. unwritable dir).
+    }
+    io.err(`vantage-check: cannot write ${targetRel}: ${messageOf(error)}\n`);
+    return EXIT_ENVIRONMENT;
+  }
+
+  io.out(`Wrote ${targetRel}\n`);
   return EXIT_OK;
 }

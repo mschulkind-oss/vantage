@@ -378,6 +378,15 @@ function parseInit(argv: string[]): Invocation {
         options.format = value;
         break;
       }
+      case "--write":
+        if (inlineValue !== undefined) {
+          return {
+            kind: "usage-error",
+            message: "--write takes no value",
+          };
+        }
+        options.write = true;
+        break;
       default:
         return {
           kind: "usage-error",
