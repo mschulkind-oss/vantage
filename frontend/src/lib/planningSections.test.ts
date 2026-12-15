@@ -6,6 +6,7 @@
  * These are the derivations the page, `vantage-check index` and the checker's
  * planning rules all share, so what is proved here is what all three show.
  */
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
   PLANNING_NOTICES,
@@ -773,6 +774,23 @@ describe("the notices", () => {
   it("say how to declare stages, and that nothing needs you", () => {
     expect(PLANNING_NOTICES.noStages).toContain("[planning.stages]");
     expect(PLANNING_NOTICES.nothingNeedsYou).toBe("Nothing needs you.");
+  });
+
+  it("initialize without circular ESM ReferenceError when imported directly in Node", () => {
+    const filterTextUrl = new URL(
+      "../../perf/planning/filterText.ts",
+      import.meta.url,
+    ).href;
+    const run = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `const { appliedBy } = await import(${JSON.stringify(filterTextUrl)}); if (appliedBy("is:open") !== "is:open") process.exit(1);`,
+      ],
+      { encoding: "utf8" },
+    );
+    expect(run.status, run.stderr).toBe(0);
   });
 
   it("say how many files there are and to narrow include (§16)", () => {

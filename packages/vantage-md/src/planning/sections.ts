@@ -26,7 +26,7 @@ import type {
   PlanningNothingMatches,
 } from "./filter.js";
 import { PLANNING_FILTER_LIMITS } from "./filterLimits.js";
-import { PLANNING_SECTION_TITLES, codeSpan } from "./guide.js";
+import { PLANNING_SECTION_TITLES, codeSpan } from "./sectionGuide.js";
 import { findDocument, type PlanningIndex } from "./model.js";
 import type {
   BlockedOn,
