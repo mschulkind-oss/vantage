@@ -231,6 +231,13 @@ type CommentAnchor struct {
 	SelectionLength int    `json:"selection_length"`
 }
 
+// Reply outcomes for CommentReaction.Outcome.
+const (
+	OutcomeRecorded      = "recorded"
+	OutcomeClarification = "clarification"
+	OutcomeDeferred      = "deferred"
+)
+
 // CommentReaction records an action taken in response to a comment, by either
 // the agent (an inbox delivery) or the reviewer. Actor is "agent" or
 // "reviewer"; Kind is one of "addressed", "wont_fix", "needs_clarification",
@@ -270,6 +277,9 @@ type CommentReaction struct {
 	// in from the comment's current version on receipt, because the agent may
 	// have answered a stale clipboard. Absent means coverage unknown.
 	RootTextVersion string `json:"root_text_version,omitempty"`
+	// Outcome is the optional reply outcome recorded by an agent delivery:
+	// "recorded", "clarification", or "deferred". Absent means legacy/unspecified.
+	Outcome string `json:"outcome,omitempty"`
 }
 
 // QuestionEvidence is what the client's shared scan knew when it bound a

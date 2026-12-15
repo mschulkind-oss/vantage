@@ -39,6 +39,9 @@ type ResponseEntry struct {
 	// RootVersion is the root_text_version the delivery echoed, "" when it
 	// named none (coverage unknown).
 	RootVersion string
+	// Outcome is the optional reply outcome ("recorded", "clarification",
+	// "deferred"), or "" when absent.
+	Outcome string
 }
 
 // RoundUnknown marks a delivery that carries no round. Reactions recorded from
@@ -502,6 +505,7 @@ func (s *Store) ApplyResponses(filePath, repo string, entries []ResponseEntry, d
 	applied := 0
 	now := nowSeconds()
 	for _, e := range entries {
+		e.Outcome = normalizeOutcome(e.Outcome, "path", filePath, "short_id", e.ShortID)
 		if _, dup := inBatch[e]; dup {
 			continue
 		}
@@ -535,7 +539,7 @@ func (s *Store) ApplyResponses(filePath, repo string, entries []ResponseEntry, d
 		// Checked against the live reaction list, not a snapshot: two entries in
 		// one batch that carry fresh nonces but repeat the same answer are the
 		// same redelivery, and the first one's reaction must dedup the second.
-		if hasAgentAnswer(comment, answersRound, e.Summary) {
+		if hasAgentAnswer(comment, answersRound, e.Summary, e.Outcome) {
 			continue
 		}
 		comment.Reactions = append(comment.Reactions, model.CommentReaction{
@@ -548,6 +552,7 @@ func (s *Store) ApplyResponses(filePath, repo string, entries []ResponseEntry, d
 			AnswersRound: answersRound,
 
 			RootTextVersion: e.RootVersion,
+			Outcome:         e.Outcome,
 		})
 		applied++
 		if e.Nonce != "" {
@@ -578,24 +583,39 @@ func (s *Store) ApplyResponses(filePath, repo string, entries []ResponseEntry, d
 }
 
 // hasAgentAnswer reports whether the comment already carries an agent reaction
-// answering round with summary — the content dedup key documented on
-// [Store.ApplyResponses]. round is nil for a delivery that named none and
-// matches only other round-less reactions; reviewer reactions never match,
-// since a reviewer echoing the agent's wording is a different turn, not a
-// redelivery. Summaries compare whitespace-trimmed, so a re-emitted line that
+// answering round with summary and normalized outcome — the content dedup key
+// documented on [Store.ApplyResponses]. round is nil for a delivery that named
+// none and matches only other round-less reactions; reviewer reactions never
+// match, since a reviewer echoing the agent's wording is a different turn, not
+// a redelivery. Summaries compare whitespace-trimmed, so a re-emitted line that
 // differs only in padding is still recognized as the same answer.
-func hasAgentAnswer(c *model.ReviewComment, round *int, summary string) bool {
+func hasAgentAnswer(c *model.ReviewComment, round *int, summary, outcome string) bool {
 	want := strings.TrimSpace(summary)
 	for i := range c.Reactions {
 		r := &c.Reactions[i]
 		if r.Actor != "agent" || !sameRound(r.AnswersRound, round) {
 			continue
 		}
-		if strings.TrimSpace(r.Summary) == want {
+		if strings.TrimSpace(r.Summary) == want && r.Outcome == outcome {
 			return true
 		}
 	}
 	return false
+}
+
+// normalizeOutcome validates an optional reply outcome. Empty string
+// normalizes silently to absent (""); valid wire tokens ("recorded",
+// "clarification", "deferred") pass through unchanged; any other non-empty
+// value logs via slog.Warn and normalizes to absent.
+func normalizeOutcome(raw string, logAttrs ...any) string {
+	switch raw {
+	case "", model.OutcomeRecorded, model.OutcomeClarification, model.OutcomeDeferred:
+		return raw
+	default:
+		attrs := append([]any{"outcome", raw}, logAttrs...)
+		slog.Warn("review: unrecognized reply outcome; normalized to absent", attrs...)
+		return ""
+	}
 }
 
 // sameRound compares two optional rounds. Both absent matches — two deliveries

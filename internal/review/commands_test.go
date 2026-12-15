@@ -2,6 +2,7 @@ package review
 
 import (
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -742,4 +743,105 @@ func TestMoveCarriesDeletedIDs(t *testing.T) {
 	got, err := s.Get("c.md", "")
 	require.NoError(t, err)
 	require.ElementsMatch(t, []string{"gone1", "gone2"}, got.DeletedIDs)
+}
+
+func TestApplyResponsesOutcomeValidationAndUnboundPersistence(t *testing.T) {
+	rec := captureSlog(t)
+	s := NewStore(t.TempDir())
+	seedForResponses(t, s)
+	c2 := anchoredComment("ef567890", "sibling unbound", 5)
+	_, err := s.AddComment("a.md", "", c2, cmdDoc)
+	require.NoError(t, err)
+
+	entries := []ResponseEntry{
+		{ShortID: "abcd", Summary: "recorded", Nonce: "n1", Round: 0, Outcome: model.OutcomeRecorded},
+		{ShortID: "abcd", Summary: "clarify", Nonce: "n2", Round: 0, Outcome: model.OutcomeClarification},
+		{ShortID: "abcd", Summary: "defer", Nonce: "n3", Round: 0, Outcome: model.OutcomeDeferred},
+		{ShortID: "abcd", Summary: "empty", Nonce: "n4", Round: 0, Outcome: ""},
+		{ShortID: "abcd", Summary: "unknown", Nonce: "n5", Round: 0, Outcome: "bogus"},
+		{ShortID: "ef56", Summary: "sibling", Nonce: "n6", Round: 0, Outcome: model.OutcomeRecorded},
+	}
+
+	data, applied, err := s.ApplyResponses("a.md", "", entries, cmdDoc)
+	require.NoError(t, err)
+	require.Equal(t, 6, applied)
+	require.True(t, rec.hasRecord(slog.LevelWarn, "outcome"),
+		"unknown non-empty outcome must log via slog.Warn")
+
+	require.Len(t, data.Comments[0].Reactions, 5)
+	require.Equal(t, model.OutcomeRecorded, data.Comments[0].Reactions[0].Outcome)
+	require.Equal(t, model.OutcomeClarification, data.Comments[0].Reactions[1].Outcome)
+	require.Equal(t, model.OutcomeDeferred, data.Comments[0].Reactions[2].Outcome)
+	require.Equal(t, "", data.Comments[0].Reactions[3].Outcome)
+	require.Equal(t, "", data.Comments[0].Reactions[4].Outcome)
+
+	// Unbound comment persists the valid outcome without fabricating question_id.
+	require.Equal(t, "", data.Comments[1].QuestionID)
+	require.Len(t, data.Comments[1].Reactions, 1)
+	require.Equal(t, model.OutcomeRecorded, data.Comments[1].Reactions[0].Outcome)
+}
+
+func TestApplyResponsesOutcomeContentDedupAndNonceRetries(t *testing.T) {
+	cases := []struct {
+		name    string
+		batches [][]ResponseEntry
+		applied []int
+	}{
+		{
+			name: "changing outcome on same round and summary lands",
+			batches: [][]ResponseEntry{
+				{{ShortID: "abcd", Summary: "Working on it", Nonce: "n1", Round: 1, Outcome: model.OutcomeDeferred}},
+				{{ShortID: "abcd", Summary: "Working on it", Nonce: "n2", Round: 1, Outcome: model.OutcomeRecorded}},
+			},
+			applied: []int{1, 1},
+		},
+		{
+			name: "identical outcome on same round and summary is deduped",
+			batches: [][]ResponseEntry{
+				{{ShortID: "abcd", Summary: "Working on it", Nonce: "n1", Round: 1, Outcome: model.OutcomeRecorded}},
+				{{ShortID: "abcd", Summary: "Working on it", Nonce: "n2", Round: 1, Outcome: model.OutcomeRecorded}},
+			},
+			applied: []int{1, 0},
+		},
+		{
+			name: "unknown outcome normalized to absent dedups against absent outcome",
+			batches: [][]ResponseEntry{
+				{{ShortID: "abcd", Summary: "Fixed it", Nonce: "n1", Round: 1, Outcome: ""}},
+				{{ShortID: "abcd", Summary: "Fixed it", Nonce: "n2", Round: 1, Outcome: "invalid"}},
+			},
+			applied: []int{1, 0},
+		},
+		{
+			name: "absent outcome supersedes earlier deferred on same round and summary",
+			batches: [][]ResponseEntry{
+				{{ShortID: "abcd", Summary: "Wait", Nonce: "n1", Round: 1, Outcome: model.OutcomeDeferred}},
+				{{ShortID: "abcd", Summary: "Wait", Nonce: "n2", Round: 1, Outcome: ""}},
+			},
+			applied: []int{1, 1},
+		},
+		{
+			name: "nonce retry is still a no-op even when outcome differs",
+			batches: [][]ResponseEntry{
+				{{ShortID: "abcd", Summary: "Wait", Nonce: "n1", Round: 1, Outcome: model.OutcomeDeferred}},
+				{{ShortID: "abcd", Summary: "Wait", Nonce: "n1", Round: 1, Outcome: model.OutcomeRecorded}},
+			},
+			applied: []int{1, 0},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewStore(t.TempDir())
+			seedForResponses(t, s)
+
+			total := 0
+			for i, batch := range tc.batches {
+				data, applied, err := s.ApplyResponses("a.md", "", batch, cmdDoc)
+				require.NoError(t, err)
+				require.Equalf(t, tc.applied[i], applied, "batch %d applied count", i)
+				total += tc.applied[i]
+				require.Len(t, data.Comments[0].Reactions, total)
+			}
+		})
+	}
 }

@@ -225,6 +225,34 @@ func TestCommentReactionKeys(t *testing.T) {
 	}, keySet(t, r))
 }
 
+func TestCommentReactionOutcomeRoundTrip(t *testing.T) {
+	// Absent outcome is omitted from JSON (omitempty).
+	absent := CommentReaction{
+		Actor:     "agent",
+		Kind:      "addressed",
+		Summary:   "done",
+		Timestamp: 1717000000,
+	}
+	require.False(t, keySet(t, absent)["outcome"], "empty outcome must be omitted")
+
+	for _, outcome := range []string{OutcomeRecorded, OutcomeClarification, OutcomeDeferred} {
+		in := CommentReaction{
+			Actor:     "agent",
+			Kind:      "addressed",
+			Summary:   "done",
+			Timestamp: 1717000000,
+			Outcome:   outcome,
+		}
+		require.Equal(t, `"`+outcome+`"`, rawField(t, in, "outcome"))
+
+		b, err := json.Marshal(in)
+		require.NoError(t, err)
+		var out CommentReaction
+		require.NoError(t, json.Unmarshal(b, &out))
+		require.Equal(t, in, out)
+	}
+}
+
 func TestCommentAnchorKeys(t *testing.T) {
 	a := CommentAnchor{SourceLine: 3, BlockTextHash: "d58b3fa7", SelectionOffset: 0, SelectionLength: 0}
 	require.Equal(t, map[string]bool{

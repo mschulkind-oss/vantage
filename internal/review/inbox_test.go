@@ -495,3 +495,96 @@ func TestConsumeInboxWithoutRoundRecordsNone(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, data.Comments[0].Reactions[0].AnswersRound)
 }
+
+func TestConsumeInboxValidOutcomesAndOmittedEmpty(t *testing.T) {
+	rec := captureSlog(t)
+	root := t.TempDir()
+	s := NewStore(t.TempDir())
+	seedDocWithComment(t, s, root, "a.md", "c1a2b3c4deadbeef", cmdDoc, 3)
+
+	writeInboxFile(t, root, "a.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"recorded one","outcome":"recorded","nonce":"n1"}`+"\n"+
+			`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"clarify one","outcome":"clarification","nonce":"n2"}`+"\n"+
+			`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"defer one","outcome":"deferred","nonce":"n3"}`+"\n"+
+			`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"empty one","outcome":"","nonce":"n4"}`+"\n"+
+			`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"omitted one","nonce":"n5"}`+"\n")
+
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+	require.False(t, rec.hasRecord(slog.LevelWarn, "outcome"),
+		"omitted or empty outcome must normalize silently without warning")
+
+	data, err := s.Get("a.md", "")
+	require.NoError(t, err)
+	require.Len(t, data.Comments[0].Reactions, 5)
+	require.Equal(t, "recorded", data.Comments[0].Reactions[0].Outcome)
+	require.Equal(t, "clarification", data.Comments[0].Reactions[1].Outcome)
+	require.Equal(t, "deferred", data.Comments[0].Reactions[2].Outcome)
+	require.Equal(t, "", data.Comments[0].Reactions[3].Outcome)
+	require.Equal(t, "", data.Comments[0].Reactions[4].Outcome)
+}
+
+func TestConsumeInboxUnknownOutcomeWarnsAndNormalizesToAbsent(t *testing.T) {
+	rec := captureSlog(t)
+	root := t.TempDir()
+	s := NewStore(t.TempDir())
+	seedDocWithComment(t, s, root, "a.md", "c1a2b3c4deadbeef", cmdDoc, 3)
+	_, err := s.AddComment("a.md", "", anchoredComment("d5e6f7a8deadbeef", "sibling comment", 5), cmdDoc)
+	require.NoError(t, err)
+
+	writeInboxFile(t, root, "a.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"bad outcome","outcome":"invented","nonce":"n1"}`+"\n"+
+			`{"path":"a.md","id":"d5e6f7a8","round":0,"summary":"good sibling","outcome":"recorded","nonce":"n2"}`+"\n")
+
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+	require.True(t, rec.hasRecord(slog.LevelWarn, "outcome"),
+		"unknown non-empty outcome must log via slog.Warn")
+
+	data, err := s.Get("a.md", "")
+	require.NoError(t, err)
+	require.Len(t, data.Comments[0].Reactions, 1)
+	require.Equal(t, "", data.Comments[0].Reactions[0].Outcome, "unknown outcome normalizes to absent")
+	require.Len(t, data.Comments[1].Reactions, 1, "sibling entry in the same batch must still land")
+	require.Equal(t, "recorded", data.Comments[1].Reactions[0].Outcome)
+}
+
+func TestConsumeInboxOutcomeChangeAndRetries(t *testing.T) {
+	root := t.TempDir()
+	s := NewStore(t.TempDir())
+	seedDocWithComment(t, s, root, "a.md", "c1a2b3c4deadbeef", cmdDoc, 3)
+
+	// Initial deferred delivery.
+	writeInboxFile(t, root, "1.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"Wait on X","outcome":"deferred","nonce":"n1"}`+"\n")
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+
+	// Nonce retry is a no-op.
+	writeInboxFile(t, root, "2.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"Wait on X","outcome":"deferred","nonce":"n1"}`+"\n")
+	require.Empty(t, s.ConsumeInbox(root, ""))
+
+	// Same round, summary, and outcome with a fresh nonce is content-deduped.
+	writeInboxFile(t, root, "3.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"Wait on X","outcome":"deferred","nonce":"n2"}`+"\n")
+	require.Empty(t, s.ConsumeInbox(root, ""))
+
+	// Changing outcome from deferred to recorded on the same round and summary lands.
+	writeInboxFile(t, root, "4.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"Wait on X","outcome":"recorded","nonce":"n3"}`+"\n")
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+
+	// Keyless deliveries with different outcomes also do not collide on synthesized nonce.
+	writeInboxFile(t, root, "5.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"Keyless","outcome":"deferred"}`+"\n")
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+	writeInboxFile(t, root, "6.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":0,"summary":"Keyless","outcome":"recorded"}`+"\n")
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+
+	data, err := s.Get("a.md", "")
+	require.NoError(t, err)
+	require.Len(t, data.Comments[0].Reactions, 4)
+	require.Equal(t, "deferred", data.Comments[0].Reactions[0].Outcome)
+	require.Equal(t, "recorded", data.Comments[0].Reactions[1].Outcome)
+	require.Equal(t, "deferred", data.Comments[0].Reactions[2].Outcome)
+	require.Equal(t, "recorded", data.Comments[0].Reactions[3].Outcome)
+}

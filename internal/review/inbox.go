@@ -93,6 +93,9 @@ type inboxLine struct {
 	// RootTextVersion is the comment's root_text_version as the agent read it
 	// in the payload; absent when the agent did not echo one.
 	RootTextVersion string `json:"root_text_version"`
+	// Outcome is the optional reply outcome: "recorded", "clarification",
+	// or "deferred".
+	Outcome string `json:"outcome"`
 }
 
 // ConsumeInbox drains every delivery file under root's inbox and returns the
@@ -232,13 +235,15 @@ func (s *Store) consumeInboxFile(root, repo, name string) []string {
 		if l.Round != nil {
 			round = *l.Round
 		}
+		outcome := normalizeOutcome(l.Outcome, "file", name, "line", i+1, "id", l.ID, "doc", l.Path)
 		byDoc[l.Path] = append(byDoc[l.Path], ResponseEntry{
 			ShortID: shortID,
 			Summary: l.Summary,
-			Nonce:   deliveryNonce(l.Nonce, l.Path, shortID, l.Summary),
+			Nonce:   deliveryNonce(l.Nonce, l.Path, shortID, l.Summary, outcome),
 			Round:   round,
 
 			RootVersion: l.RootTextVersion,
+			Outcome:     outcome,
 		})
 	}
 
@@ -286,11 +291,15 @@ func (s *Store) consumeInboxFile(root, repo, name string) []string {
 // keyless deliveries therefore collapse into one; they already do within a
 // single batch, and only lines that ignored the documented nonce rule are
 // affected at all.
-func deliveryNonce(nonce, path, shortID, summary string) string {
+func deliveryNonce(nonce, path, shortID, summary, outcome string) string {
 	if nonce != "" {
 		return nonce
 	}
-	sum := sha256.Sum256([]byte(path + "\x00" + shortID + "\x00" + summary))
+	payload := path + "\x00" + shortID + "\x00" + summary
+	if outcome != "" {
+		payload += "\x00" + outcome
+	}
+	sum := sha256.Sum256([]byte(payload))
 	return "auto-" + hex.EncodeToString(sum[:])
 }
 
