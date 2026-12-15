@@ -7,14 +7,14 @@ next: "Rule OQ-PM2, then run the idle-machine verification pass and close each m
 tags: [planning, performance, measurement]
 summary: "Every scale target of the planning index was run against 46c4091 on 2026-10-01. Held document first renders are excluded from D6 (designer decision, subject to owner overturn), leaving one policy ruling (OQ-PM2) on this repository's D2/D4/D9 column and an idle-machine run for D3's cold slope, D6's post-p tasks, and T2 at page size 50."
 design-audit:
-  content-sha256: "f67f5d4dcf02cac1c85a96e62d9d68d93c6d72ad5b884bc062b12aa0fe5ce97c"
+  content-sha256: "e2374a7ee0666bb451fa2ff5ee6a93894dac075941e1dd18b7f773316d9e5bd6"
   open-oqs:
     - OQ-PM2
 ---
 
 # Measuring the planning index at scale
 
-**Status:** 2026-12-13. Audited against `c4c617fe` ([OQ-PM1](#decision-ledger)
+**Status:** 2026-12-15. Audited against `fd525893` ([OQ-PM1](#decision-ledger)
 settled as a designer decision, subject to owner overturn; [OQ-PM2](#OQ-PM2)
 open). Measurements on record were taken 2026-10-01 against `46c4091` in
 [§18 of the planning reference](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured).
@@ -111,25 +111,28 @@ runs each, non-overlapping ranges), while its D2 gap (122 / 110 / 106 against
 
 Since 2026-10-01, two things have moved on `main`:
 
-1. **This repository's size moves as designs open and graduate:** running
-   `vantage-check index --format json` on 2026-12-13 at `c4c617fe` reported
-   **31 planning documents** (`.index.documents | length`) and
-   **58 candidates** (`.index.candidateCount`) — after reaching 33 planning
-   documents and 60 candidates at `086be5e6` on 2026-12-12 before three design
-   docs graduated — up from 19 planning documents and 47 candidates on
-   2026-10-01. Unlike the pinned scale fixture, "this repository" is a moving
-   input.
-2. **The planning page layout and filter changed** — first to the to-do list
-   design (`f9bbf14b`, 2026-10-09), replacing pages and the character budget
-   with a configurable page size (10–50) and folded groups and adding typing
-   targets T1–T4 to
+1. **This repository's size moves as designs open, graduate, and retire:**
+   running `vantage-check index --format json` on 2026-12-15 at `fd525893`
+   reported **29 planning documents** (`.index.documents | length`) and
+   **56 candidates** (`.index.candidateCount`) — down from 33 / 60 at
+   `086be5e6` on 2026-12-12 and 31 / 58 at `c4c617fe` on 2026-12-13 after
+   designs graduated (`14424fc8`, `0ee6fd5e`) or retired (`90ab57fa`), and up
+   from 19 planning documents and 47 candidates on 2026-10-01. Unlike the pinned
+   scale fixture, "this repository" is a moving input.
+2. **The planning page layout, filter, and question-state model changed** —
+   first to the to-do list design (`f9bbf14b`, 2026-10-09), replacing pages and
+   the character budget with a configurable page size (10–50) and folded groups
+   and adding typing targets T1–T4 to
    [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
    (leaving page size 50 on a quiet machine unmeasured for T2 at 60 documents),
-   and then with the `section:` filter term (`9487117b`), roadmap-first Overview
-   / By-stage mode (`e37f5d48`), milestone-grouped *Needs you* with live
-   progress and section focus (`d31332f8`), and headline selection anchoring
-   (`f0db2061`). The idle-machine verification pass will measure this current
-   build.
+   then with the `section:` filter term (`9487117b`, extended to resolve
+   roadmap section headings in `fd525893`), roadmap-first Overview / By-stage
+   mode (`e37f5d48`), milestone-grouped *Needs you* with live progress and
+   section focus (`d31332f8`), headline selection anchoring (`f0db2061`), and
+   question-state lifecycle updates (`2eb1e596`..`75616b6f`: painted-card
+   revision and comment-count labels, ambiguous/duplicate-id/removed-questions
+   groups, and offline-pill scan-failure counts). The idle-machine verification
+   pass will measure this current build.
 
 ## What is left
 
@@ -186,8 +189,9 @@ Since 2026-10-01, two things have moved on `main`:
    speed, card render time, and memory growth). Two things make this
    repository's column noisy: even the earlier baseline build failed two of
    those three targets, and this repository's doc count keeps changing as we
-   add and graduate designs (19 docs when the numbers were set, now 31). We
-   need to decide how to treat this repository's own column going forward.
+   add and graduate designs (19 docs when the numbers were set, peaking at 33
+   and now 29). We need to decide how to treat this repository's own column
+   going forward.
 
    - **A — Re-baseline this repository's numbers.** Measure a fresh baseline on
      an idle machine with headroom, and only treat regressions above that new
