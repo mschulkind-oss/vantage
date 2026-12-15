@@ -57,13 +57,18 @@ export interface AttributedTask {
   window: "build" | "page" | "typing" | "after";
   /**
    * Whether planning code ran it. In `page`, every task: the planning page's
-   * render, from the frame's commit to the sections'. In `build`, a task that
-   * handled the scan worker's messages (`Worker.onmessage`), which is where the
-   * index is assembled, with whatever React renders from it in the same task;
-   * or any task when the scan ran on the main thread (the inline client). A
-   * document's own rendering overlapping the build is listed, and not counted.
+   * render, from the frame's commit to the sections'. In `build`, any task
+   * when the scan ran on the main thread (the inline client), or a task that
+   * handled the scan worker's messages (`Worker.onmessage`) unless it was the
+   * held document's own first render (`heldRender`).
    */
   planning: boolean;
+  /**
+   * True when a `build`-window `Worker.onmessage` task released the hold and
+   * performed the held document's first render (`documentCommitted` fell in
+   * that task), so it is reported separately from planning code (`planning`).
+   */
+  heldRender: boolean;
   /** Ms after the window opened; negative when it began before. */
   at: number;
   duration: number;
@@ -218,14 +223,22 @@ function attribute(
         fn: s.fn,
         duration: round(s.duration),
       }));
+    const fromWorker = scripts.some((s) => s.invoker.startsWith("Worker."));
+    const docCommitted = state.documentCommitted;
+    const heldRender =
+      window.name === "build" &&
+      !inlineClient &&
+      fromWorker &&
+      docCommitted !== null &&
+      docCommitted >= task.start - 1 &&
+      docCommitted <= end + 5;
     const planning =
-      window.name !== "build" ||
-      inlineClient ||
-      scripts.some((s) => s.invoker.startsWith("Worker."));
+      window.name !== "build" || inlineClient || (fromWorker && !heldRender);
     return [
       {
         window: window.name,
         planning,
+        heldRender,
         at: round(task.start - window.start),
         duration: round(task.duration),
         scripts,

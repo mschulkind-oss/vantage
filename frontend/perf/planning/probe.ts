@@ -113,6 +113,12 @@ export interface ProbeState {
   cards: number | null;
   /** When a document's header and content first painted in this session. */
   documentPainted: number | null;
+  /**
+   * When a document's header and rendered Markdown first committed to the DOM
+   * in this session: the end of the hold's first render, used to separate a
+   * held document's first render from planning code in `build` long tasks.
+   */
+  documentCommitted: number | null;
   index: IndexReady | null;
   longTasks: LongTask[];
   frames: LongFrame[];
@@ -163,6 +169,7 @@ export function installProbe(): void {
     progress: null,
     cards: null,
     documentPainted: null,
+    documentCommitted: null,
     index: null,
     longTasks: [],
     frames: [],
@@ -249,12 +256,21 @@ export function installProbe(): void {
 
   // A document's first paint: its header and its rendered Markdown. While the
   // hold holds a first load, the app's shell is up instead, without either.
+  const documentReady = () =>
+    has('[data-testid="viewer-header"]') &&
+    has("[data-content-scroll] .prose > *");
+  const docObserver = new MutationObserver(() => {
+    if (state.documentCommitted === null && documentReady()) {
+      state.documentCommitted = performance.now();
+      docObserver.disconnect();
+    }
+  });
+  docObserver.observe(document, { childList: true, subtree: true });
   const watchDocument = () => {
     requestAnimationFrame(() => {
-      if (
-        has('[data-testid="viewer-header"]') &&
-        has("[data-content-scroll] .prose > *")
-      ) {
+      if (documentReady()) {
+        state.documentCommitted ??= performance.now();
+        docObserver.disconnect();
         setTimeout(() => {
           state.documentPainted ??= performance.now();
         }, 0);

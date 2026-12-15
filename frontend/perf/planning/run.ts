@@ -373,6 +373,8 @@ function summarize(result: SubjectResult, targets: Set<Target>) {
       ...result.building.flatMap((run) => run.longTasks),
     ];
     const planning = tasks.filter((t) => t.planning);
+    const heldRender = tasks.filter((t) => t.heldRender);
+    const other = tasks.filter((t) => !t.planning && !t.heldRender);
     out.D6 = {
       planning: planning.length,
       build: planning.filter((t) => t.window === "build").length,
@@ -381,7 +383,12 @@ function summarize(result: SubjectResult, targets: Set<Target>) {
         planning.length === 0
           ? null
           : Math.max(...planning.map((t) => t.duration)),
-      notPlanning: tasks.length - planning.length,
+      heldRender: heldRender.length,
+      heldRenderLongestMs:
+        heldRender.length === 0
+          ? null
+          : Math.max(...heldRender.map((t) => t.duration)),
+      other: other.length,
     };
   }
   if (targets.has("D5") && result.building.length > 0) {

@@ -4678,6 +4678,20 @@ measurements, so the exact numbers are stated in the table.
   ends ([§12.3](#123-the-hold)). In production, when the content arrives after the
   hold has ended, the same render is a task of 42 to 57 ms that the harness does
   not count.
+- **Production-bundle D6 profile (2026-12-15, `cd9d1e5`) and separated
+  attribution.** CDP `Profiler` captures across warm loads of the 60-document
+  scale fixture's four source documents on a production bundle with source maps
+  confirmed that planning code's share in `Worker.onmessage` build-window long
+  tasks stays well below 50 ms (4.7 to 8.7 ms across `client.ts` message
+  deserialization and `usePlanningStore` / `vantage-md/planning` under
+  shared-machine load ~36.5), while the held document's first render
+  (`react-markdown`/micromark and Mermaid) accounted for the 65 to 156 ms long
+  tasks. The harness (`frontend/perf/planning/`) now separates held-document
+  first renders (`heldRender`, where `documentCommitted` falls inside a
+  worker-backed `build`-window `Worker.onmessage` task) from planning-code tasks
+  (`planning`) in both JSON and printed `D6` summaries, while keeping every
+  post-`p` (`page`-window) long task and any inline-client main-thread build
+  task counted against D6.
 - **The build this reference was verified at, `9507cac`,** run in alternation with
   this one on this repository through the harness's own flow, misses D2's revisit
   and D9 too. Over six runs each, it measured D2 at 116.7 / 105.4 / 103.8 against
