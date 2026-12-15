@@ -24,6 +24,7 @@ import {
   planningLink,
   planningSectionGuide,
   questionFor,
+  routeQuestions,
   sectionExplanation,
   type FilteredPlanningSections,
   type PlanningAgentRequestOptions,
@@ -629,13 +630,28 @@ function requestOut(
     // The `Filter:` line carries the canonical text less its unmatched terms
     // (§6.2). Here there are none, or the command has already exited 2.
     const { requestText, canonical } = applied.filtered.summary;
+    const headings =
+      filter !== null && sections.chosenRoadmap !== null
+        ? new Map(
+            routeQuestions(project.index, sections.chosenRoadmap).map((r) => [
+              `${r.path}\n${r.line}`,
+              r.heading,
+            ]),
+          )
+        : null;
     options.filter = {
       text: requestText ?? canonical,
       // `compact` lists from the whole index, so it needs the filter's own
       // question test.
       ...(filter === null
         ? {}
-        : { keeps: (q) => filterKeepsQuestion(filter, q) }),
+        : {
+            keeps: (q) =>
+              filterKeepsQuestion(filter, {
+                ...q,
+                heading: headings?.get(`${q.path}\n${q.line}`) ?? null,
+              }),
+          }),
     };
   }
   const request = planningAgentRequest(

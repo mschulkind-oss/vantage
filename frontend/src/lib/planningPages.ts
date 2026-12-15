@@ -44,6 +44,7 @@ import {
   parsePlanningFilter,
   questionFor,
   questionState,
+  routeQuestions,
   sectionExplanation,
   type FilteredPlanningSections,
   type IdProblem,
@@ -265,17 +266,37 @@ export function sectionEntries(
  * `vantage-check index --request compact` name the same questions. They wait
  * only for compaction, so they leave *Needs you*.
  */
+function questionKeeper(
+  index: PlanningIndex,
+  filter: string,
+  roadmap?: string | null,
+): ((question: PlanningQuestion) => boolean) | undefined {
+  const parsed = understoodFilter(filter);
+  if (parsed === null) return undefined;
+  const headings =
+    roadmap != null
+      ? new Map(
+          routeQuestions(index, roadmap).map((r) => [
+            `${r.path}\n${r.line}`,
+            r.heading,
+          ]),
+        )
+      : null;
+  return (q) =>
+    filterKeepsQuestion(parsed, {
+      ...q,
+      heading: headings?.get(`${q.path}\n${q.line}`) ?? null,
+    });
+}
+
 export function compactEntries(
   index: PlanningIndex,
   filter: string,
+  roadmap?: string | null,
 ): QuestionEntry[] {
-  const parsed = understoodFilter(filter);
   return questionsOf(
     index,
-    answeredQuestions(
-      index,
-      parsed === null ? undefined : (q) => filterKeepsQuestion(parsed, q),
-    ),
+    answeredQuestions(index, questionKeeper(index, filter, roadmap)),
   );
 }
 
@@ -288,12 +309,9 @@ export function compactEntries(
 export function idProblemEntries(
   index: PlanningIndex,
   filter: string,
+  roadmap?: string | null,
 ): IdProblem[] {
-  const parsed = understoodFilter(filter);
-  return idProblems(
-    index,
-    parsed === null ? undefined : (q) => filterKeepsQuestion(parsed, q),
-  );
+  return idProblems(index, questionKeeper(index, filter, roadmap));
 }
 
 /**
@@ -333,12 +351,12 @@ export function layoutPlanningPage(
   const maintenance: MaintenanceKind[] = [];
   for (const id of MAINTENANCE_KIND_IDS) {
     if (id === "compact") {
-      const items = compactEntries(index, filter);
+      const items = compactEntries(index, filter, sections.chosenRoadmap);
       if (items.length > 0) maintenance.push({ id, kind: "questions", items });
       continue;
     }
     if (id === "fix-ids") {
-      const items = idProblemEntries(index, filter);
+      const items = idProblemEntries(index, filter, sections.chosenRoadmap);
       if (items.length > 0) maintenance.push({ id, kind: "ids", items });
       continue;
     }

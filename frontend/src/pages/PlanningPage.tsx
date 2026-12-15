@@ -1937,13 +1937,28 @@ export const PlanningPage: React.FC = () => {
   // The filter the page on screen is laid out under: the shown set's, until
   // the next one is in, as the frame is (below), so what Copy answers and the
   // need-you numbers count is what is on screen (§6.7).
-  const frameFilter = (shown?.inputs.layout ?? layout)?.filter ?? "";
+  const frameIndex = shown?.inputs.index ?? index;
+  const frameLayout = shown?.inputs.layout ?? layout;
+  const frameFilter = frameLayout?.filter ?? "";
+  const frameRoadmap = frameLayout?.roadmap ?? null;
   const frameKeeps = useMemo((): KeepsQuestion | undefined => {
     const filter = understoodFilter(frameFilter);
-    return filter === null
-      ? undefined
-      : (question) => filterKeepsQuestion(filter, question);
-  }, [frameFilter]);
+    if (filter === null) return undefined;
+    const headings =
+      frameIndex !== null && frameRoadmap !== null
+        ? new Map(
+            routeQuestions(frameIndex, frameRoadmap).map((r) => [
+              `${r.path}\n${r.line}`,
+              r.heading,
+            ]),
+          )
+        : null;
+    return (question) =>
+      filterKeepsQuestion(filter, {
+        ...question,
+        heading: headings?.get(`${question.path}\n${question.line}`) ?? null,
+      });
+  }, [frameFilter, frameIndex, frameRoadmap]);
 
   // Opened while the index was still building: the progress line stays until
   // the sections replace it in one commit (§6.10).
@@ -2312,7 +2327,6 @@ export const PlanningPage: React.FC = () => {
   // update, or a filter applied, changes the notices and the counts in
   // the commit that changes the sections, not before it (§6.5,
   // §6.16). Before, it is the index's.
-  const frameLayout = shown?.inputs.layout ?? layout;
   const frameSections =
     shown !== null
       ? sectionsOf(
@@ -3161,7 +3175,6 @@ export const PlanningPage: React.FC = () => {
 
   // The planning outline (§6.9): drawn from the frame's index, so it paints
   // with the sections and changes when they do.
-  const frameIndex = shown?.inputs.index ?? index;
   const frameAnswered = useMemo(() => {
     if (frameIndex === null || frameUnfiltered === null)
       return new Set<string>();

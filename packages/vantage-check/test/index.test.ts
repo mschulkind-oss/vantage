@@ -32,6 +32,7 @@ import {
   planningAgentRequest,
   planningSectionGuide,
   readPastedPlanningLink,
+  routeQuestions,
   type PlanningFilterReason,
   type PlanningIndex,
   type PlanningSources,
@@ -2221,11 +2222,24 @@ describe("index --filter over the fixture of forms", () => {
       sections,
       understood(entry.text),
     );
+    const headings =
+      sections.chosenRoadmap !== null
+        ? new Map(
+            routeQuestions(built, sections.chosenRoadmap).map((r) => [
+              `${r.path}\n${r.line}`,
+              r.heading,
+            ]),
+          )
+        : null;
     const expected = planningAgentRequest(built, applied.sections, {
       repository: root,
       filter: {
         text: entry.canonical,
-        keeps: (q) => filterKeepsQuestion(understood(entry.text), q),
+        keeps: (q) =>
+          filterKeepsQuestion(understood(entry.text), {
+            ...q,
+            heading: headings?.get(`${q.path}\n${q.line}`) ?? null,
+          }),
       },
     });
     const request = await index(root, "--request", "--filter", entry.text);

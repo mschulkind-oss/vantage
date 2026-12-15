@@ -62,6 +62,8 @@ import {
   filterKeepsQuestion,
   parsePlanningFilter,
   planningAgentRequest,
+  routeQuestions,
+  type PlanningIndex,
   type PlanningQuestionKeeper,
   sectionExplanation,
   type PlanningConfig,
@@ -70,10 +72,27 @@ import {
 import { filterSummaryOf, sectionsOf } from "../lib/planningPages";
 
 /** The question test of the filter `text`, which `compact` reads. */
-const keepsOf = (text: string): PlanningQuestionKeeper => {
+const keepsOf = (
+  text: string,
+  index?: PlanningIndex,
+  roadmap?: string | null,
+): PlanningQuestionKeeper => {
   const filter = parsePlanningFilter(text);
   if (filter.kind !== "understood") throw new Error(`not understood: ${text}`);
-  return (q) => filterKeepsQuestion(filter, q);
+  const headings =
+    index !== undefined && roadmap != null
+      ? new Map(
+          routeQuestions(index, roadmap).map((r) => [
+            `${r.path}\n${r.line}`,
+            r.heading,
+          ]),
+        )
+      : null;
+  return (q) =>
+    filterKeepsQuestion(filter, {
+      ...q,
+      heading: headings?.get(`${q.path}\n${q.line}`) ?? null,
+    });
 };
 import { VIEWER_RELEASE } from "../lib/viewerRelease";
 import { PlanningPage } from "./PlanningPage";
@@ -5374,7 +5393,7 @@ describe("each section's explanation, and Copy agent request", () => {
               ids: ["unrouted", "disagrees", "compact", "graduate"],
               filter: {
                 text: summary.requestText,
-                keeps: keepsOf(text),
+                keeps: keepsOf(text, index, "roadmap.md"),
               },
             },
           ),
@@ -10298,6 +10317,23 @@ describe("Needs you under roadmap milestones", () => {
     expect(screen.queryByTestId("section-focus")).toBeNull();
     expect(decodeURIComponent(router.location)).not.toContain("section:");
     expect(cardIds()).toEqual(["OQ-A1", "OQ-A2", "OQ-B1"]);
+  });
+
+  it("keeps answers in the focused section available to Copy answers", async () => {
+    const tree = milestoneTree();
+    seed(tree);
+    const a1 = typedOnTitle(tree, "OQ-A1");
+    const b1 = typedOnTitle(tree, "OQ-B1");
+    reviews[a1.path] = [a1.comment];
+    reviews[b1.path] = [b1.comment];
+    await renderPage(
+      `/.vantage/planning?filter=${encodeURIComponent('section:"First milestone"')}`,
+    );
+    const copy = screen.getByRole("button", { name: /^Copy answers \d/ });
+    expect(copy).not.toBeDisabled();
+    expect(copy).toHaveAccessibleName(
+      "Copy answers 1, not counting 1 question with an outstanding answer hidden by the filter",
+    );
   });
 });
 
