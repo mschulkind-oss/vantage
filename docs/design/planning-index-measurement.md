@@ -3,24 +3,27 @@ title: "Measuring the planning index at scale"
 date: 2026-09-30
 status: accepted
 stage: DECIDED
-next: "Drop pass/fail targets for this repository's column (OQ-PM2 C), confirm production-bundle D6, and run the idle-machine verification pass"
+next: "Instrument load-independent CPU-time counters (OQ-PM3) and run the scale-fixture verification pass"
 tags: [planning, performance, measurement]
-summary: "Every scale target of the planning index was run against 46c4091 on 2026-10-01. Held document first renders are excluded from D6 (OQ-PM1) and pass/fail targets for this repository's own moving doc column are dropped in favor of the fixed-size scale fixture (OQ-PM2 C), leaving the production D6 confirmation and idle-machine verification pass."
+summary: "Every scale target of the planning index was run against 46c4091 on 2026-10-01. Held document first renders are excluded from D6 (OQ-PM1), pass/fail targets for this repository's own moving doc column are dropped in favor of the fixed-size scale fixture (OQ-PM2 C), and verdicts use load-independent thread CPU time and counters rather than waiting for an idle machine (OQ-PM3)."
 ---
 
 # Measuring the planning index at scale
 
 **Status:** 2026-12-15. Decided ([OQ-PM1](#OQ-PM1) settled as a designer
 decision, subject to owner overturn; [OQ-PM2](#OQ-PM2) ruled C — drop pass/fail
-targets for this repository's column). Measurements on record were taken
-2026-10-01 against `46c4091` in
+targets for this repository's column; [OQ-PM3](#OQ-PM3) ruled by owner — never
+wait for an idle machine; judge verdicts on load-independent thread CPU time
+and deterministic counters). Measurements on record were taken 2026-10-01
+against `46c4091` in
 [§18 of the planning reference](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured).
 
 > **In short.** The fixed-size scale fixture meets every measured target once
 > held document first renders are attributed to the viewer rather than planning
-> code, and pass/fail targets for this repository's own moving doc column are
-> dropped ([OQ-PM2](#OQ-PM2) C) — leaving the production-bundle D6 confirmation
-> and one idle-machine measurement pass before this document can close.
+> code, pass/fail targets for this repository's own moving doc column are
+> dropped ([OQ-PM2](#OQ-PM2) C), and verdicts use load-independent thread CPU
+> time and counters ([OQ-PM3](#OQ-PM3)) — leaving one CPU-time verification
+> pass before this document can close.
 
 **Why it matters.** Unresolved misses and noisy runs leave
 [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)'s
@@ -127,8 +130,8 @@ Since 2026-10-01, two things have moved on `main`:
    section focus (`d31332f8`), headline selection anchoring (`f0db2061`), and
    question-state lifecycle updates (`2eb1e596`..`75616b6f`: painted-card
    revision and comment-count labels, ambiguous/duplicate-id/removed-questions
-   groups, and offline-pill scan-failure counts). The idle-machine verification
-   pass will measure this current build.
+   groups, and offline-pill scan-failure counts). The load-independent CPU-time
+   verification pass will measure this current build.
 
 ## What is left
 
@@ -139,13 +142,22 @@ Since 2026-10-01, two things have moved on `main`:
 2. **Confirm D6 on the production build** (with source maps) so the
    held-document exclusion in [OQ-PM1](#decision-ledger) is verified against the
    production bundle, not only the dev server.
-3. **Run the idle-machine verification pass** against the current build:
+3. **Measure with load-independent CPU-time counters ([OQ-PM3](#OQ-PM3)) and
+   run the verification pass** against the current build under any host load:
+   - Instrument `frontend/perf/planning/` to collect thread CPU time via the
+     existing Chromium CDP session (`Performance.getMetrics` deltas for
+     `TaskDuration`, `ScriptDuration`, `LayoutDuration`, `RecalcStyleDuration`,
+     and CDP `Tracing` per-task `tdur` for D6/T3 `>= 50 ms` CPU blocking tasks)
+     alongside deterministic work counters (`LayoutCount`, `RecalcStyleCount`,
+     `Nodes`, `JSHeapUsedSize`), keeping wall-clock latency and starting load
+     average as informational context only.
    - Alternate fixture sizes (45 and 60) on cold `g p` to tell whether the four
-     post-`p` long tasks from the 40-run D3 were machine load or a genuine D6
-     defect in the planning page's render, and identify what splits cold D2 into
-     two modes so D3's cold slope can be read.
-   - Run `just planning-perf --targets typing --page-size 50` on an idle machine
-     to close the unmeasured T2-at-60-documents risk noted in
+     post-`p` long tasks from the 40-run D3 were OS preemption or a genuine
+     `tdur >= 50 ms` D6 defect in the planning page's render, and read D3's
+     cold slope on CPU time.
+   - Run `just planning-perf --targets typing --page-size 50` and judge T1–T4
+     on thread CPU time and deterministic counters to close the unmeasured
+     T2-at-60-documents risk noted in
      [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured).
 4. **Close each miss as ruled:** a fix with a regression test, a design when the
    fix would change one of the reference's principles, or an updated table in
@@ -176,7 +188,8 @@ Since 2026-10-01, two things have moved on `main`:
 | ID     | Ruling / Decision                                                                                                                                                                                                                                                                                                                                            | Date       | Settled in                                                      | Built |
 | :----- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- | :-------------------------------------------------------------- | :---- |
 | OQ-PM1 | Designer decision (owner may overturn): exclude a held document's first render from D6 because D6 covers planning code only; rejected counting the render as a D6 miss needing a viewer-rendering redesign because it is a long task with or without the index. Confirm negligible planning share on the production bundle and keep post-`p` tasks in scope. | 2026-12-12 | [D6 attribution](#d6-attribution-held-renders-vs-planning-page) | —     |
-| OQ-PM2 | **C — Drop pass/fail targets for this repository's column.** Keep only the fixed-size scale fixture as the pass/fail gate so adding or graduating docs in Vantage never breaks the benchmark. | 2026-12-15 | [What is left](#what-is-left) | —     |
+| OQ-PM2 | **C — Drop pass/fail targets for this repository's column.** Keep only the fixed-size scale fixture as the pass/fail gate so adding or graduating docs in Vantage never breaks the benchmark. | 2026-12-15 | [What is left](#what-is-left) | pm1   |
+| OQ-PM3 | **Never wait for an idle machine (owner ruling).** Drop the `< 4` starting load-average gate; judge scale-fixture verdicts on load-independent Chromium thread CPU time (`Performance.getMetrics` `TaskDuration`/`ScriptDuration`/`LayoutDuration`/`RecalcStyleDuration` and CDP `Tracing` per-task `tdur`) plus deterministic work counters (`LayoutCount`, `RecalcStyleCount`, `Nodes`, `JSHeapUsedSize`), keeping wall-clock and load average informational. | 2026-12-15 | [What is left](#what-is-left) | —     |
 
 ## Open Questions
 

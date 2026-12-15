@@ -37,9 +37,11 @@ and
    pass/fail gate.
 2. Confirming D6 on the production bundle with source maps and separating held
    document first renders from planning-code long tasks in the harness.
-3. Running the idle-machine verification pass against the current build
-   (alternating 45 and 60 for cold `g p` / D3 / D6, typing at page size 50 for
-   T1–T4, and full scale-fixture targets D1–D10 plus the hold).
+3. Instrumenting load-independent thread CPU time and deterministic work
+   counters in `frontend/perf/planning/` ([OQ-PM3](./planning-index-measurement.md#OQ-PM3))
+   and running the verification pass against the current build under any host
+   load (alternating 45 and 60 for cold `g p` / D3 / D6, typing at page size 50
+   for T1–T4, and full scale-fixture targets D1–D10 plus the hold).
 4. Closing any measured scale-fixture misses with targeted fixes and regression
    tests (or escalating to design if a fix would change a reference principle)
    and re-measuring.
@@ -51,10 +53,15 @@ and
 
 ## Rules for every task
 
-- **Idle machine for verdicts.** Never judge a timing batch that started at a
-  one-minute load average above 4; record the starting load average from the
-  harness JSON in every reported run, and stop and report if the machine cannot
-  stay quiet enough for a valid verdict.
+- **Load-independent CPU-time verdicts (`OQ-PM3`).** Never wait for an idle
+  machine or refuse a run because host load average is above 4. Judge
+  benchmarked targets on load-independent Chromium thread CPU time
+  (`Performance.getMetrics` deltas for `TaskDuration`, `ScriptDuration`,
+  `LayoutDuration`, `RecalcStyleDuration`, and CDP `Tracing` per-task `tdur`
+  for D6/T3 `>= 50 ms` CPU long tasks) plus deterministic work counters
+  (`LayoutCount`, `RecalcStyleCount`, `Nodes`, `JSHeapUsedSize`, `CLS`, request
+  counts); record wall-clock timings and starting load average as informational
+  metadata only.
 - **No tracked artifacts from harness runs.** `just planning-perf` writes raw
   JSON to the OS temp directory (or `--out` outside the repo) and rebuilds the
   untracked `web/dist`; leave no scratch profiles, source maps, or JSON dumps
@@ -126,37 +133,47 @@ and
     to document the separated D6 attribution and record the production-bundle
     profile result (date, commit SHA, and planning-code share).
 
-### Task pm3: Run the idle-machine scale and typing verification pass
+### Task pm3: Measure with load-independent CPU counters and run the verification pass
 
 - **After:** pm2
 - **Seat:** build
 - **Waits on questions:** none
-- **Verify:** `just cli && ./packages/vantage-check/dist/vantage-check docs/reference/planning-index.md`
+- **Verify:** `cd frontend && npm test && npm run lint && npx tsc --build && npm run format:check && cd .. && just cli && ./packages/vantage-check/dist/vantage-check docs/reference/planning-index.md frontend/perf/planning/README.md`
 - **Criteria:**
-  - **c1:** On an idle machine (starting one-minute load average below 4,
-    recorded in each run's JSON), run the current build through:
+  - **c1:** Per [`OQ-PM3`](./planning-index-measurement.md#OQ-PM3), instrument
+    [`frontend/perf/planning/scenarios.ts`](../../frontend/perf/planning/scenarios.ts),
+    [`frontend/perf/planning/run.ts`](../../frontend/perf/planning/run.ts), and
+    [`frontend/perf/planning/README.md`](../../frontend/perf/planning/README.md)
+    to capture load-independent Chromium thread CPU time via the existing CDP
+    session (`Performance.getMetrics` deltas for `TaskDuration`,
+    `ScriptDuration`, `LayoutDuration`, `RecalcStyleDuration` around measured
+    windows, and CDP `Tracing` per-task `tdur` so D6/T3 long tasks are judged
+    on true CPU time `tdur >= 50 ms` rather than OS-preempted wall clock) plus
+    deterministic work counters (`LayoutCount`, `RecalcStyleCount`, `Nodes`,
+    `JSHeapUsedSize`). Remove any `< 4` load-average gating from the harness
+    and README, keep wall-clock timings and starting load average as
+    informational fields, and add unit tests for the new CPU-time metric
+    aggregation and D6/T3 attribution.
+  - **c2:** Without waiting for an idle machine, run the current build through:
     - `just planning-perf --size 45,60 --targets D1,D2,D3,D6 --runs 40`
-      (alternating 45 and 60 on cold `g p`) to determine whether the four
-      post-`p` long tasks from the 2026-10-01 40-run D3 were machine load or a
-      genuine D6 defect in the planning page's render, and to identify what
-      splits cold D2 into two modes so D3's cold slope can be read;
+      (alternating 45 and 60 on cold `g p`) to judge D1, D2, D3 cold slope, and
+      post-`p` D6 on thread CPU time (`TaskDuration` / `tdur >= 50 ms`);
     - `just planning-perf --targets typing --size 15,60 --page-size 50 --runs 10`
-      to measure T1–T4 at page size 50 on a quiet machine and resolve the
-      unmeasured T2-at-60-documents risk in
+      to measure T1–T4 at page size 50 on thread CPU time and deterministic
+      work counters and resolve the unmeasured T2-at-60-documents risk in
       [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured);
     - `just planning-perf --size 15,30,45,60 --targets D1,D2,D4,D5,D6,D7,D9,D10,hold`
       to record the full scale-fixture baseline on the current planning page
       layout, filter, and question-state model.
-  - **c2:** Record every met scale-fixture target — with date, commit SHA,
-    starting load average, fixture sizes, and medians or pooled percentiles —
-    in [`docs/reference/planning-index.md` §18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
-    beside the 2026-10-01 and 2026-10-06 runs, and update the top-of-document
-    **MEASURED** lines in
-    [`docs/reference/planning-index.md`](../reference/planning-index.md).
-  - **c3:** Document any scale-fixture target missed on the idle machine
-    (including any genuine post-`p` D6 long task, cold D3 slope miss, or T2 miss
-    at page size 50 and 60 documents) with its raw numbers and attribution so
-    `pm4` can fix or escalate it.
+  - **c3:** Record every met scale-fixture target — with date, commit SHA,
+    thread CPU-time medians or pooled percentiles, deterministic work counters,
+    and informational wall-clock and starting load average — in
+    [`docs/reference/planning-index.md` §18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
+    beside the 2026-10-01 and 2026-10-06 runs, retire the `< 4` load-average
+    rule in §18, update the top-of-document **MEASURED** lines in
+    [`docs/reference/planning-index.md`](../reference/planning-index.md), and
+    document any genuine CPU-time scale-fixture miss with its raw numbers and
+    attribution so `pm4` can fix or escalate it.
 
 ### Task pm4: Close measured scale-fixture misses and re-measure
 
@@ -165,17 +182,18 @@ and
 - **Waits on questions:** none
 - **Verify:** `cd frontend && npm test && npm run lint && npx tsc --build && cd .. && just cli && ./packages/vantage-check/dist/vantage-check docs/reference/planning-index.md`
 - **Criteria:**
-  - **c1:** If `pm3` met every scale-fixture target with no unresolved misses,
-    confirm no code change is needed and hand off directly to `pm5`.
-  - **c2:** For each scale-fixture miss recorded in `pm3`, land a targeted fix
-    with a failing-first regression test (or stop and report a design obstacle
-    if fixing the miss would violate a settled principle in
-    [`docs/reference/planning-index.md`](../reference/planning-index.md)), then
-    re-measure the affected targets on an idle machine with
-    `just planning-perf`.
-  - **c3:** Record the re-measured passing results (date, commit SHA, starting
-    load average, and values) in
-    [`docs/reference/planning-index.md` §18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
+  - **c1:** If `pm3` met every scale-fixture target on thread CPU time and
+    deterministic counters with no unresolved misses, confirm no code change is
+    needed and hand off directly to `pm5`.
+  - **c2:** For each genuine CPU-time scale-fixture miss recorded in `pm3`,
+    land a targeted fix with a failing-first regression test (or stop and
+    report a design obstacle if fixing the miss would violate a settled
+    principle in [`docs/reference/planning-index.md`](../reference/planning-index.md)),
+    then re-measure the affected targets with `just planning-perf` using the
+    load-independent CPU-time counters (no idle-machine wait).
+  - **c3:** Record the re-measured passing results (date, commit SHA, thread
+    CPU-time values, deterministic counters, and informational wall-clock/load)
+    in [`docs/reference/planning-index.md` §18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
     so every scale-fixture target is met and resolved.
 
 ### Task pm5: Retire the measurement design and remove cross-references
