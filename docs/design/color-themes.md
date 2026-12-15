@@ -544,37 +544,29 @@ vocabulary still in flight has to be redone.
 
 Settled questions move to the [Decision Ledger](#decision-ledger) above.
 
-1. 💬 **OQ-CT6: May a repository ship theme _files_, not just name one?**
+1. 💬 **OQ-CT6: Should repositories be allowed to ship custom CSS theme files, or stay limited to naming an existing theme?**
 
-   [§2.5](#25-a-repository-may-offer-a-default) lets a repository name a theme,
-   which means the palette it wants must already be in the reader's themes folder
-   or in the bundle — so the case that motivates the key at all, a project whose
-   diagrams and screenshots are drawn in its own palette, is the one it cannot
-   serve.
+   A reader clones a repository whose `.vantage.toml` sets `theme = "catppuccin"`
+   and opens it in Vantage. Today ([§2.5](#25-a-repository-may-offer-a-default))
+   Vantage only resolves that name against built-in palettes and the reader's own
+   `~/.config/vantage/themes/` folder; a repository cannot bundle a custom CSS
+   file of its own. Allowing committed CSS files would let a project ship a
+   brand palette, but because CSS can fetch remote fonts and images on first
+   paint, serving an untrusted repo's stylesheet changes Vantage's trust boundary
+   and requires per-repository reader consent (or a CSS sanitizer).
 
-   Serving a stylesheet committed in the repository would close that — from a
-   folder the key names, since `.vantage/` is transient state a repository is
-   told to gitignore — and it moves the trust boundary: every stylesheet Vantage
-   serves today is one the reader wrote in their own config directory, which is
-   the whole of why [§8](#8-risks) notes that hazard rather than mitigating it. A
-   CSS file can fetch remote fonts and images, so a themed `git clone` would reach
-   the network on first paint, from the reader's address, with nothing on the page
-   that looks like a request.
+   - **A — No, keep `.vantage.toml` name-only.** Repositories can only name a
+     built-in or user-installed theme; custom CSS stays in the reader's config
+     directory, zero new trust surface, and this design can graduate immediately.
+   - **B — Yes, with one-time reader consent per repository.** List theme CSS
+     files from a configured repo folder, but do not load one until the reader
+     explicitly accepts custom themes for that repository.
 
-   What this decides is whether a repository's palette is a suggestion the reader
-   already holds or a file of the repository's that the reader's browser fetches
-   on its behalf.
+   <!-- vantage: question id=OQ-CT6 leaning="A (No, keep `.vantage.toml` name-only) — built-in palettes plus user themes cover normal use without adding a trust prompt or serving untrusted CSS from cloned repos." -->
 
-   <!-- vantage: question id=OQ-CT6 leaning="Read and list a repository's theme files, but do not apply one until the reader has accepted it once for that repository — a repository-supplied stylesheet fetches remote fonts and images from the reader's address, which is a different trust question from a file in their own config directory. Consent rather than sanitizing: stripping url() and @import means a CSS parser of our own." -->
-
-   _Leaning:_ the mechanism yes, unasked no. List a repository's theme files and
-   apply one only once the reader has accepted it for that repository — the shape
-   `allowed_read_roots` already uses, where what a repository's files may reach is
-   something the reader granted rather than something the repository declared.
-   Sanitizing instead (refuse `url()` and `@import`) is the tempting shortcut, and
-   it is a CSS parser of our own — which
-   [§2.3](#23-a-theme-with-no-dark-half-says-so) has just declined to write for a
-   far smaller job.
+   _Leaning:_ A (No, keep `.vantage.toml` name-only) — built-in palettes plus
+   user themes cover normal use without adding a trust prompt or serving
+   untrusted CSS from cloned repos.
 
    **Answer:**
 

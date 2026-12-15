@@ -1,27 +1,25 @@
 ---
 title: "Measuring the planning index at scale"
 date: 2026-09-30
-status: in-review
-stage: DESIGN
-next: "Rule OQ-PM2, then run the idle-machine verification pass and close each miss as ruled"
+status: accepted
+stage: DECIDED
+next: "Drop pass/fail targets for this repository's column (OQ-PM2 C), confirm production-bundle D6, and run the idle-machine verification pass"
 tags: [planning, performance, measurement]
-summary: "Every scale target of the planning index was run against 46c4091 on 2026-10-01. Held document first renders are excluded from D6 (designer decision, subject to owner overturn), leaving one policy ruling (OQ-PM2) on this repository's D2/D4/D9 column and an idle-machine run for D3's cold slope, D6's post-p tasks, and T2 at page size 50."
-design-audit:
-  content-sha256: "e2374a7ee0666bb451fa2ff5ee6a93894dac075941e1dd18b7f773316d9e5bd6"
-  open-oqs:
-    - OQ-PM2
+summary: "Every scale target of the planning index was run against 46c4091 on 2026-10-01. Held document first renders are excluded from D6 (OQ-PM1) and pass/fail targets for this repository's own moving doc column are dropped in favor of the fixed-size scale fixture (OQ-PM2 C), leaving the production D6 confirmation and idle-machine verification pass."
 ---
 
 # Measuring the planning index at scale
 
-**Status:** 2026-12-15. Audited against `fd525893` ([OQ-PM1](#decision-ledger)
-settled as a designer decision, subject to owner overturn; [OQ-PM2](#OQ-PM2)
-open). Measurements on record were taken 2026-10-01 against `46c4091` in
+**Status:** 2026-12-15. Decided ([OQ-PM1](#OQ-PM1) settled as a designer
+decision, subject to owner overturn; [OQ-PM2](#OQ-PM2) ruled C — drop pass/fail
+targets for this repository's column). Measurements on record were taken
+2026-10-01 against `46c4091` in
 [§18 of the planning reference](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured).
 
-> **In short.** The scale fixture meets every measured target once held document
-> first renders are attributed to the viewer rather than planning code, leaving
-> one policy decision — how to handle this repository's D2, D4, and D9 misses —
+> **In short.** The fixed-size scale fixture meets every measured target once
+> held document first renders are attributed to the viewer rather than planning
+> code, and pass/fail targets for this repository's own moving doc column are
+> dropped ([OQ-PM2](#OQ-PM2) C) — leaving the production-bundle D6 confirmation
 > and one idle-machine measurement pass before this document can close.
 
 **Why it matters.** Unresolved misses and noisy runs leave
@@ -29,9 +27,7 @@ open). Measurements on record were taken 2026-10-01 against `46c4091` in
 scale table ambiguous about which gaps are real build regressions and which are
 stale repository-column baselines.
 
-**Start at:** [What is left](#what-is-left) and [OQ-PM2](#OQ-PM2).
-
-**Needs your ruling:** [OQ-PM2](#OQ-PM2).
+**Start at:** [What is left](#what-is-left).
 
 **Reads with:**
 [Planning index reference §18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
@@ -136,8 +132,10 @@ Since 2026-10-01, two things have moved on `main`:
 
 ## What is left
 
-1. **Rule [OQ-PM2](#OQ-PM2)** on how this repository's D2, D4, and D9 targets
-   are handled.
+1. **Drop pass/fail targets for this repository's column ([OQ-PM2](#OQ-PM2) C)**
+   in the benchmark harness and
+   [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured),
+   keeping the fixed-size scale fixture as the sole pass/fail gate.
 2. **Confirm D6 on the production build** (with source maps) so the
    held-document exclusion in [OQ-PM1](#decision-ledger) is verified against the
    production bundle, not only the dev server.
@@ -178,38 +176,8 @@ Since 2026-10-01, two things have moved on `main`:
 | ID     | Ruling / Decision                                                                                                                                                                                                                                                                                                                                            | Date       | Settled in                                                      | Built |
 | :----- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- | :-------------------------------------------------------------- | :---- |
 | OQ-PM1 | Designer decision (owner may overturn): exclude a held document's first render from D6 because D6 covers planning code only; rejected counting the render as a D6 miss needing a viewer-rendering redesign because it is a long task with or without the index. Confirm negligible planning share on the production bundle and keep post-`p` tasks in scope. | 2026-12-12 | [D6 attribution](#d6-attribution-held-renders-vs-planning-page) | —     |
+| OQ-PM2 | **C — Drop pass/fail targets for this repository's column.** Keep only the fixed-size scale fixture as the pass/fail gate so adding or graduating docs in Vantage never breaks the benchmark. | 2026-12-15 | [What is left](#what-is-left) | —     |
 
 ## Open Questions
 
-1. 💬 **OQ-PM2: Should we re-baseline, optimize for, or drop the speed and memory targets for this repository itself?**
-
-   Vantage's planning-page benchmark (`just planning-perf`) checks two columns:
-   a **fixed-size scale fixture** (which passes every target) and **this
-   repository's own docs** (which currently fails three targets: page load
-   speed, card render time, and memory growth). Two things make this
-   repository's column noisy: even the earlier baseline build failed two of
-   those three targets, and this repository's doc count keeps changing as we
-   add and graduate designs (19 docs when the numbers were set, peaking at 33
-   and now 29). We need to decide how to treat this repository's own column
-   going forward.
-
-   - **A — Re-baseline this repository's numbers.** Measure a fresh baseline on
-     an idle machine with headroom, and only treat regressions above that new
-     baseline as failures.
-   - **B — Keep the original numbers and optimize.** Profile the planning page
-     and speed up load time, card rendering, and memory use until this
-     repository passes the original thresholds.
-   - **C — Drop pass/fail targets for this repository's column.** Keep only the
-     fixed-size scale fixture as the pass/fail gate so adding real docs to
-     Vantage never breaks the benchmark.
-
-   <!-- vantage: question id=OQ-PM2 leaning="C (Drop pass/fail targets for this repository's column) — this repository's doc count moves as designs are added and graduated, whereas the fixed-size fixture measures real regressions cleanly; A is the fallback if you still want a gate on our own tree." -->
-
-   _Leaning:_ C (Drop pass/fail targets for this repository's column) — this
-   repository's doc count moves as designs are added and graduated, whereas the
-   fixed-size fixture measures real regressions cleanly; A is the fallback if
-   you still want a gate on our own tree.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
+All open questions are settled. See [Decision Ledger](#decision-ledger).

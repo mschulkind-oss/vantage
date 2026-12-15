@@ -1,26 +1,21 @@
 ---
 title: "Bootstrapping an agent: the one channel we get"
-status: in-review
-stage: DESIGN
-date: 2026-12-14
-next: "Rule OQ-B1, OQ-B2, OQ-B3, and OQ-B5 — the generator surface and payload line wait on them"
+status: accepted
+stage: DECIDED
+date: 2026-12-15
+next: "Implement `vantage-check init` (`--format agents-md|skill`, stdout default, human-invoked `--write`) and append the one-sentence read-only proactive pointer to `respondingInstructions`"
 tags: [agents, cli, onboarding, review, packaging]
-summary: "Vantage cannot initiate contact with an agent. The review payload is not a late channel — it is the first channel, and today it spends its one shot on a fix for the document already written. It should also install the conventions where the next document will see them."
-design-audit:
-  content-sha256: "0c364c13bee5d8878abd60353272b2c633a2c84ae1267baa8c39b1cabd9b6419"
-  open-oqs:
-    - OQ-B1
-    - OQ-B2
-    - OQ-B3
-    - OQ-B5
+summary: "Vantage cannot initiate contact with an agent. The review payload is not a late channel — it is the first channel, and today it spends its one shot on a fix for the document already written. It will carry a one-sentence read-only pointer to `vantage-check init` (emitting `AGENTS.md` and `SKILL.md` pointers, with human-invoked `--write`)."
 ---
 
 # The first thing we ever say to an agent, and how to make it stick
 
-**Status:** 2026-12-14. Nothing built beyond the dogfood pointer in
-[`AGENTS.md`](../../AGENTS.md) and the shipped `vantage-check` PyPI distribution
-([§5.1](#51-where-the-packaging-stands)). Claims against the tree verified at
-`984d89c6`. Extends [`agent-cli.md`](../reference/agent-cli.md), whose
+**Status:** 2026-12-15. Decided ([OQ-B1](#OQ-B1), [OQ-B2](#OQ-B2),
+[OQ-B3](#OQ-B3), and [OQ-B5](#OQ-B5) all ruled A). Nothing built beyond the
+dogfood pointer in [`AGENTS.md`](../../AGENTS.md) and the shipped
+`vantage-check` PyPI distribution ([§5.1](#51-where-the-packaging-stands)).
+Claims against the tree verified at `984d89c6`. Extends
+[`agent-cli.md`](../reference/agent-cli.md), whose
 [**P1**–**P3**](../reference/agent-cli.md#11-principles) hold unchanged here.
 
 > **In short.** The review payload is not a late reminder — it is first contact
@@ -40,8 +35,6 @@ the review payload builder (`respondingInstructions` in
 
 **Start at [§2](#2-the-payload-is-first-contact-not-a-late-reminder)** — the
 reframing everything else follows from.
-
-**Needs your ruling:** [OQ-B1](#OQ-B1), [OQ-B2](#OQ-B2), [OQ-B3](#OQ-B3), [OQ-B5](#OQ-B5).
 
 **Reads with:** [`agent-cli.md`](../reference/agent-cli.md) (the CLI this
 extends and its **P1**–**P3**),
@@ -162,9 +155,9 @@ A generator someone explicitly invokes is not acting on their behalf — it is
 them acting. What stays forbidden is the implicit write and the setup
 precondition.
 
-The unsettled part is who "someone" is when the invoker is an agent following
-our payload. That is [OQ-B2](#OQ-B2), and it is the real decision in this
-document.
+**Settled boundary ([OQ-B2](#OQ-B2) A):** the review payload stays read-only
+(mentioning `vantage-check init` without asking the agent to edit repository
+config), and `--write` is human-invoked only.
 
 ### 3.1 Why the payload never asks whether the agent already knows
 
@@ -244,8 +237,8 @@ Two artifact shapes, one invariant.
 | A `SKILL.md` (frontmatter `name` + `description`, body below) | Agents that do progressive disclosure — the description sits in context cheaply, the body loads on demand | The `description` string, so it must name *Markdown documents viewed in Vantage* or it never fires |
 
 These are complements, not competitors: the first is the lowest common
-denominator and the second is richer where supported. Which formats ship is
-[OQ-B3](#OQ-B3).
+denominator and the second is richer where supported. Both formats ship
+(`agents-md` and `skill`), and we stop there ([OQ-B3](#OQ-B3) A).
 
 **The invariant is P5: the body is a pointer, roughly two lines.** Before
 writing, run `uvx vantage-check style-guide`; before delivering, run
@@ -275,15 +268,16 @@ fallback: if the command is not available or exits `2`, carry on and leave
 
 ### 4.1 Generator contract and edge cases
 
-The generator separates a **pure template builder** (format name → snippet text)
-from the **effectful CLI shell** (writing to stdout, or writing to disk only
-when `--write` is ruled in by [OQ-B2](#OQ-B2)).
+The generator subcommand is **`vantage-check init`** ([OQ-B1](#OQ-B1) A),
+separating a **pure template builder** (format name → snippet text) from the
+**effectful CLI shell** (writing to stdout by default, or writing to disk only
+on explicit human-invoked `--write`, [OQ-B2](#OQ-B2) A).
 
 - **Default mode (stdout only).** Prints the generated snippet to stdout and
   exits `0`. Reads nothing from disk, writes nothing to disk, and needs no
   network or running server.
-- **Format default and degenerate inputs.** When multiple formats ship
-  ([OQ-B3](#OQ-B3)), omitting `--format` defaults to `agents-md` so a bare
+- **Format default and degenerate inputs.** Both `agents-md` and `skill` ship
+  ([OQ-B3](#OQ-B3) A); omitting `--format` defaults to `agents-md` so a bare
   invocation always emits the portable stanza. An unknown `--format` value, an
   unknown flag, or any unexpected positional argument exits `2` (`EXIT_USAGE`)
   with a usage error on stderr and nothing on stdout — matching `style-guide` in
@@ -293,10 +287,11 @@ when `--write` is ruled in by [OQ-B2](#OQ-B2)).
   (latest release). Repositories whose readers pin an older viewer release edit
   the pointer to `uvx vantage-check@<version>` themselves, matching
   [`userguide/guides/vantage-check.md`](../../userguide/guides/vantage-check.md#which-release-it-writes-for).
-- **Write mode (only if [OQ-B2](#OQ-B2) rules for `--write`).** Only an explicit
-  `--write` invocation may touch the filesystem (one-writer rule). If the target
-  file already contains the Vantage pointer stanza, refuse with exit `2` rather
-  than duplicating it. If the target file exists without the stanza, append it
+- **Write mode (`--write`, human-invoked only; [OQ-B2](#OQ-B2) A).** Only an
+  explicit `--write` invocation may touch the filesystem (one-writer rule). If
+  the target file already contains the Vantage pointer stanza, refuse with exit
+  `2` rather than duplicating it. If the target file exists without the stanza,
+  append it
   after a blank line; if missing, create it (creating parent directories only
   when writing `SKILL.md`). Write via a temporary file and atomic rename so an
   I/O or permission error exits non-zero and leaves no half-written file.
@@ -423,15 +418,15 @@ Two prerequisites are already in place: this repo's own
 [`AGENTS.md`](../../AGENTS.md) points agents at `vantage-check style-guide` and
 `vantage-check <file>` (`681f1fa8`, dogfooding **P5**), and `uvx vantage-check`
 resolves on PyPI since `v0.5.4` ([§5.1](#51-where-the-packaging-stands)). The
-remaining work, once the open questions below are ruled:
+remaining work, in build order:
 
-1. **The generator subcommand**, printing to stdout only, with format selection
-   per [OQ-B1](#OQ-B1) and [OQ-B3](#OQ-B3).
+1. **The `vantage-check init` subcommand**, printing to stdout by default, with
+   `--format agents-md|skill` ([OQ-B1](#OQ-B1) A, [OQ-B3](#OQ-B3) A).
 2. **The payload's proactive instruction** in `respondingInstructions`
-   ([`useReviewStore.ts`](../../frontend/src/stores/useReviewStore.ts)), sized
-   per [OQ-B5](#OQ-B5) and obeying the read/write boundary from
-   [OQ-B2](#OQ-B2).
-3. **`--write` mode**, only if [OQ-B2](#OQ-B2) rules for it.
+   ([`useReviewStore.ts`](../../frontend/src/stores/useReviewStore.ts)) — one
+   read-only sentence naming `vantage-check init` ([OQ-B5](#OQ-B5) A,
+   [OQ-B2](#OQ-B2) A).
+3. **Human-invoked `--write` mode** on `vantage-check init` ([OQ-B2](#OQ-B2) A).
 
 ## 9. Alternatives considered
 
@@ -471,105 +466,11 @@ remaining work, once the open questions below are ruled:
 | OQ-B6 | Designer decision (owner may overturn): no schema version, token, or conditionality in the payload — the state it would probe is unobservable, and [`inline-markup.md`](../reference/inline-markup.md) **D3** forbids version negotiation | 2026-09-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** | ✅ |
 | — | Designer decision from [OQ-VS1](../reference/checker-version-skew.md#why-its-this-way) B (owner may overturn): [OQ-B6](#decision-ledger) amended so the payload is a pure function of the document *and the build*, with a release viewer's own release riding in front of the checker command as `VANTAGE_VIEWER` ([`checker-version-skew.md` §5](../reference/checker-version-skew.md#5-the-viewers-version-in-the-review-payload)) | 2026-10-01 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), **P6** | ✅ |
 | OQ-B7 | Designer decision from [OQ-P2](../reference/pypi-distribution.md#why-its-this-way) (owner may overturn): separate PyPI distributions for server (`vantage-md`) and CLI (`vantage-check`), moved to and settled in [`pypi-distribution.md` §7](../reference/pypi-distribution.md#7-two-pypi-projects-at-one-version) | 2026-09-01 | [§5.1](#51-where-the-packaging-stands) | ✅ |
+| OQ-B1 | **A — `vantage-check init`** (with `--format agents-md\|skill`). Reads as setup rather than another check and keeps `style-guide` meaning one thing. | 2026-12-15 | [§4.1](#41-generator-contract-and-edge-cases), [§8](#8-what-i-would-build-in-order) | — |
+| OQ-B2 | **A — Read-only in the payload; `--write` is human-invoked only.** The review payload mentions `vantage-check init` without asking the agent to edit repository config. | 2026-12-15 | [§3](#3-fixative-and-proactive), [§4.1](#41-generator-contract-and-edge-cases), [§8](#8-what-i-would-build-in-order) | — |
+| OQ-B3 | **A — Both `AGENTS.md` stanza and `SKILL.md`, and stop there.** Covers the portable always-in-context file and progressive disclosure without tool-specific formats. | 2026-12-15 | [§4](#4-what-proactive-persists), [§4.1](#41-generator-contract-and-edge-cases) | — |
+| OQ-B5 | **A — One sentence.** Append a single sentence naming `vantage-check init` after the check paragraph in `respondingInstructions`. | 2026-12-15 | [§3.1](#31-why-the-payload-never-asks-whether-the-agent-already-knows), [§8](#8-what-i-would-build-in-order) | — |
 
 ## Open Questions
 
-Settled questions move to the [Decision Ledger](#decision-ledger) above.
-
-1. 💬 **OQ-B1: What command should print the agent setup snippet?**
-
-   A developer finishes their first Vantage review and wants a snippet for their
-   agent's config so future docs follow Vantage's rules automatically. Today
-   `vantage-check` has `check`, `style-guide`, and `index`, with no setup
-   command. The name we pick will be frozen into every review payload.
-
-   - **A — `vantage-check init` (with `--format agents-md|skill`).** Reads as
-     setup rather than another check, and keeps `style-guide` meaning one thing.
-   - **B — `vantage-check style-guide --format agents-md|skill`.** Adds no
-     top-level command, but overloads a command that currently prints the full
-     guide.
-   - **C — `vantage-check install-guide`.** Explicit about its purpose, but
-     longer to type and read in the payload.
-
-   <!-- vantage: question id=OQ-B1 leaning="A (`vantage-check init`) — reads as setup rather than another check, and keeps `style-guide` meaning one thing." -->
-
-   _Leaning:_ A (`vantage-check init`) — reads as setup rather than another
-   check, and keeps `style-guide` meaning one thing.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-2. 💬 **OQ-B2: Should the review payload ask the agent to write agent config, or stay read-only?**
-
-   A reviewer copies comments from Vantage and pastes them into their coding
-   agent to fix one Markdown file. Today the pasted text only asks the agent to
-   check that file before delivering. Adding a setup instruction
-   ([§3](#3-fixative-and-proactive)) forces a choice on whether a pasted review
-   comment authorizes editing repository config.
-
-   - **A — Read-only in the payload; `--write` is human-invoked only.** The
-     payload mentions the setup command without asking the agent to edit
-     `AGENTS.md`. Prevents surprise repo edits, but requires the human to opt
-     in.
-   - **B — Ask the agent to persist the pointer.** The payload instructs the
-     agent to append the snippet on first contact. Makes setup automatic, but
-     modifies repository files from a pasted review comment.
-
-   <!-- vantage: question id=OQ-B2 leaning="A (Read-only in the payload; `--write` is human-invoked only) — a pasted review comment is thin consent for editing repository config, and surprise writes get tools uninstalled." -->
-
-   _Leaning:_ A (Read-only in the payload; `--write` is human-invoked only) — a
-   pasted review comment is thin consent for editing repository config, and
-   surprise writes get tools uninstalled.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-3. 💬 **OQ-B3: Which formats should the generator emit?**
-
-   Two teams adopt Vantage: one keeps project rules in a plain `AGENTS.md`
-   loaded every session, and the other uses a `SKILL.md` whose short description
-   triggers on demand when writing Markdown. Today neither has a generated
-   snippet. Supporting more formats widens reach but adds templates to maintain.
-
-   - **A — Both `AGENTS.md` stanza and `SKILL.md`, and stop there.** Covers the
-     portable always-in-context file and progressive disclosure with two tiny
-     templates.
-   - **B — `AGENTS.md` stanza only.** Minimal surface, but leaves skill-based
-     agents with no progressive-disclosure template.
-   - **C — `SKILL.md` only.** Fits skill-capable agents, but misses plain
-     `AGENTS.md` workflows.
-
-   <!-- vantage: question id=OQ-B3 leaning="A (Both `AGENTS.md` stanza and `SKILL.md`, and stop there) — covers the portable case and progressive disclosure without taking on tool-specific formats." -->
-
-   _Leaning:_ A (Both `AGENTS.md` stanza and `SKILL.md`, and stop there) —
-   covers the portable case and progressive disclosure without taking on
-   tool-specific formats.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-4. 💬 🤷 **OQ-B5: How much space in the review payload should the setup instruction take?**
-
-   Every time a reviewer clicks Copy in Vantage, the clipboard carries the
-   delivery instructions and the pre-delivery check paragraph. Adding a setup
-   instruction means every future review turn carries those extra tokens, even
-   in repositories already configured.
-
-   - **A — One sentence.** Appends a single sentence naming the setup command
-     after the check paragraph. Keeps token cost minimal, at the risk of being
-     skimmed.
-   - **B — A short block with per-format commands.** Spells out the exact
-     command for each format in a short fenced block. Easier to act on
-     immediately, but adds several lines to every review payload forever.
-
-   <!-- vantage: question id=OQ-B5 leaning="A (One sentence) — the check paragraph is already the longest non-protocol block in the payload, and extra lines compound on every turn." -->
-
-   _Leaning:_ A (One sentence) — the check paragraph is already the longest
-   non-protocol block in the payload, and extra lines compound on every turn.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
+All open questions are settled. See [Decision Ledger](#decision-ledger).

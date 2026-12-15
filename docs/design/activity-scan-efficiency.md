@@ -1,23 +1,19 @@
 ---
 title: "The activity warm was reading the whole disk every 30 seconds"
 date: 2026-10-10
-status: in-review
-stage: DESIGN
-next: "Rule OQ-1 and OQ-2 — whether the timer survives as a scanner, and what `last_activity` means"
+status: accepted
+stage: DECIDED
+next: "Move `last_activity` updates onto the file watcher with the timer as backstop (OQ-1 B), preserving newest visible Markdown timestamp semantics (OQ-2 A) and loose-project clone-map refreshes"
 tags: [performance, daemon, disk-io, watcher]
-summary: "The daemon's 30s last-activity warm ran four git processes per repository, including an unexcluded working-tree walk, with no concurrency limit. The bounded warm shipped in fe075e46 and cache sharing in 6be08a56 removed the disk saturation; two open questions ask whether last_activity moves onto the watcher and what the timestamp means."
-design-audit:
-  content-sha256: "0c36e841b30b101148f94e4b8abe040528a0f84ca71e66d05a5a915a7e839015"
-  open-oqs:
-    - OQ-1
-    - OQ-2
+summary: "The daemon's 30s last-activity warm ran four git processes per repository, including an unexcluded working-tree walk, with no concurrency limit. The bounded warm shipped in fe075e46 and cache sharing in 6be08a56 removed the disk saturation; OQ-1 (B: watcher-driven updates with timer backstop) and OQ-2 (A: newest visible Markdown timestamp) are settled."
 ---
 
 # The activity warm was reading the whole disk every 30 seconds
 
-**Status:** 2026-12-12. Audited against `c4c617fe`. The bounded warm shipped in
-`fe075e46` (with per-repository cache scoping and limit sharing in `4e3c1ebd`
-and `6be08a56`); [OQ-1](#OQ-1) and [OQ-2](#OQ-2) ask whether it goes further.
+**Status:** 2026-12-15. Decided ([OQ-1](#OQ-1) ruled B, [OQ-2](#OQ-2) ruled A).
+The bounded warm shipped in `fe075e46` (with per-repository cache scoping and
+limit sharing in `4e3c1ebd` and `6be08a56`); watcher-driven `last_activity`
+updates with the timer kept as a reconciliation backstop remain to be built.
 
 > **In short.** `last_activity` is one timestamp shown on each repository in the
 > project list, and the daemon was computing it by running four git processes
@@ -43,10 +39,8 @@ so background walk cost stops hiding inside a request's.
 a reader. A change the watcher misses can leave `last_activity` stale for up to
 ten minutes.
 
-**Start at [§2](#2-the-bounded-warm)** — what is built today. [§4](#4-open-questions)
-holds the two rulings that decide whether the design goes further or graduates.
-
-**Needs your ruling:** [OQ-1](#OQ-1), [OQ-2](#OQ-2).
+**Start at [§2](#2-the-bounded-warm)** — what is built today and the settled
+watcher-driven update path ([OQ-1](#OQ-1), [OQ-2](#OQ-2)).
 
 **Reads with:** [`serve-clones-directory.md`](../reference/serve-clones-directory.md)
 (how `warmActivity` also refreshes a loose project's `clones` map, and the
@@ -114,8 +108,20 @@ Three orthogonal changes shipped in `fe075e46`, each landing on its own axis.
 > serving a directory of clones, it also recomputes the `clones` map
 > ([`serve-clones-directory.md` §4.3](../reference/serve-clones-directory.md#43-links-from-a-loose-note-into-a-clone)),
 > and it runs at startup, on the 0→1 WebSocket transition, and on each rescan
-> pass. Any watcher-driven replacement chosen in [OQ-1](#OQ-1) must keep those
-> `clones` refreshes intact.
+> pass. The watcher-driven update path ([OQ-1](#OQ-1)) keeps those `clones`
+> refreshes intact.
+
+### 2.1 Settled target behavior (watcher-driven updates + newest visible Markdown)
+
+- **Watcher-driven updates with timer backstop ([OQ-1](#OQ-1) B).** Because the
+  file watcher already receives every Markdown write and `.git` state change,
+  `last_activity` updates move onto the watcher so saves reflect immediately,
+  with a startup seed and the bounded timer retained solely as a reconciliation
+  backstop for missed events (preserving loose-project `clones` refreshes).
+- **Timestamp meaning ([OQ-2](#OQ-2) A).** `last_activity` remains the newest
+  visible Markdown timestamp (commit time or uncommitted modification time,
+  excluding ignored directories) so it matches Recents and reflects uncommitted
+  edits.
 
 ## 3. Stats and host diagnostics
 
@@ -141,58 +147,11 @@ needs a host-side edit to read beyond `--user`. The Prometheus/Grafana stack on
 
 ## 4. Open Questions
 
-1. 💬 **OQ-1: Should `last_activity` move onto the file watcher, or stay on the gated 30-second timer?**
+All open questions are settled. See [Decision Ledger](#decision-ledger).
 
-   A reader saves a Markdown file in one of twenty served repositories and opens
-   the project picker. Today the gated timer skips quiet repositories and waits
-   up to 30 seconds to probe the changed one (with a ten-minute full reconcile).
-   Moving updates onto the watcher updates the timestamp on save, but requires a
-   startup seed, watcher wiring, and keeping loose-project clone-map refreshes
-   intact.
-
-   - **A — Keep the gated 30-second timer.** No further code; up to 30-second
-     lag on save, and this design can graduate once the timestamp meaning is
-     ruled.
-   - **B — Move updates to the watcher, timer as backstop.** Immediate updates
-     on save; requires building the watcher update path and seed.
-
-   <!-- vantage: question id=OQ-1 leaning="B (Move updates to the watcher, timer as backstop) — the watcher already receives every Markdown write and .git state change, so the timer is only needed to repair missed events." -->
-
-   _Leaning:_ B (Move updates to the watcher, timer as backstop) — the watcher
-   already receives every Markdown write and `.git` state change, so the timer
-   is only needed to repair missed events.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-2. 💬 **OQ-2: What should a repository's `last_activity` timestamp mean?**
-
-   A reader opens the project picker or multi-repo home list and sees a relative
-   timestamp beside each repository, sorted newest first. Today that timestamp
-   is the newest visible Markdown file (commit time or uncommitted modification
-   time, excluding ignored directories), which matches the Recents list and
-   works from cold start.
-
-   - **A — Newest visible Markdown timestamp.** Matches Recents and reflects
-     uncommitted edits, at the cost of a bounded working-tree walk when a
-     repository changes.
-   - **B — Newest git commit time.** One cheap `git log`, no working-tree walk,
-     but blind to uncommitted Markdown edits and shifted by rebase.
-   - **C — Newest file-watcher event.** Zero git processes after startup, but
-     needs a cold-start seed and misses changes when a watcher degrades.
-
-   <!-- vantage: question id=OQ-2 leaning="A (Newest visible Markdown timestamp) — matches what a reader sees in Recents and reflects uncommitted edits without counting ignored files." -->
-
-   _Leaning:_ A (Newest visible Markdown timestamp) — matches what a reader sees
-   in Recents and reflects uncommitted edits without counting ignored files.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-## 5. Decision Ledger
+## Decision Ledger
 
 | ID | Ruling / Decision | Date | Settled in | Built |
 | :--- | :--- | :--- | :--- | :--- |
-| — | No rulings yet. | | | |
+| OQ-1 | **B — Move updates to the watcher, timer as backstop.** The watcher already receives every Markdown write and `.git` state change, so `last_activity` updates move onto the watcher with a startup seed and the timer retained only as a reconciliation backstop (keeping loose-project `clones` refreshes intact). | 2026-12-15 | [§2.1](#21-settled-target-behavior-watcher-driven-updates--newest-visible-markdown) | — |
+| OQ-2 | **A — Newest visible Markdown timestamp.** Keep `last_activity` as the newest visible Markdown timestamp (commit or uncommitted mtime, excluding ignored files), matching Recents. | 2026-12-15 | [§2.1](#21-settled-target-behavior-watcher-driven-updates--newest-visible-markdown) | ✅ |
