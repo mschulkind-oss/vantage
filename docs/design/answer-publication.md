@@ -1,19 +1,18 @@
 ---
 title: "An agent reply is not a recorded decision"
 status: accepted
-stage: DECIDED
-next: "Update user guides and reference docs, then retire this design to GRADUATED"
+stage: GRADUATED
 ---
 
 # An agent reply is not a recorded decision
 
-**Status:** 2026-12-15. Shared authoring instructions (`618f86ed`), the
-scanner-proved ownership, lifecycle-label, and ledger-evidence layer
+**Status:** 2026-12-15. Retired (`GRADUATED`). Shared authoring instructions
+(`618f86ed`), the scanner-proved ownership, lifecycle-label, and
+ledger-evidence layer
 ([`planning-ownership.md`](../reference/planning-ownership.md)), and the
 reply-outcome safeguard settled in [OQ-AP1](#OQ-AP1) (`4b1340d4`, `23f0fcab`,
-`8c13d1e7`) are built. User-guide updates, reference updates, and design
-retirement remain
-([`answer-publication-plan.md`](./answer-publication-plan.md#task-ap4-user-guides-reference-updates-and-design-retirement)).
+`8c13d1e7`) are built, and the user guides and reference documentation are
+updated.
 
 > **In short.** Record a user's ruling before working through its consequences.
 > Vantage should distinguish an agent asking for another ruling from an agent

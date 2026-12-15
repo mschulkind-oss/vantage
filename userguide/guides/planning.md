@@ -843,13 +843,25 @@ counting the questions on other roadmaps leave it out. Nothing is
 written into the document: `vantage-check index`, which reads documents and no
 comments, counts it as before.
 
-Once the agent replies, or you dismiss the comment, the question needs you
-again until its document says it is settled: its row is marked **New reply**,
-and the next layout makes it a card that offers Answer… again. A take says what became of it, *Leaning taken — the agent replied* or
-*Leaning taken — dismissed*, and is not offered again, since that would send
-the agent the same leaning twice: answer with Answer…, or, while nobody has
-replied, Undo the take and take it afresh. Review mode in the document offers
-the same, in the row at the end of the question.
+Once the agent replies, or you dismiss the comment, what happens next depends on
+both the reply's `outcome` and the saved document:
+
+- **`outcome: "recorded"` against an open or blocked question** shows *Agent
+  replied — document still open* and keeps the question agent-owned (out of
+  *Needs you*) until the document records the ruling (`✅` or compacted into the
+  `Decision Ledger`).
+- **`outcome: "deferred"`** shows *Waiting on the agent* along with the reply's
+  stated obstacle and keeps the question agent-owned (out of *Needs you*).
+- **`outcome: "clarification"`, an absent `outcome`, or a dismissed comment**
+  returns an open question to *Needs you* (*Agent replied, question still
+  open*): its row is marked **New reply**, and the next layout makes it a card
+  that offers Answer… again. A take says what became of it, *Leaning taken —
+  the agent replied* or *Leaning taken — dismissed*, and is not offered again,
+  since that would send the agent the same leaning twice: answer with Answer…,
+  or, while nobody has replied, Undo the take and take it afresh. Review mode
+  in the document offers the same, in the row at the end of the question.
+- **A newer edit or follow-up from you** supersedes any earlier outcome and
+  waits on the agent again.
 
 An answer counts from the moment the page opens, whichever roadmap's question
 it answers. One whose document's comments take longer than a second to load is
@@ -937,7 +949,8 @@ holds the text it is anchored to. **Attach to question…** on a listed comment
 shows what you wrote beside the question's current text and ties it only when you
 confirm; **Copy requests** copies these comments, separately from your
 answers. A card also shows what has happened to its question: _Open_, _Response
-saved, waiting for agent_, _Agent replied, question still open_, _Ruling recorded_,
+saved, waiting for agent_, _Agent replied — document still open_, _Waiting on
+the agent_, _Agent replied, question still open_, _Ruling recorded_,
 _Compacted_ or _Question removed from document_, or a fact about its document that
 stops it being checked. While its comments are being read for the first time it
 says _Checking_. _Agent replied_ is not a ruling: the document is what records one.
@@ -987,7 +1000,12 @@ many candidate documents, the reason reads _scan refused_ instead.
 to the agent in one trip, rather than one trip per document. Beside it is the
 number of comments waiting on the agent on the questions the page lists: not
 dismissed, and not yet answered, or edited or replied to since the agent's last
-answer. With none, the button is disabled.
+answer — plus agent-owned threads whose latest current-round reply carried
+`outcome: "recorded"` (while the question is still open or blocked in the
+document) or `outcome: "deferred"`. For those agent-owned threads, the payload
+includes your original answer and the agent's latest reply, asking the agent to
+resolve the obstacle or finish recording the ruling. With none, the button is
+disabled.
 
 It counts and copies the comments on every question the page lists, whether or
 not it has a card, folded groups included, and those of every

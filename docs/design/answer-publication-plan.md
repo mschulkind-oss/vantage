@@ -2,7 +2,7 @@
 title: "An agent reply is not a recorded decision — implementation plan"
 date: 2026-12-15
 status: accepted
-stage: DECIDED
+stage: GRADUATED
 planning-actions: none
 tags: [planning, review, inbox, plan]
 depends-on: [answer-publication.md]

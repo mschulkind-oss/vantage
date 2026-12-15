@@ -114,6 +114,7 @@ trailing newline means a line ended, not that the agent is done.
 |---|---|
 | `path` | The document's repo-relative path. Must stay inside the repo. |
 | `id` | The comment's short id, from the payload (the `[abcd1234]` in each heading). A unique prefix of the full id is enough. |
+| `outcome` | Optional (for planning questions). `"recorded"` when the ruling is saved in the document, `"clarification"` when another human decision is needed (asking the narrower question in `summary`), or `"deferred"` when the ruling is not yet recorded (stating the obstacle in `summary`). Omit or leave empty (`""`) for ordinary prose comments or legacy deliveries. Any other unrecognized value logs a `slog.Warn` warning and is normalized to absent without failing the delivery or sibling lines. |
 | `summary` | One sentence: what the agent changed. Rendered inline under your comment. |
 | `round` | Which turn the answer was written against — the thread's length in the payload the agent read. Lets Vantage tell "answered the latest turn" from "answered something you have since replied to." |
 | `nonce` | A fresh random string per line. Vantage uses it to recognize a redelivered line. |
@@ -137,7 +138,9 @@ left strictly alone. Draining one committed file is:
    watcher pass cannot race the read.
 2. **Parse** — read every line. A line that is not valid JSON, has no `id`, or
    names a path outside the repo is logged and skipped; the rest of the file
-   still applies.
+   still applies. An omitted or empty `outcome` normalizes silently to absent;
+   any other unrecognized `outcome` value logs via `slog.Warn` and normalizes
+   to absent without failing the delivery or sibling lines in the file.
 3. **Apply** — record each response as an agent reply on the matching comment,
    capturing the document's before/after text for the diff shown in the panel.
    "Record" means one JSON file per reviewed document, rewritten atomically —
@@ -254,12 +257,19 @@ gitignore step above is still yours to do.
 consumed twice. But an agent that re-runs its delivery step writes *new* lines
 with *fresh* nonces — as the instructions tell it to — which the nonce alone
 cannot recognize. So a delivery is also treated as a redelivery when the
-comment already carries an agent reply with **the same round and the same
-summary**.
+comment already carries an agent reply with **the same round, the same
+normalized `outcome`, and the same summary**.
 
-The round is what makes that safe: the same summary against a *later* round is
-a genuine second answer and still applies. Two identical summaries in the same
-round cannot be anything but the same answer arriving twice.
+The round and `outcome` are what make that safe: the same summary against a
+*later* round is a genuine second answer and still applies, and correcting an
+`outcome` (for example, from `deferred` to `recorded`) on the same round and
+summary still lands. Two identical summaries with the same `outcome` in the
+same round cannot be anything but the same answer arriving twice.
+
+**Legacy deliveries and older servers stay compatible.** Existing deliveries
+and stored reviews without an `outcome` need no migration and preserve their
+legacy behavior. Older Vantage servers ignore unknown JSON fields on inbox
+lines, so a delivery carrying `outcome` does not break an older server.
 
 **An answer that arrives after you replied does not silence your reply.** If
 the agent was still working when you posted a follow-up, its delivery lands

@@ -2,8 +2,8 @@
 title: "Planning question ownership, editing sessions and updates — the built contract"
 status: accepted
 stage: CURRENT
-verified: 2026-12-14
-verified_commit: 0ed4d509
+verified: 2026-12-15
+verified_commit: 8c13d1e7
 covers:
   - internal/review/
   - internal/api/review_command_handlers.go
@@ -245,12 +245,14 @@ question.
 never from a stored verdict. It is a question's lifecycle (`lifecycleOf`), a
 document condition, or _Checking_:
 
-| Label                                                        | When                                                                               |
-| :----------------------------------------------------------- | :--------------------------------------------------------------------------------- |
-| Open                                                         | readable, no pending comment, not ✅                                               |
-| Response saved, waiting for agent                            | a bound comment is pending for the agent                                           |
-| Agent replied, question still open                           | an unresolved bound comment has an agent reaction and nothing is pending           |
-| Ruling recorded                                              | the directive is ✅ in the current scan                                            |
+| Label                                                        | When                                                                                                                                                                           |
+| :----------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open                                                         | readable, no pending comment, not ✅                                                                                                                                           |
+| Response saved, waiting for agent                            | a bound comment is pending for the agent                                                                                                                                       |
+| Agent replied — document still open                          | nothing is pending, no bound comment has a governing `clarification` reply, and a bound comment's latest current-round reply has `outcome: "recorded"` (coverage not `"other"`) while the question is still open or blocked (agent-owned, out of *Needs you*, eligible for **Copy answers**) |
+| Waiting on the agent                                         | nothing is pending, no bound comment has a governing `clarification` reply or `recorded` disagreement, and a bound comment's latest current-round reply has `outcome: "deferred"` (coverage not `"other"`); displays the stated obstacle summary (agent-owned, out of *Needs you*, eligible for **Copy answers**) |
+| Agent replied, question still open                           | nothing is pending and an unresolved bound comment's governing reply is `clarification` (which takes precedence over `recorded`/`deferred` on sibling bound comments) or has an absent `outcome` (returns to *Needs you*) |
+| Ruling recorded                                              | the directive is ✅ in the current scan                                                                                                                                        |
 | Checking                                                     | the question is here, and its reviews were never read as one reading with the scan |
 | Not checked — scan refused / too large to scan / scan failed | the document is not in the scan: `refused`, `skipped` or `unreadable`              |
 | Id appears more than once                                    | the id is in `directiveIds` and no question holds it                               |
@@ -293,9 +295,11 @@ Only a document never yet read as one stays unpaired. The groups in
 > `ownership` is `unknown` shows a cue beside its text on a card — "(anchor moved)"
 > for `question_not_at_anchor` (its question id stays proven), "(checker not
 > installed)", "(scan refused)", else "(ownership unknown)" —
-> in the review panel list and in the answer popover. A label never says an agent
-> reply recorded an outcome; [OQ-AP1](../design/answer-publication.md#OQ-AP1) stays open in
-> [answer-publication.md](../design/answer-publication.md).
+> in the review panel list and in the answer popover. Reply outcomes
+> (`recorded`, `clarification`, `deferred`) follow
+> [answer-publication.md](../design/answer-publication.md#3-the-proposed-safeguard):
+> only structural evidence in the live scan (`✅` or `ledgerIds` with no
+> directive) settles a question.
 
 ## 6. Editing sessions
 
@@ -522,7 +526,6 @@ Deliberate omissions and open follow-ups; none is claimed above.
 | Selected quote across source markup or a link destination                                       | Matches rendered text only; containment, not uniqueness                                                                                                                                                                                                                                                                                                                                                                               | [§4.2](#42-binding)                      |
 | _Not checked — checker not installed_ on a card                                                 | The band's conditions come from the browser's scan, which never yields this; the server's reason shows only as the comment's "(checker not installed)" cue                                                                                                                                                                                                                                                                            | [§5](#5-lifecycle-labels)                |
 | A compacted answer shown under its document as _Ruling recorded, waiting for the agent's reply_ | Listed with the other comments without a question, as _Compacted_                                                                                                                                                                                                                                                                                                                                                                     | [§4.3](#43-how-the-page-reads-ownership) |
-| Reply outcome enum                                                                              | Not built, by decision: [OQ-AP1](../design/answer-publication.md#OQ-AP1) is open                                                                                                                                                                                                                                                                                                                                                      | answer-publication                       |
 | Replies without an id on a discarded new root                                                   | Cannot be recorded in `deleted_ids`                                                                                                                                                                                                                                                                                                                                                                                                   | [§6](#6-editing-sessions)                |
 
 ## 10. Tests
