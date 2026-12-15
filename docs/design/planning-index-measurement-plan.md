@@ -53,7 +53,7 @@ and
 
 ## Rules for every task
 
-- **Load-independent CPU-time verdicts (`OQ-PM3`).** Never wait for an idle
+- **Load-independent CPU-time verdicts ([`OQ-PM3`](./planning-index-measurement.md#OQ-PM3)).** Never wait for an idle
   machine or refuse a run because host load average is above 4. Judge
   benchmarked targets on load-independent Chromium thread CPU time
   (`Performance.getMetrics` deltas for `TaskDuration`, `ScriptDuration`,
@@ -170,7 +170,8 @@ and
     and informational wall-clock and starting load average — in
     [`docs/reference/planning-index.md` §18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
     beside the 2026-10-01 and 2026-10-06 runs, retire the `< 4` load-average
-    rule in §18, update the top-of-document **MEASURED** lines in
+    rule in [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured),
+    update the top-of-document **MEASURED** lines in
     [`docs/reference/planning-index.md`](../reference/planning-index.md), and
     document any genuine CPU-time scale-fixture miss with its raw numbers and
     attribution so `pm4` can fix or escalate it.
