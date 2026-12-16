@@ -202,9 +202,11 @@ export function installProbe(): void {
   };
 
   const has = (selector: string) => document.querySelector(selector) !== null;
-  // The planning page (`PlanningPage.tsx`): the section bar, the progress
-  // line that stands in its place while the index builds, and the sections.
-  const SECTION_BAR = '[data-content-scroll] main nav[aria-label="Sections"]';
+  // The planning page (`PlanningPage.tsx`): the filter line (the frame's top,
+  // §6.3), the progress line that stands in its place while the index builds,
+  // and the sections.
+  const SECTION_BAR =
+    '[data-content-scroll] main [data-testid="planning-filter"]';
   const PROGRESS_LINE = '[data-content-scroll] main p[role="status"]';
   const firstSectionFilled = () => {
     const first = document.querySelector("[data-planning-sections] section");

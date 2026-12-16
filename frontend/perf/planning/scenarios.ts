@@ -17,7 +17,20 @@
  */
 import type { Browser, CDPSession, Page, Request } from "@playwright/test";
 import { appliedBy } from "./filterText.ts";
+import {
+  attributeLongTasks,
+  diffPerfMetrics,
+  extractTracedTasks,
+  parsePerfMetrics,
+  round1 as round,
+  type AttributedTask,
+  type CpuMetrics,
+  type TraceEvent,
+  type TracedTask,
+} from "./metrics.ts";
 import { installProbe, type ProbeState } from "./probe.ts";
+
+export type { AttributedTask, CpuMetrics };
 
 export interface FlowOptions {
   /** Ms between the `g` and the `p` of `g p`: the usual gap a reader leaves. */
@@ -42,39 +55,6 @@ export interface Served {
   start: string;
 }
 
-/**
- * A long task inside a window where planning code runs (D6), with the scripts
- * that started inside it, as the long animation frames report them.
- */
-export interface AttributedTask {
-  /**
-   * `build`: the index's first build of the page session, from its first need
-   * to ready. `page`: from the `p` of `g p` until the page has settled.
-   * `typing`: from a typed query's first keydown until the last results it
-   * made painted (T3). `after`: from then until the typing flow's wait ends,
-   * which holds the URL's write after the idle pause.
-   */
-  window: "build" | "page" | "typing" | "after";
-  /**
-   * Whether planning code ran it. In `page`, every task: the planning page's
-   * render, from the frame's commit to the sections'. In `build`, any task
-   * when the scan ran on the main thread (the inline client), or a task that
-   * handled the scan worker's messages (`Worker.onmessage`) unless it was the
-   * held document's own first render (`heldRender`).
-   */
-  planning: boolean;
-  /**
-   * True when a `build`-window `Worker.onmessage` task released the hold and
-   * performed the held document's first render (`documentCommitted` fell in
-   * that task), so it is reported separately from planning code (`planning`).
-   */
-  heldRender: boolean;
-  /** Ms after the window opened; negative when it began before. */
-  at: number;
-  duration: number;
-  scripts: { invoker: string; source: string; fn: string; duration: number }[];
-}
-
 /** A page load's planning index (D7). */
 export interface IndexLoad {
   /** From the first need to ready, as the store logs it. */
@@ -88,6 +68,8 @@ export interface IndexLoad {
   /** No worker at all: the scan ran on the main thread (the inline client). */
   inlineClient: boolean;
   longTasks: AttributedTask[];
+  /** Load-independent thread CPU time and deterministic work counters. */
+  cpu: CpuMetrics | null;
 }
 
 /** One `g p` (D1, D2, D4, D9, D10, and D6's page window). */
@@ -97,6 +79,8 @@ export interface GpResult {
   /** Layout shift after the keypress, as the browser scores it. */
   cls: number;
   longTasks: AttributedTask[];
+  /** Load-independent thread CPU time and deterministic work counters. */
+  cpu: CpuMetrics | null;
   heapMB: number | null;
   domElements: number | null;
 }
@@ -138,9 +122,9 @@ export interface BuildingRun {
   /** The index was still building when `g p` was pressed, as the flow needs. */
   building: boolean;
   longTasks: AttributedTask[];
+  /** Load-independent thread CPU time and deterministic work counters. */
+  cpu: CpuMetrics | null;
 }
-
-const round = (n: number) => Math.round(n * 10) / 10;
 
 async function newPage(browser: Browser, options: FlowOptions) {
   const context = await browser.newContext({
@@ -161,6 +145,7 @@ async function newPage(browser: Browser, options: FlowOptions) {
   }
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
+  await cdp.send("Performance.enable");
   if (options.cpuSlowdown > 1) {
     await cdp.send("Emulation.setCPUThrottlingRate", {
       rate: options.cpuSlowdown,
@@ -202,52 +187,55 @@ async function indexReady(page: Page, options: FlowOptions) {
   });
 }
 
-/** The long tasks inside `windows`, each with the scripts that ran in it. */
-function attribute(
-  state: ProbeState,
-  windows: { name: AttributedTask["window"]; start: number; end: number }[],
-  inlineClient = false,
-): AttributedTask[] {
-  return state.longTasks.flatMap((task) => {
-    const end = task.start + task.duration;
-    const window = windows.find((w) => task.start < w.end && end > w.start);
-    if (window === undefined) return [];
-    // A task is one entry point and what it queued as microtasks; the
-    // timeline's clock is coarse, so a script may start a hair before it.
-    const scripts = state.frames
-      .flatMap((f) => f.scripts)
-      .filter((s) => s.start >= task.start - 1 && s.start < end)
-      .map((s) => ({
-        invoker: s.invoker,
-        source: s.source,
-        fn: s.fn,
-        duration: round(s.duration),
-      }));
-    const fromWorker = scripts.some((s) => s.invoker.startsWith("Worker."));
-    const docCommitted = state.documentCommitted;
-    const heldRender =
-      window.name === "build" &&
-      !inlineClient &&
-      fromWorker &&
-      docCommitted !== null &&
-      docCommitted >= task.start - 1 &&
-      docCommitted <= end + 5;
-    const planning =
-      window.name !== "build" || inlineClient || (fromWorker && !heldRender);
-    return [
-      {
-        window: window.name,
-        planning,
-        heldRender,
-        at: round(task.start - window.start),
-        duration: round(task.duration),
-        scripts,
-      },
-    ];
+async function withMeasuredWindow<T>(
+  page: Page,
+  cdp: CDPSession,
+  fn: () => Promise<T>,
+): Promise<{ value: T; cpu: CpuMetrics; tracedTasks: TracedTask[] }> {
+  const chunks: TraceEvent[] = [];
+  const onData = (e: { value: TraceEvent[] }) => {
+    chunks.push(...e.value);
+  };
+  cdp.on("Tracing.dataCollected", onData);
+  const done = new Promise<void>((resolve) => {
+    cdp.once("Tracing.tracingComplete", () => resolve());
   });
+  await cdp.send("Tracing.start", {
+    categories: "toplevel,blink.user_timing",
+  });
+  const before = parsePerfMetrics(
+    (await cdp.send("Performance.getMetrics")).metrics,
+  );
+  try {
+    const value = await fn();
+    const after = parsePerfMetrics(
+      (await cdp.send("Performance.getMetrics")).metrics,
+    );
+    const markStartMs = await page.evaluate(() => {
+      const m = performance.mark("__perf_sync");
+      return m.startTime;
+    });
+    await cdp.send("Tracing.end");
+    await done;
+    const tracedTasks = extractTracedTasks(chunks, "__perf_sync", markStartMs);
+    return { value, cpu: diffPerfMetrics(before, after), tracedTasks };
+  } catch (err) {
+    await Promise.race([
+      cdp.send("Tracing.end").then(() => done),
+      new Promise((r) => setTimeout(r, 1000)),
+    ]).catch(() => {});
+    throw err;
+  } finally {
+    cdp.off("Tracing.dataCollected", onData);
+  }
 }
 
-function indexLoad(state: ProbeState, workers: string[]): IndexLoad {
+function indexLoad(
+  state: ProbeState,
+  workers: string[],
+  cpu: CpuMetrics,
+  tracedTasks: readonly TracedTask[],
+): IndexLoad {
   const index = state.index;
   const scan = workers[0];
   return {
@@ -260,29 +248,38 @@ function indexLoad(state: ProbeState, workers: string[]): IndexLoad {
     longTasks:
       index === null
         ? []
-        : attribute(
+        : attributeLongTasks(
             state,
             [{ name: "build", start: index.at - index.ms, end: index.at }],
             workers.length === 0,
+            tracedTasks,
           ),
+    cpu,
   };
 }
 
 /** A load of `file`, ready: shown, its index built, settled. */
 async function load(
   page: Page,
+  cdp: CDPSession,
   workers: string[],
   go: () => Promise<unknown>,
   file: string,
   options: FlowOptions,
 ): Promise<{ load: IndexLoad; state: ProbeState }> {
   workers.length = 0;
-  await go();
-  await documentShown(page, file, options);
-  await indexReady(page, options);
-  await page.waitForTimeout(options.settleMs);
-  const state = await probe(page);
-  return { load: indexLoad(state, workers), state };
+  const {
+    value: state,
+    cpu,
+    tracedTasks,
+  } = await withMeasuredWindow(page, cdp, async () => {
+    await go();
+    await documentShown(page, file, options);
+    await indexReady(page, options);
+    await page.waitForTimeout(options.settleMs);
+    return probe(page);
+  });
+  return { load: indexLoad(state, workers, cpu, tracedTasks), state };
 }
 
 async function heapAfterGC(cdp: CDPSession): Promise<number> {
@@ -301,21 +298,27 @@ async function gp(
   measureHeap: boolean,
 ): Promise<GpResult> {
   await page.locator("[data-content-scroll]").first().focus();
-  await page.keyboard.press("g");
-  await page.waitForTimeout(options.gapMs);
-  await page.keyboard.press("p");
-  await page.waitForFunction(
-    () => {
-      const state = window.__planningPerf;
-      return (
-        state !== undefined && state.frame !== null && state.cards !== null
-      );
-    },
-    null,
-    { timeout: options.timeoutMs, polling: 50 },
-  );
-  await page.waitForTimeout(options.settleMs);
-  const state = await probe(page);
+  const {
+    value: state,
+    cpu,
+    tracedTasks,
+  } = await withMeasuredWindow(page, cdp, async () => {
+    await page.keyboard.press("g");
+    await page.waitForTimeout(options.gapMs);
+    await page.keyboard.press("p");
+    await page.waitForFunction(
+      () => {
+        const state = window.__planningPerf;
+        return (
+          state !== undefined && state.frame !== null && state.cards !== null
+        );
+      },
+      null,
+      { timeout: options.timeoutMs, polling: 50 },
+    );
+    await page.waitForTimeout(options.settleMs);
+    return probe(page);
+  });
   const key = state.key ?? 0;
   const result: GpResult = {
     frameMs: state.frame === null ? null : round(state.frame),
@@ -326,9 +329,13 @@ async function gp(
           .filter((s) => s.start >= key && !s.input)
           .reduce((sum, s) => sum + s.value, 0) * 1000,
       ) / 1000,
-    longTasks: attribute(state, [
-      { name: "page", start: key, end: Number.POSITIVE_INFINITY },
-    ]),
+    longTasks: attributeLongTasks(
+      state,
+      [{ name: "page", start: key, end: Number.POSITIVE_INFINITY }],
+      false,
+      tracedTasks,
+    ),
+    cpu,
     heapMB: null,
     domElements: null,
   };
@@ -407,6 +414,7 @@ export async function mainRun(
     const start = urlOf(served, served.start);
     const cold = await load(
       page,
+      cdp,
       workers,
       () => page.goto(start),
       served.start,
@@ -423,6 +431,7 @@ export async function mainRun(
     await documentShown(page, served.start, options);
     const warm = await load(
       page,
+      cdp,
       workers,
       () => page.reload(),
       served.start,
@@ -437,6 +446,7 @@ export async function mainRun(
       for (const file of what.holdDocs) {
         const loaded = await load(
           page,
+          cdp,
           workers,
           () => page.goto(urlOf(served, file)),
           file,
@@ -468,7 +478,7 @@ export async function buildingRun(
   served: Served,
   options: FlowOptions,
 ): Promise<BuildingRun> {
-  const { context, page } = await newPage(browser, options);
+  const { context, page, cdp } = await newPage(browser, options);
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve));
   try {
@@ -485,36 +495,48 @@ export async function buildingRun(
       () => window.__planningPerf?.index === null,
     );
     await page.locator("[data-content-scroll]").first().focus();
-    await page.keyboard.press("g");
-    await page.waitForTimeout(options.gapMs);
-    await page.keyboard.press("p");
-    await page.waitForFunction(
-      () => {
-        const state = window.__planningPerf;
-        return state !== undefined && (state.progress ?? state.frame) !== null;
-      },
-      null,
-      { timeout: options.timeoutMs, polling: 50 },
-    );
-    release();
-    await indexReady(page, options);
-    await page.waitForFunction(
-      () => window.__planningPerf?.cards != null,
-      null,
-      {
-        timeout: options.timeoutMs,
-        polling: 50,
-      },
-    );
-    await page.waitForTimeout(options.settleMs);
-    const state = await probe(page);
+    const {
+      value: state,
+      cpu,
+      tracedTasks,
+    } = await withMeasuredWindow(page, cdp, async () => {
+      await page.keyboard.press("g");
+      await page.waitForTimeout(options.gapMs);
+      await page.keyboard.press("p");
+      await page.waitForFunction(
+        () => {
+          const state = window.__planningPerf;
+          return (
+            state !== undefined && (state.progress ?? state.frame) !== null
+          );
+        },
+        null,
+        { timeout: options.timeoutMs, polling: 50 },
+      );
+      release();
+      await indexReady(page, options);
+      await page.waitForFunction(
+        () => window.__planningPerf?.cards != null,
+        null,
+        {
+          timeout: options.timeoutMs,
+          polling: 50,
+        },
+      );
+      await page.waitForTimeout(options.settleMs);
+      return probe(page);
+    });
     const key = state.key ?? 0;
     return {
       progressMs: state.progress === null ? null : round(state.progress),
       building: building && state.progress !== null,
-      longTasks: attribute(state, [
-        { name: "page", start: key, end: Number.POSITIVE_INFINITY },
-      ]),
+      longTasks: attributeLongTasks(
+        state,
+        [{ name: "page", start: key, end: Number.POSITIVE_INFINITY }],
+        false,
+        tracedTasks,
+      ),
+      cpu,
     };
   } finally {
     release();
@@ -529,10 +551,11 @@ export async function firstBuildRun(
   served: Served,
   options: FlowOptions,
 ): Promise<IndexLoad> {
-  const { context, page, workers } = await newPage(browser, options);
+  const { context, page, cdp, workers } = await newPage(browser, options);
   try {
     const cold = await load(
       page,
+      cdp,
       workers,
       () => page.goto(urlOf(served, served.start)),
       served.start,
@@ -622,6 +645,8 @@ export interface TypingRun extends TypingPass {
   inOrder: boolean;
   /** T3: every long task from the first keydown on, by window. */
   longTasks: AttributedTask[];
+  /** Load-independent thread CPU time and deterministic work counters. */
+  cpu: CpuMetrics | null;
   /** Long animation frames, 50 ms or more, from the first keydown to the last results painted. */
   longFrames: { at: number; duration: number; blocking: number }[];
   /** T4: layout shift from the first keydown on, as the browser scores it. */
@@ -720,29 +745,47 @@ export async function typingRun(
     );
     const entries = await page.evaluate(() => history.length);
     await page.waitForTimeout(300);
-    const from = await page.evaluate(() => performance.now());
-    const t0 = Date.now();
-    for (const [i, char] of chars.entries()) {
-      await sleep(t0 + i * pass.gapMs - Date.now());
-      await page.keyboard.type(char);
-    }
-    await page
-      .waitForFunction(
-        ([filter, from]) =>
-          window.__planningPerf?.shown.some(
-            (s) => s.filter === filter && s.committed >= from && s.painted,
-          ) === true,
-        [final, from] as const,
-        { timeout: 10_000, polling: 50 },
-      )
-      .catch(() => {});
-    await page.waitForTimeout(options.settleMs);
-    const state = await probe(page);
+    let from = 0;
+    const {
+      value: state,
+      cpu,
+      tracedTasks,
+    } = await withMeasuredWindow(page, cdp, async () => {
+      from = await page.evaluate(() => performance.now());
+      const t0 = Date.now();
+      for (const [i, char] of chars.entries()) {
+        await sleep(t0 + i * pass.gapMs - Date.now());
+        await page.keyboard.type(char);
+      }
+      await page
+        .waitForFunction(
+          ([filter, from]) =>
+            window.__planningPerf?.shown.some(
+              (s) => s.filter === filter && s.committed >= from && s.painted,
+            ) === true,
+          [final, from] as const,
+          { timeout: 10_000, polling: 50 },
+        )
+        .catch(() => {});
+      await page.waitForTimeout(options.settleMs);
+      return probe(page);
+    });
     const historyAdded = (await page.evaluate(() => history.length)) - entries;
     const urlFilter = new URL(page.url()).searchParams.get("filter");
     return {
       ...pass,
-      ...readTyping(state, from, chars, texts, applies, makes, held, final),
+      ...readTyping(
+        state,
+        from,
+        chars,
+        texts,
+        applies,
+        makes,
+        held,
+        final,
+        tracedTasks,
+      ),
+      cpu,
       historyAdded,
       urlFilter,
       reviews: reviews.sent,
@@ -762,6 +805,7 @@ function readTyping(
   makes: (string | null)[],
   held: readonly string[],
   final: string,
+  tracedTasks: readonly TracedTask[],
 ) {
   const downs = state.keys.filter((k) => k.at >= from);
   if (downs.length !== chars.length) {
@@ -854,10 +898,15 @@ function readTyping(
       (s) => s.committed > seen && s.filter !== final,
     ).length,
     inOrder: order.every((k, i) => i === 0 || k >= order[i - 1]),
-    longTasks: attribute(state, [
-      { name: "typing", start: first, end },
-      { name: "after", start: end, end: Number.POSITIVE_INFINITY },
-    ]),
+    longTasks: attributeLongTasks(
+      state,
+      [
+        { name: "typing", start: first, end },
+        { name: "after", start: end, end: Number.POSITIVE_INFINITY },
+      ],
+      false,
+      tracedTasks,
+    ),
     longFrames: state.frames
       .filter((f) => f.start + f.duration > first && f.start < end)
       .map((f) => ({

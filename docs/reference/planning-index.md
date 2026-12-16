@@ -104,22 +104,26 @@ The design's comment autosave is in [`comment-autosave.md`](comment-autosave.md)
 Of the perimeter's other commits since `3fbfaa4`, those that changed what this
 document describes amended it themselves, and `80ec9eb7` and `191dbdfe` change none
 of its claims.
-**MEASURED at scale on 2026-10-01**, against `46c4091`'s code: every scale target
-in [§18](#18-scale-targets-and-what-has-been-measured) has been run against the
-build, or is held by a test. The scale fixture meets every target but D6 as the
-harness counts it and D3's cold slope, which the runs cannot resolve, and this
-repository misses D2, D4's cards and D9. Each of those waits on a ruling or a run
-in [its own piece of work](../design/planning-index-measurement.md).
-**MEASURED for the planning filter's typing targets on 2026-10-06**, against
-`5013844`'s code: T1 to T4 met on both trees in the one batch that began below a
-load average of 4, which rose to about 18 midway, so the verdict is a weak one
-([§18](#18-scale-targets-and-what-has-been-measured)). UNMEASURED: T1 to T4 since
-the two rulings of 2026-10-06 and `b5a0860`'s fixes, on a machine that stays quiet
-through a batch, at 20,000 questions, at each page size of _Needs you_, and while
-the index builds; D6's long tasks
-on a cold filtered load; what a 0.8.x viewer does with a planning link, which is
-read from its code and not run; and the filter line with assistive technology and
-with an input method composing.
+**MEASURED at scale on 2026-12-15**, against `c1e7ccc4`'s code with
+load-independent Chromium thread CPU time and deterministic work counters
+([§18](#18-scale-targets-and-what-has-been-measured), retiring the `< 4`
+load-average gate): the fixed-size scale fixture meets D1, D2, D3 (cold, revisit,
+and warm CPU-time slopes `-0.10 / 0.34 / -0.11` ms/doc), D4, D5, D6 (`0`
+planning CPU long tasks `tdur >= 50 ms` across 80 alternating 45/60 runs and
+the 15–60 sweep), D7, D9 (MiB), D10, and T4; the hold stays (`0` of `60` warm
+loads had all data in hand).
+**MEASURED for the planning filter's typing targets at `--page-size 50` on
+2026-12-15**, against `c1e7ccc4`'s code: T1–T4 met at 15 documents, while 60
+documents missed T1 (`1` of `170` keystrokes over `50` ms, max `56`), T2 (`104`
+of `120` over `100` ms, `84` superseded, `committed` p95 `178.4` ms), and T3
+(`2` typing and `7` burst CPU long tasks `tdur >= 50 ms`, max `54.6` / `60.8`
+ms), with `1,635.9` ms `ScriptDuration` and `62,079.5` DOM nodes over the
+typing window — recorded in
+[§18](#18-scale-targets-and-what-has-been-measured) for
+[the measurement work](../design/planning-index-measurement.md) to close.
+UNMEASURED: what a 0.8.x viewer does with a planning link, which is read from
+its code and not run; and the filter line with assistive technology and with an
+input method composing.
 
 The **planning index** is Vantage's model of a repository's planning documents:
 their frontmatter, their open questions and the links between them. It is
@@ -4756,9 +4760,12 @@ planning-perf --targets typing`:
 - **Runs.** At least ten runs a cell on the scale fixture at 60 documents (this
   repository's `--repo .` may be interleaved as informational context), and the
   p95s are over the pooled keystrokes: 170 or more for T1, 120 or more for T2.
-  Each batch records its one-minute load average when it begins, and one that
-  began above 4, the line the 2026-10-01 runs kept, is reported and never judged.
-  A comparison between two builds alternates their runs in one batch.
+  The `< 4` starting load-average gate used by the 2026-10-01 and 2026-10-06
+  runs is retired: verdicts use load-independent Chromium thread CPU time
+  (`Performance.getMetrics` deltas and CDP `Tracing` per-task `tdur >= 50 ms`)
+  and deterministic work counters, while wall-clock timings and starting load
+  average are recorded as informational metadata. A comparison between two
+  builds alternates their runs in one batch.
 - **What it cannot see:** a typist's irregular rhythm, typing on a page whose index
   is still building, and an input method composing.
 
@@ -4813,6 +4820,70 @@ its verdict is a weak one. Times are in ms.
   long task and T4 0; at page size 50, 33.3, 130.2 and 28.2,
   15 of 120 over 100 at 60 with one long task of 64 ms, and T4 0. UNMEASURED: page
   size 50 on a quiet machine, where T2 at 60 documents is the one target at risk.
+- **Load-independent CPU-time verification pass, on 2026-12-15,** against
+  `c1e7ccc4`'s code (plus the CPU-time harness instrumentation in
+  `frontend/perf/planning/`) in headless Chromium `158.0.8127.36` on the
+  32-core shared host without waiting for an idle machine. Three runs:
+  1. **40 alternating runs at 45 and 60 documents** (`--size 45,60 --targets
+     D1,D2,D3,D6 --runs 40`, starting load `22.1 15.4 12.8`):
+     - **D1** (wall medians, cold / revisit / warm): `43.8 / 27.2 / 33.3` ms at
+       45; `41.8 / 31.0 / 34.9` ms at 60 (**Met**, target `<= 60`).
+     - **D2** (CPU `TaskDuration` medians): `196.4 / 117.8 / 140.9` ms at 45
+       (`ScriptDuration 151.1 / 90.5 / 104.6`, `LayoutDuration 10.3 / 4.0 /
+       4.0`, `RecalcStyleDuration 9.1 / 6.4 / 9.6`, `LayoutCount 3 / 4 / 3`,
+       `RecalcStyleCount 7 / 6 / 7`; wall `185.0 / 119.0 / 135.1`); `194.9 /
+       122.9 / 139.3` ms at 60 (`ScriptDuration 149.4 / 90.4 / 105.4`,
+       `LayoutDuration 9.6 / 3.9 / 4.0`, `RecalcStyleDuration 9.6 / 6.3 / 9.8`,
+       `LayoutCount 3 / 4 / 3`, `RecalcStyleCount 7 / 6 / 7`; wall `183.7 /
+       116.9 / 133.1`) (**Met**, target `<= 250`).
+     - **D3** (45 to 60 slope): CPU `TaskDuration` slope `-0.10 / 0.34 / -0.11`
+       ms/doc (cold / revisit / warm; wall `-0.09 / -0.14 / -0.13`) (**Met**,
+       target `<= 0.5`; cold D3 is now resolved).
+     - **D6** (`tdur >= 50 ms`): `0` planning CPU long tasks across all 80 runs
+       (`0` build, `0` page; `wallPlanning` `3` at 45, `1` at 60, longest 71 ms
+       were OS-preempted with `tdur < 50 ms`; `heldRender` `0` at 45, `1` at 60
+       with `tdur 50.4 ms`, wall 60 ms) (**Met**, target `none`).
+  2. **Full scale-fixture baseline at 15, 30, 45, and 60 documents** (`--size
+     15,30,45,60 --targets D1,D2,D4,D5,D6,D7,D9,D10,hold`, 3 runs/cell,
+     starting load `25.3 25.0 21.2`):
+
+| #    | Scale fixture (15 · 30 · 45 · 60 documents; cold / revisit / warm)                                                                                                                                                              | Result                  |
+| :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------- |
+| D1   | Wall `42.5 / 25.9 / 31.2` · `46.2 / 19.7 / 33.9` · `51.5 / 27.0 / 28.8` · `50.2 / 45.1 / 39.9`                                                                                                                                 | Met                     |
+| D2   | CPU `TaskDuration` `191.1 / 131.7 / 151.4` · `201.9 / 108.6 / 117.2` · `235.2 / 144.0 / 163.0` · `229.6 / 154.8 / 209.5` (`LayoutCount` `3/4/3`); wall `176.6 / 123.0 / 140.6` · `190.4 / 105.8 / 115.6` · `222.1 / 140.7 / 147.3` · `216.3 / 163.1 / 199.1` | Met                     |
+| D4   | Frame wall `104.7 / 91.5 / 92.3` · `119.9 / 104.7 / 110.0` · `115.9 / 105.0 / 109.4` · `114.9 / 103.9 / 113.8`; cards CPU `TaskDuration` `390.8 / 311.1 / 331.8` · `396.1 / 302.3 / 365.1` · `388.8 / 311.0 / 333.6` · `361.3 / 334.2 / 348.9` (wall `389.1 / 318.6 / 327.8` · `393.6 / 307.5 / 367.8` · `384.9 / 312.7 / 332.4` · `359.0 / 321.2 / 347.7`) | Met                     |
+| D5   | Wall `37.2` · `40.5` · `47.9` · `44.1` (CPU `TaskDuration` `289.5` · `274.9` · `358.5` · `430.5`, `building: true` in all 12 runs)                                                                                            | Met                     |
+| D6   | `0` planning CPU long tasks (`tdur >= 50 ms`) at every size (`wallPlanning` `0 · 1 · 0 · 2`, longest 61 ms; `heldRender` `5 · 5 · 6 · 6`, longest `tdur` `134.0 · 146.2 · 140.4 · 179.3` ms)                               | Met                     |
+| D7   | Cold wall `353` · `616` · `1092` · `1243` (CPU `TaskDuration` `323.4` · `324.8` · `424.4` · `397.5`, `helpers: 0`, `inlineClient: false`); warm wall `58` · `55` · `67` · `73`                                                 | Met                     |
+| D9   | `12.2 / 12.6 / 12.2` · `12.6 / 13.1 / 12.6` · `12.9 / 13.4 / 12.9` · `13.1 / 13.6 / 13.2` MiB (`0.020–0.022` MiB/doc)                                                                                                          | Met (in MiB)            |
+| D10  | `1,013` · `1,134` · `1,134` · `1,134` DOM elements                                                                                                                                                                            | Met                     |
+| hold | `0 of 15` `allInHand` at every size (`lastAfterContentMs` medians `65.4 · 60.8 · 78.7 · 103.3` ms)                                                                                                                             | The hold stays          |
+
+  3. **Typing at `--page-size 50`, 10 runs at 15 and 60 documents** (`--targets
+     typing --size 15,60 --page-size 50 --runs 10`, starting load `22.6 21.6
+     18.9`):
+
+| #   | 15 documents (`--page-size 50`)                                                                                        | 60 documents (`--page-size 50`)                                                                                                                                               | Result at 60 |
+| :--- | :--------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------- |
+| T1  | `p50 <16`, `p95 16`, `max 24`, `over50 0` (`echo` `p95 17.3`)                                                          | `p50 <16`, `p95 16`, `max 56`, `over50 1` of `170` (`echo` `p95 21.3`, `max 55.8`); burst `p95 32`, `max 56`, `over50 1`                                                     | **Missed**   |
+| T2  | `p50 29.2`, `p95 76.6`, `max 85`, `over100 0`, `superseded 0` (`committed` `p95 57.2`)                                 | `104` of `120` over `100`, `84` superseded (`p50/p95/max` `never painted`), `committed` `p50 109.8`, `p95 178.4`, `max 194.0` ms; burst `settledMs` `265.4` (`p95 358.9`)      | **Missed**   |
+| T3  | `0` CPU long tasks (`tdur >= 50 ms`; `wallLongTasks 0`, `afterTyping 0`); burst `0` CPU long tasks                     | `2` typing CPU long tasks (`tdur` max `54.6` ms; `wallLongTasks 3`, max `57` ms); burst `7` CPU long tasks (`tdur` max `60.8` ms; `wallLongTasks 8`, max `61` ms)            | **Missed**   |
+| T4  | `cls 0`, `clsAll 0`, `runsShifted 0`                                                                                   | `cls 0`, `clsAll 0`, `runsShifted 0`                                                                                                                                          | Met          |
+
+     - **Attribution for the 60-document `--page-size 50` misses (for `pm4`):**
+       over the typing window (`Performance.getMetrics` medians), 60 documents
+       spent `1,952.2` ms `TaskDuration` (`1,635.9` ms `ScriptDuration`, `31.3`
+       ms `LayoutDuration`, `76.1` ms `RecalcStyleDuration`, `29`
+       `LayoutCount`, `133.5` `RecalcStyleCount`, `62,079.5` `Nodes`,
+       `54,133,564` bytes `JSHeapUsedSize`), compared with `479.9` ms
+       `TaskDuration` (`205.0` ms `ScriptDuration`, `49.1` ms `LayoutDuration`,
+       `81.9` ms `RecalcStyleDuration`, `37` `LayoutCount`, `49`
+       `RecalcStyleCount`, `10,882` `Nodes`, `20,838,094` bytes
+       `JSHeapUsedSize`) at 15 documents. At `--page-size 50`, typing at 60
+       documents incurs ~8× more `ScriptDuration` and ~5.7× more DOM nodes
+       across the 17-keystroke sequence, causing keystrokes to take >100 ms to
+       commit and supersede 84 of 120 applied filter transitions.
+
 - **In the browser on the end-to-end fixture,** `frontend/e2e/planning_filter.spec.ts`
   holds criteria 13 and 14 below, and that a cold filtered link and an Enter shift
   nothing painted and leave `history.length` as it was. It reports criterion 8's long

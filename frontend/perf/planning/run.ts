@@ -30,6 +30,7 @@ import {
   writeFixture,
   type FixtureReport,
 } from "./fixture.ts";
+import { summarizeCpuMetrics, summarizeD6, summarizeT3 } from "./metrics.ts";
 import {
   buildingRun,
   firstBuildRun,
@@ -321,15 +322,26 @@ function summarize(result: SubjectResult, targets: Set<Target>) {
     Object.fromEntries(
       SCENARIOS.map((s) => [s, cell(runs.map((run) => read(gpOf(run, s))))]),
     );
+  const byScenarioCpu = (runs: MainRun[]) =>
+    Object.fromEntries(
+      SCENARIOS.map((s) => [
+        s,
+        summarizeCpuMetrics(runs.map((run) => gpOf(run, s).cpu)),
+      ]),
+    );
   const { main, heap, dev } = result;
   if (main.length > 0) {
     if (targets.has("D1")) out.D1 = byScenario(main, (gp) => gp.frameMs);
     if (targets.has("D2") || targets.has("D3")) {
-      out.D2 = byScenario(main, (gp) => gp.cardsMs);
+      out.D2 = {
+        ...byScenario(main, (gp) => gp.cardsMs),
+        cpu: byScenarioCpu(main),
+      };
     }
     if (targets.has("D7")) {
       const loads = (pick: (run: MainRun) => IndexLoad) => ({
         ...cell(main.map((run) => pick(run).readyMs)),
+        cpu: summarizeCpuMetrics(main.map((run) => pick(run).cpu)),
         helpers: main.map((run) => pick(run).helpers),
         inlineClient: main.some((run) => pick(run).inlineClient),
       });
@@ -372,28 +384,12 @@ function summarize(result: SubjectResult, targets: Set<Target>) {
       ]),
       ...result.building.flatMap((run) => run.longTasks),
     ];
-    const planning = tasks.filter((t) => t.planning);
-    const heldRender = tasks.filter((t) => t.heldRender);
-    const other = tasks.filter((t) => !t.planning && !t.heldRender);
-    out.D6 = {
-      planning: planning.length,
-      build: planning.filter((t) => t.window === "build").length,
-      page: planning.filter((t) => t.window === "page").length,
-      longestMs:
-        planning.length === 0
-          ? null
-          : Math.max(...planning.map((t) => t.duration)),
-      heldRender: heldRender.length,
-      heldRenderLongestMs:
-        heldRender.length === 0
-          ? null
-          : Math.max(...heldRender.map((t) => t.duration)),
-      other: other.length,
-    };
+    out.D6 = summarizeD6(tasks);
   }
   if (targets.has("D5") && result.building.length > 0) {
     out.D5 = {
       ...cell(result.building.map((run) => run.progressMs)),
+      cpu: summarizeCpuMetrics(result.building.map((run) => run.cpu)),
       building: result.building.map((run) => run.building),
     };
   }
@@ -401,6 +397,7 @@ function summarize(result: SubjectResult, targets: Set<Target>) {
     out.D4 = {
       frame: byScenario(dev, (gp) => gp.frameMs),
       cards: byScenario(dev, (gp) => gp.cardsMs),
+      cpu: byScenarioCpu(dev),
     };
   }
   if (result.typing.length > 0) out.typing = typingSummary(result.typing);
@@ -408,6 +405,7 @@ function summarize(result: SubjectResult, targets: Set<Target>) {
   if (result.firstBuild.length > 0) {
     out.firstBuild = {
       ...cell(result.firstBuild.map((load) => load.readyMs)),
+      cpu: summarizeCpuMetrics(result.firstBuild.map((load) => load.cpu)),
       documents: result.firstBuild[0]?.documents,
       candidates: result.firstBuild[0]?.candidates,
       helpers: result.firstBuild.map((load) => load.helpers),
@@ -466,25 +464,17 @@ function echoSummary(runs: TypingRun[]) {
 /** T3 and T4 over `runs`. */
 function quietSummary(runs: TypingRun[]) {
   const tasks = runs.flatMap((run) => run.longTasks);
-  const typing = tasks.filter((t) => t.window === "typing");
-  const after = tasks.filter((t) => t.window === "after");
   const frames = runs.flatMap((run) => run.longFrames);
   const longest = (values: number[]) =>
     values.length === 0 ? null : Math.max(...values);
   return {
-    T3: {
-      longTasks: typing.length,
-      longestMs: longest(typing.map((t) => t.duration)),
-      longFrames: frames.length,
-      longestFrameMs: longest(frames.map((f) => f.duration)),
-      afterTyping: after.length,
-      afterLongestMs: longest(after.map((t) => t.duration)),
-    },
+    T3: summarizeT3(tasks, frames),
     T4: {
       cls: longest(runs.map((run) => run.cls)),
       clsAll: longest(runs.map((run) => run.clsAll)),
       runsShifted: runs.filter((run) => run.clsAll > 0).length,
     },
+    cpu: summarizeCpuMetrics(runs.map((run) => run.cpu)),
   };
 }
 
@@ -546,15 +536,16 @@ function slope(results: SubjectResult[]) {
   if (fixtures.length < 2) return null;
   const [from, to] = fixtures.slice(-2);
   const docs = sizeOf(to) - sizeOf(from);
-  const at = (r: SubjectResult, s: (typeof SCENARIOS)[number]) =>
-    median(r.main.map((run) => gpOf(run, s).cardsMs));
-  return {
-    from: sizeOf(from),
-    to: sizeOf(to),
-    msPerDocument: Object.fromEntries(
+  const at = (
+    r: SubjectResult,
+    s: (typeof SCENARIOS)[number],
+    pick: (gp: GpResult) => number | null,
+  ) => median(r.main.map((run) => pick(gpOf(run, s))));
+  const slopeOf = (pick: (gp: GpResult) => number | null) =>
+    Object.fromEntries(
       SCENARIOS.map((s) => {
-        const a = at(from, s);
-        const b = at(to, s);
+        const a = at(from, s, pick);
+        const b = at(to, s, pick);
         return [
           s,
           a === null || b === null
@@ -562,7 +553,12 @@ function slope(results: SubjectResult[]) {
             : Math.round(((b - a) / docs) * 100) / 100,
         ];
       }),
-    ),
+    );
+  return {
+    from: sizeOf(from),
+    to: sizeOf(to),
+    msPerDocument: slopeOf((gp) => gp.cardsMs),
+    cpuMsPerDocument: slopeOf((gp) => gp.cpu?.taskMs ?? null),
   };
 }
 
@@ -652,7 +648,10 @@ async function main(): Promise<void> {
   let browser: Browser | null = null;
   try {
     const binary = buildBinary(scratch, args.build);
-    browser = await chromium.launch();
+    browser = await chromium.launch({
+      executablePath:
+        process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+    });
     const chrome: Browser = browser;
     const prepare = async (
       subject: SubjectResult["subject"],
