@@ -179,8 +179,10 @@ Since 2026-10-01, two things have moved on `main`:
 - **The hold** stays, and
   [§12.3](../reference/planning-index.md#123-the-hold) records why.
 - **When every miss is closed and every target resolved,** the reference holds
-  the record, and this document is deleted, with its roadmap entry, the
-  reference's two links to it, and the link in
+  the record, and this document and its companion plan are retired in place by
+  setting `stage: GRADUATED` in frontmatter (removing `next:` and marking the
+  status line retired), while removing the roadmap entry, the reference's two
+  links to it, and the link in
   [`frontend/perf/planning/README.md`](../../frontend/perf/planning/README.md).
 
 ## Decision Ledger

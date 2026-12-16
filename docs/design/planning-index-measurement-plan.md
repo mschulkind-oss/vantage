@@ -202,7 +202,7 @@ and
 - **After:** pm4
 - **Seat:** docs
 - **Waits on questions:** none
-- **Verify:** `just cli && ./packages/vantage-check/dist/vantage-check roadmap.md docs/reference/planning-index.md frontend/perf/planning/README.md`
+- **Verify:** `just cli && ./packages/vantage-check/dist/vantage-check roadmap.md docs/reference/planning-index.md frontend/perf/planning/README.md docs/design/planning-index-measurement.md docs/design/planning-index-measurement-plan.md`
 - **Criteria:**
   - **c1:** Confirm every scale-fixture target in
     [`docs/reference/planning-index.md` §18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
@@ -211,18 +211,23 @@ and
     hold stays, and re-stamp
     [`docs/reference/planning-index.md`](../reference/planning-index.md) as
     verified.
-  - **c2:** Delete
+  - **c2:** Retire
     [`docs/design/planning-index-measurement.md`](./planning-index-measurement.md)
     and this companion plan
-    (`docs/design/planning-index-measurement-plan.md`), and remove the four
-    references named in
+    (`docs/design/planning-index-measurement-plan.md`) in place by setting
+    `stage: GRADUATED` in each file's YAML frontmatter (and in
+    [`docs/design/planning-index-measurement.md`](./planning-index-measurement.md),
+    removing the `next:` frontmatter field and updating the **Status:** line to
+    note retirement as `GRADUATED`), leaving this `### Task pm5:` item block
+    untouched; and remove the four references named in
     [What a result changes](./planning-index-measurement.md#what-a-result-changes):
     the roadmap entry in [`roadmap.md`](../../roadmap.md), both links in
     [`docs/reference/planning-index.md`](../reference/planning-index.md) (the
     top **MEASURED** summary and the end of
     [§18](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured)'s
-    scale-targets record), and
-    the link in
+    scale-targets record), and the link in
     [`frontend/perf/planning/README.md`](../../frontend/perf/planning/README.md).
   - **c3:** `vantage-check` passes with zero errors on `roadmap.md`,
-    `docs/reference/planning-index.md`, and `frontend/perf/planning/README.md`.
+    `docs/reference/planning-index.md`, `frontend/perf/planning/README.md`,
+    `docs/design/planning-index-measurement.md`, and
+    `docs/design/planning-index-measurement-plan.md`.
