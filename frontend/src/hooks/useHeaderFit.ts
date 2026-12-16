@@ -31,7 +31,20 @@ export function useHeaderFit(): RefCallback<HTMLElement> {
     const content =
       typeof MutationObserver === "undefined"
         ? null
-        : new MutationObserver(fit);
+        : new MutationObserver((records) => {
+            if (
+              records.every((r) => {
+                const el =
+                  r.target instanceof Element
+                    ? r.target
+                    : r.target.parentElement;
+                return el?.closest(".hdr-reserve") !== null;
+              })
+            ) {
+              return;
+            }
+            fit();
+          });
     content?.observe(header, {
       childList: true,
       subtree: true,

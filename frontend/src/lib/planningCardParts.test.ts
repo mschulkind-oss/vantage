@@ -297,11 +297,13 @@ describe("afterClampMeasures", () => {
     expect(ran).toBe(false);
   });
 
-  it("runs at the end of the task, with the measurements, when nothing flushes them sooner", async () => {
+  it("runs before the next paint, with the measurements, when nothing flushes them sooner", async () => {
     const order: string[] = [];
     measureClampSoon({ read: () => false, write: () => order.push("write") });
     afterClampMeasures(() => order.push("then"));
-    await Promise.resolve();
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => resolve(undefined)),
+    );
     expect(order).toEqual(["write", "then"]);
   });
 });

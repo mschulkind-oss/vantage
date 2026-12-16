@@ -926,15 +926,19 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
     // on a question nested in this one's item is that question's.
     const index = indexBlocks(root);
     const onIt =
-      commentsOnQuestions(root, questions, comments ?? [], index).get(host) ??
-      [];
+      (comments?.length ?? 0) > 0
+        ? (commentsOnQuestions(root, questions, comments!, index).get(host) ??
+          [])
+        : [];
     const scoped = onIt.map((c) => c.id);
     const paintedOnIt =
       listComments === undefined || listComments === comments
         ? onIt
-        : (commentsOnQuestions(root, questions, listComments, index).get(
-            host,
-          ) ?? []);
+        : listComments.length > 0
+          ? (commentsOnQuestions(root, questions, listComments, index).get(
+              host,
+            ) ?? [])
+          : [];
 
     isolate(root, unit);
 
@@ -1006,6 +1010,18 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
     if (el === null || !el.isConnected) {
       setOverflowing(false);
       return;
+    }
+    if (moreRef.current) {
+      if (!unfolded && el.scrollTop !== 0) el.scrollTop = 0;
+      el.toggleAttribute(CARD_OVERFLOW_ATTR, !unfolded);
+      setOverflowing((prev) => (prev ? false : prev));
+      const unscroll = () => {
+        if (el.scrollTop !== 0) el.scrollTop = 0;
+      };
+      el.addEventListener("scroll", unscroll);
+      return () => {
+        el.removeEventListener("scroll", unscroll);
+      };
     }
     let live = true;
     const read = () => {

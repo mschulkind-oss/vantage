@@ -94,6 +94,30 @@ describe("useHeaderFit", () => {
     expect(yieldOf(getByTestId("header"))).toBe("");
   });
 
+  it("skips re-fitting when mutations occur only inside .hdr-reserve", async () => {
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    function HeaderWithReserve({ count }: { count: number }) {
+      const ref = useHeaderFit();
+      return (
+        <div ref={ref} data-testid="header">
+          <div className="hdr-lead">short</div>
+          <div className="hdr-tools">
+            <span className="hdr-reserve">
+              <span data-testid="count">{count}</span>
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    const { rerender } = render(<HeaderWithReserve count={1} />);
+    const callsAtMount = spy.mock.calls.length;
+
+    rerender(<HeaderWithReserve count={25} />);
+    await act(async () => {});
+    expect(spy.mock.calls.length).toBe(callsAtMount);
+  });
+
   it("stops observing once the header is gone", () => {
     const { unmount } = render(<Header name="short" />);
     expect(resizeCallbacks).toHaveLength(1);

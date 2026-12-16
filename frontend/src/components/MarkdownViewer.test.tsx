@@ -9,6 +9,10 @@ import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import axios from "axios";
 import { MarkdownViewer } from "./MarkdownViewer";
+import {
+  embeddedHastCacheSize,
+  resetEmbeddedHastCache,
+} from "../lib/embeddedHastCache";
 import { BrowserRouter } from "react-router-dom";
 import { useReviewStore } from "../stores/useReviewStore";
 import { useRepoStore } from "../stores/useRepoStore";
@@ -1865,5 +1869,53 @@ describe("MarkdownViewer — inline review entry", () => {
 
     expect(useReviewStore.getState().comments).toHaveLength(1);
     expect(posts()).toBe(1);
+  });
+});
+
+describe("embedded HAST cache", () => {
+  it("reuses parsed HAST across embedded renders while resolving each path's links and images", () => {
+    resetEmbeddedHastCache();
+    const content = "See [note](sibling.md) and ![pic](pic.png).";
+
+    const first = render(
+      <BrowserRouter>
+        <MarkdownViewer
+          content={content}
+          currentPath="a/one.md"
+          sourceLineOffset={10}
+          embedded
+        />
+      </BrowserRouter>,
+    );
+    expect(embeddedHastCacheSize()).toBe(1);
+    expect(first.getByRole("link", { name: "note" })).toHaveAttribute(
+      "href",
+      "/a/sibling.md",
+    );
+    expect(first.getByRole("img")).toHaveAttribute(
+      "src",
+      "/api/content?path=a%2Fpic.png",
+    );
+    first.unmount();
+
+    const second = render(
+      <BrowserRouter>
+        <MarkdownViewer
+          content={content}
+          currentPath="b/two.md"
+          sourceLineOffset={10}
+          embedded
+        />
+      </BrowserRouter>,
+    );
+    expect(embeddedHastCacheSize()).toBe(1);
+    expect(second.getByRole("link", { name: "note" })).toHaveAttribute(
+      "href",
+      "/b/sibling.md",
+    );
+    expect(second.getByRole("img")).toHaveAttribute(
+      "src",
+      "/api/content?path=b%2Fpic.png",
+    );
   });
 });

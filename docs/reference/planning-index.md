@@ -113,14 +113,14 @@ planning CPU long tasks `tdur >= 50 ms` across 80 alternating 45/60 runs and
 the 15–60 sweep), D7, D9 (MiB), D10, and T4; the hold stays (`0` of `60` warm
 loads had all data in hand).
 **MEASURED for the planning filter's typing targets at `--page-size 50` on
-2026-12-15**, against `c1e7ccc4`'s code: T1–T4 met at 15 documents, while 60
-documents missed T1 (`1` of `170` keystrokes over `50` ms, max `56`), T2 (`104`
-of `120` over `100` ms, `84` superseded, `committed` p95 `178.4` ms), and T3
-(`2` typing and `7` burst CPU long tasks `tdur >= 50 ms`, max `54.6` / `60.8`
-ms), with `1,635.9` ms `ScriptDuration` and `62,079.5` DOM nodes over the
-typing window — recorded in
-[§18](#18-scale-targets-and-what-has-been-measured) for
-[the measurement work](../design/planning-index-measurement.md) to close.
+2026-12-16**, after the `pm4` typing fixes over `1ab988f3`: T1–T4 are all met
+at both 15 and 60 documents (at 60 documents: T1 `p95 16` ms, `max 16` ms, `0`
+over `50` ms; T2 `p95 93.8` ms, `0` superseded, `committed` `p95 57.4` ms; T3
+`0` typing and `0` burst CPU long tasks `tdur >= 50 ms`; T4 `cls 0`), with
+`682.0` ms `TaskDuration` (`274.2` ms `ScriptDuration`) and `53,531` DOM nodes
+over the typing window — recorded in
+[§18](#18-scale-targets-and-what-has-been-measured), closing the misses from
+[the measurement work](../design/planning-index-measurement.md).
 UNMEASURED: what a 0.8.x viewer does with a planning link, which is read from
 its code and not run; and the filter line with assistive technology and with an
 input method composing.
@@ -4870,19 +4870,31 @@ its verdict is a weak one. Times are in ms.
 | T3  | `0` CPU long tasks (`tdur >= 50 ms`; `wallLongTasks 0`, `afterTyping 0`); burst `0` CPU long tasks                     | `2` typing CPU long tasks (`tdur` max `54.6` ms; `wallLongTasks 3`, max `57` ms); burst `7` CPU long tasks (`tdur` max `60.8` ms; `wallLongTasks 8`, max `61` ms)            | **Missed**   |
 | T4  | `cls 0`, `clsAll 0`, `runsShifted 0`                                                                                   | `cls 0`, `clsAll 0`, `runsShifted 0`                                                                                                                                          | Met          |
 
-     - **Attribution for the 60-document `--page-size 50` misses (for `pm4`):**
-       over the typing window (`Performance.getMetrics` medians), 60 documents
-       spent `1,952.2` ms `TaskDuration` (`1,635.9` ms `ScriptDuration`, `31.3`
-       ms `LayoutDuration`, `76.1` ms `RecalcStyleDuration`, `29`
-       `LayoutCount`, `133.5` `RecalcStyleCount`, `62,079.5` `Nodes`,
-       `54,133,564` bytes `JSHeapUsedSize`), compared with `479.9` ms
-       `TaskDuration` (`205.0` ms `ScriptDuration`, `49.1` ms `LayoutDuration`,
-       `81.9` ms `RecalcStyleDuration`, `37` `LayoutCount`, `49`
-       `RecalcStyleCount`, `10,882` `Nodes`, `20,838,094` bytes
-       `JSHeapUsedSize`) at 15 documents. At `--page-size 50`, typing at 60
-       documents incurs ~8× more `ScriptDuration` and ~5.7× more DOM nodes
-       across the 17-keystroke sequence, causing keystrokes to take >100 ms to
-       commit and supersede 84 of 120 applied filter transitions.
+     - **Re-measured typing at `--page-size 50` after `pm4` fixes, on
+       2026-12-16,** over `1ab988f3` (embedded HAST cache in
+       `MarkdownViewer`, `.hdr-reserve` mutation skip in `useHeaderFit`,
+       `more`-known clamp skip in `PlanningQuestionCard`, and
+       `requestAnimationFrame` scheduling in `measureClampSoon`), 10 runs at
+       15 and 60 documents (`--targets typing --size 15,60 --page-size 50 --runs
+       10`, starting load `6.8 7.4 8.9`):
+
+| #   | 15 documents (`--page-size 50`)                                                                                        | 60 documents (`--page-size 50`)                                                                                                                            | Result at 60 |
+| :--- | :--------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------- |
+| T1  | `p50 <16`, `p95 <16`, `max <16`, `over50 0` (`echo` `p95 11.3`, `max 14.0`)                                            | `p50 <16`, `p95 16`, `max 16`, `over50 0` of `170` (`echo` `p95 15.8`, `max 24.0`); burst `p95 40`, `max 56`, `over50 8` (`echo` `p95 57.7`)              | Met          |
+| T2  | `p50 23.8`, `p95 47.3`, `max 57.4`, `over100 0`, `superseded 0` (`committed` `p95 19.2`)                               | `p50 41.9`, `p95 93.8`, `max 119.2`, `over100 2` of `120`, `superseded 0`, `committed` `p50 17.3`, `p95 57.4`, `max 78.0`; burst `settledMs` `61.8` (`p95 74.6`) | Met          |
+| T3  | `0` CPU long tasks (`tdur >= 50 ms`; `wallLongTasks 0`, `afterTyping 0`); burst `0` CPU long tasks                     | `0` typing CPU long tasks (`tdur >= 50 ms`; `wallLongTasks 0`, `afterTyping 0`); burst `0` CPU long tasks (`wallLongTasks 0`)                             | Met          |
+| T4  | `cls 0`, `clsAll 0`, `runsShifted 0`                                                                                   | `cls 0`, `clsAll 0`, `runsShifted 0`                                                                                                                       | Met          |
+
+     - Over the 60-document typing window (`Performance.getMetrics` medians),
+       `TaskDuration` dropped from `1,952.2` to `682.0` ms (`ScriptDuration`
+       `1,635.9` to `274.2` ms, `LayoutDuration` `70.7` ms,
+       `RecalcStyleDuration` `164.6` ms, `LayoutCount` `41`, `RecalcStyleCount`
+       `51`, `Nodes` `53,531`, `JSHeapUsedSize` `28,107,848` bytes), vs
+       `344.5` ms `TaskDuration` (`124.4` ms `ScriptDuration`, `39.1` ms
+       `LayoutDuration`, `64.8` ms `RecalcStyleDuration`, `34.5` `LayoutCount`,
+       `40.5` `RecalcStyleCount`, `5,190` `Nodes`, `19,824,594` bytes
+       `JSHeapUsedSize`) at 15 documents. Every scale-fixture target (D1–D7,
+       D9, D10, T1–T4, and the hold) is now met and resolved.
 
 - **In the browser on the end-to-end fixture,** `frontend/e2e/planning_filter.spec.ts`
   holds criteria 13 and 14 below, and that a cold filtered link and an Enter shift

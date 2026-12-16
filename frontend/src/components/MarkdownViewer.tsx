@@ -7,6 +7,13 @@ import React, {
   useState,
 } from "react";
 import ReactMarkdown, { type ExtraProps } from "react-markdown";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import { toJsxRuntime, type Components } from "hast-util-to-jsx-runtime";
+import type { Root as HastRoot } from "hast";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import { unified } from "unified";
+import { getOrCreateEmbeddedHast } from "../lib/embeddedHastCache";
 import { VANTAGE_SENTINEL, buildPipeline, parseFrontmatter } from "vantage-md";
 import { MermaidDiagram, FrontmatterDisplay } from "vantage-md/react";
 import "highlight.js/styles/github.css";
@@ -798,8 +805,35 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
           </code>
         );
       },
+      ...(embedded
+        ? {
+            img({
+              node: _node,
+              src,
+              ...rest
+            }: React.ImgHTMLAttributes<HTMLImageElement> & ExtraProps) {
+              return (
+                <img
+                  src={
+                    src === undefined
+                      ? undefined
+                      : transformImageUri(src, "src")
+                  }
+                  {...rest}
+                />
+              );
+            },
+          }
+        : {}),
     }),
-    [handleLinkClick, resolveHref, headingWithAnchor, currentPath],
+    [
+      embedded,
+      handleLinkClick,
+      resolveHref,
+      headingWithAnchor,
+      currentPath,
+      transformImageUri,
+    ],
   );
 
   // The rendered document, as one element held across renders. The pipeline
@@ -807,8 +841,32 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
   // component renders for reasons that leave the body alone — the planning
   // index loading and changing with every push, a pending selection, a review
   // store write. An element equal to the last one is not rendered again.
-  const markdown = useMemo(
-    () => (
+  //
+  // Embedded card blocks also share their parsed/transformed HAST across
+  // sibling cards in the same block and across filter transitions, so a
+  // bounded cache skips re-running unified/remark/rehype on hits.
+  const markdown = useMemo(() => {
+    if (embedded) {
+      const key = `${bodyLineOffset + sourceLineOffset}\n${body}`;
+      const hast = getOrCreateEmbeddedHast(key, () => {
+        const processor = unified()
+          .use(remarkParse)
+          .use(remarkPlugins)
+          .use(remarkRehype, { allowDangerousHtml: true })
+          .use(rehypePlugins);
+        return processor.runSync(processor.parse(body)) as HastRoot;
+      });
+      return toJsxRuntime(hast, {
+        Fragment,
+        components: markdownComponents as Components,
+        ignoreInvalidStyle: true,
+        jsx,
+        jsxs,
+        passKeys: true,
+        passNode: true,
+      });
+    }
+    return (
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}
@@ -817,9 +875,17 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
       >
         {body}
       </ReactMarkdown>
-    ),
-    [remarkPlugins, rehypePlugins, transformImageUri, markdownComponents, body],
-  );
+    );
+  }, [
+    embedded,
+    bodyLineOffset,
+    sourceLineOffset,
+    remarkPlugins,
+    rehypePlugins,
+    transformImageUri,
+    markdownComponents,
+    body,
+  ]);
 
   // Link badges (docs/reference/planning-index.md §5). Ungated like the collapse
   // pass: a badge is how a link reads, not a review affordance. Until the index

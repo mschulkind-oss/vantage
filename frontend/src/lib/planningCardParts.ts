@@ -438,7 +438,13 @@ const afterMeasures: (() => void)[] = [];
  */
 export function measureClampSoon(job: ClampMeasure): void {
   pendingMeasures.push(job);
-  if (pendingMeasures.length === 1) queueMicrotask(flushClampMeasures);
+  if (pendingMeasures.length === 1) {
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => flushClampMeasures());
+    } else {
+      queueMicrotask(flushClampMeasures);
+    }
+  }
 }
 
 /** Run every pending measurement now: what the microtask does, and a test. */
