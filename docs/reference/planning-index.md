@@ -2,8 +2,8 @@
 title: "The planning index — planning facts written once, and shown wherever they are linked"
 status: accepted
 stage: CURRENT
-verified: 2026-10-09
-verified_commit: cf28344a
+verified: 2026-12-16
+verified_commit: 103f23c6
 covers:
   - packages/vantage-md/src/planning/
   - internal/planning/
@@ -60,8 +60,9 @@ summary: "Vantage reads a repository's planning documents as a set — frontmatt
 
 # The planning index — planning facts written once, and shown wherever they are linked
 
-**Status:** Verified 2026-10-09 against `cf28344a`, as the rest of this line
-says, part by part. The planning filter's design
+**Status:** Verified 2026-12-16 against `103f23c6` ([§18](#18-scale-targets-and-what-has-been-measured) scale-fixture targets
+and [§12.3](#123-the-hold) hold; earlier sections verified 2026-10-09 against `cf28344a`), as the
+rest of this line says, part by part. The planning filter's design
 graduated into this document from `b759024`: the filter's principles, terms and
 sections ([§1.4](#14-principles-of-the-planning-filter),
 [§6.11](#611-the-planning-filter) to [§6.19](#619-across-releases),
@@ -119,8 +120,8 @@ over `50` ms; T2 `p95 93.8` ms, `0` superseded, `committed` `p95 57.4` ms; T3
 `0` typing and `0` burst CPU long tasks `tdur >= 50 ms`; T4 `cls 0`), with
 `682.0` ms `TaskDuration` (`274.2` ms `ScriptDuration`) and `53,531` DOM nodes
 over the typing window — recorded in
-[§18](#18-scale-targets-and-what-has-been-measured), closing the misses from
-[the measurement work](../design/planning-index-measurement.md).
+[§18](#18-scale-targets-and-what-has-been-measured), closing the remaining
+scale-fixture misses.
 UNMEASURED: what a 0.8.x viewer does with a planning link, which is read from
 its code and not run; and the filter line with assistive technology and with an
 input method composing.
@@ -4724,10 +4725,9 @@ The first build's target, under a second for this repository, is the first
 design's (informational only; the main-thread scan it was set against met it
 too).
 
-D6 and D3's cold slope wait on runs in
-[the measurement work](../design/planning-index-measurement.md), which the
-roadmap places; repository-column pass/fail targets for D2, D4, and D9 were
-dropped there in favor of the scale fixture.
+Repository-column pass/fail targets for D2, D4, and D9 were dropped in favor
+of the fixed-size scale fixture, and D6 and D3's cold slope were resolved by
+the 2026-12-15 CPU-time pass below.
 
 **The planning filter's typing targets, T1 to T4,** were set by the planning-filter
 design on 2026-10-05 (F7) and are read by the harness's typing flow, `just

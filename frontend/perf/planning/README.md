@@ -36,9 +36,7 @@ than pass/fail targets, while still working for ad-hoc runs.
 It judges nothing. Compare scale-fixture medians and CPU-time / work-counter
 summaries with
 [§18's table](../../../docs/reference/planning-index.md#18-scale-targets-and-what-has-been-measured),
-and record a result there, with its date and commit, as
-[the measurement work](../../../docs/design/planning-index-measurement.md)
-says. The typing targets print as percentiles over every run's keystrokes
+and record a result there, with its date and commit. The typing targets print as percentiles over every run's keystrokes
 pooled, which [§18](../../../docs/reference/planning-index.md#18-scale-targets-and-what-has-been-measured)
 compares, at ten runs or more. It is not part of the gate or CI, and it does
 not wait for an idle machine or gate on a starting load average below 4:

@@ -2,7 +2,7 @@
 title: "Measuring the planning index at scale — implementation plan"
 date: 2026-12-15
 status: accepted
-stage: DECIDED
+stage: GRADUATED
 planning-actions: none
 tags: [planning, performance, measurement, plan]
 depends-on: [planning-index-measurement.md]

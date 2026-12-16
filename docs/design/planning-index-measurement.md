@@ -2,21 +2,22 @@
 title: "Measuring the planning index at scale"
 date: 2026-09-30
 status: accepted
-stage: DECIDED
-next: "Instrument load-independent CPU-time counters (OQ-PM3) and run the scale-fixture verification pass"
+stage: GRADUATED
 tags: [planning, performance, measurement]
 summary: "Every scale target of the planning index was run against 46c4091 on 2026-10-01. Held document first renders are excluded from D6 (OQ-PM1), pass/fail targets for this repository's own moving doc column are dropped in favor of the fixed-size scale fixture (OQ-PM2 C), and verdicts use load-independent thread CPU time and counters rather than waiting for an idle machine (OQ-PM3)."
 ---
 
 # Measuring the planning index at scale
 
-**Status:** 2026-12-15. Decided ([OQ-PM1](#OQ-PM1) settled as a designer
-decision, subject to owner overturn; [OQ-PM2](#OQ-PM2) ruled C — drop pass/fail
-targets for this repository's column; [OQ-PM3](#OQ-PM3) ruled by owner — never
-wait for an idle machine; judge verdicts on load-independent thread CPU time
-and deterministic counters). Measurements on record were taken 2026-10-01
-against `46c4091` in
-[§18 of the planning reference](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured).
+**Status:** 2026-12-16. Retired (`GRADUATED`; [OQ-PM1](#OQ-PM1) settled as a
+designer decision, subject to owner overturn; [OQ-PM2](#OQ-PM2) ruled C — drop
+pass/fail targets for this repository's column; [OQ-PM3](#OQ-PM3) ruled by
+owner — never wait for an idle machine; judge verdicts on load-independent
+thread CPU time and deterministic counters; all built and verified). Every
+scale-fixture target is met and recorded in
+[§18 of the planning reference](../reference/planning-index.md#18-scale-targets-and-what-has-been-measured),
+and [§12.3](../reference/planning-index.md#123-the-hold) records why the hold
+stays.
 
 > **In short.** The fixed-size scale fixture meets every measured target once
 > held document first renders are attributed to the viewer rather than planning
