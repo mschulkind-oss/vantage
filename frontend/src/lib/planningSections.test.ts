@@ -7,6 +7,8 @@
  * planning rules all share, so what is proved here is what all three show.
  */
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   PLANNING_NOTICES,
@@ -777,9 +779,8 @@ describe("the notices", () => {
   });
 
   it("initialize without circular ESM ReferenceError when imported directly in Node", () => {
-    const filterTextUrl = new URL(
-      "../../perf/planning/filterText.ts",
-      import.meta.url,
+    const filterTextUrl = pathToFileURL(
+      resolve(process.cwd(), "perf/planning/filterText.ts"),
     ).href;
     const run = spawnSync(
       process.execPath,
