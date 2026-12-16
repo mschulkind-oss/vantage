@@ -111,4 +111,40 @@ describe("RoadmapPicker", () => {
     );
     expect(onPick).toHaveBeenCalledWith(PLANNING_ROADMAP_ALL);
   });
+
+  it("wraps long roadmap titles and paths in the closed trigger instead of truncating", () => {
+    const longPath = "docs/e2e-acceleration/roadmap.md";
+    const longTitle = "Local E2E Acceleration Roadmap";
+    render(
+      <RoadmapPicker
+        roadmaps={[
+          {
+            path: longPath,
+            state: "routes",
+            needsYouCount: 7,
+            questionCount: 7,
+            routedPaths: [],
+          },
+        ]}
+        titles={new Map([[longPath, longTitle]])}
+        value={longPath}
+        othersLeft={0}
+        unroutedLeft={0}
+        allLeft={7}
+        busy={false}
+        onPick={vi.fn()}
+        stacked
+      />,
+    );
+
+    const shown = screen.getByTestId("roadmap-shown");
+    const titleEl = screen.getByText(longTitle);
+    const pathEl = screen.getByText(longPath);
+    expect(shown).toContainElement(titleEl);
+    expect(shown).toContainElement(pathEl);
+    expect(titleEl).not.toHaveClass("truncate");
+    expect(pathEl).not.toHaveClass("truncate");
+    expect(titleEl).toHaveClass("[overflow-wrap:anywhere]");
+    expect(pathEl).toHaveClass("[overflow-wrap:anywhere]");
+  });
 });

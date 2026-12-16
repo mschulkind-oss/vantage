@@ -405,24 +405,22 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
           title={selectedOption.subtitle}
           onClick={() => (open ? closePicker(false) : openPicker())}
           className={cn(
-            "group flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-left text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-slate-500 dark:hover:bg-slate-700/70",
-            stacked ? "w-full" : "max-w-xs",
+            "group flex min-w-0 items-start justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-left text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-slate-500 dark:hover:bg-slate-700/70",
+            stacked ? "w-full" : "max-w-sm",
             open && "border-blue-500 dark:border-blue-400",
           )}
         >
           <span data-testid="roadmap-shown" className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
-              <span className="truncate text-[13px] font-medium text-slate-900 dark:text-slate-100">
-                {selectedOption.title}
-              </span>
+            <span className="block text-[13px] leading-snug font-medium text-slate-900 [overflow-wrap:anywhere] dark:text-slate-100">
+              {selectedOption.title}
             </span>
             {selectedOption.group !== "scope" && (
-              <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="mt-0.5 block text-[11px] leading-snug text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">
                 {selectedOption.subtitle}
               </span>
             )}
           </span>
-          <span className="flex shrink-0 items-center gap-1.5">
+          <span className="mt-0.5 flex shrink-0 items-center gap-1.5">
             <span
               className={cn(
                 "rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
