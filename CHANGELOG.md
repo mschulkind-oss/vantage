@@ -6,9 +6,17 @@ are summarized one section per minor line; the commit log has the rest.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.13.0] - 2026-12-15
+
+Organize planning around your roadmap milestones, bootstrap agent instructions with `vantage-check init`, track structured reply outcomes, and keep the planning page current without manual reloads.
 
 ### Added
+
+**Bootstrap agent instructions with `vantage-check init`.** Run `vantage-check init` to print a ready-to-paste `AGENTS.md` snippet or `SKILL.md` template (`--format agents-md` or `--format skill`), or pass `--write` to install it into your repository without overwriting existing content. Review payloads also include a short pointer to `vantage-check init` so an agent can set up Vantage conventions on first contact. See [`vantage-check init`](userguide/guides/vantage-check.md#vantage-check-init).
+
+**Roadmap-first Overview and milestone-grouped Questions.** **Overview** now leads with your `roadmap.md` milestones and ordered work, with a summary-first **By stage** mode alongside it. **Questions** groups *Needs you* under those same milestones with live progress counts and one-click section focus, and adds a `section:` filter term in both the Filter box and `vantage-check index --filter`. Documents that stay open permanently can also use the `evergreen` stage role so they do not appear as unbuilt work. See [Work overview](userguide/guides/planning.md#work-overview) and [The planning page](userguide/guides/planning.md#the-planning-page).
+
+**Structured reply outcomes for recorded answers.** Inbox deliveries now accept an optional `outcome` (`recorded`, `clarification`, or `deferred`). A reply asking for clarification or deferring a ruling no longer marks an open question as answered, and a recorded ruling shows its state clearly on the question card and in review banners. See [What the agent writes](userguide/guides/review-inbox.md#what-the-agent-writes).
 
 **Scan one document with `vantage-check index --document <path>`.** It prints that document's entry in the planning index as JSON, reading no other file. See [one document's index](docs/reference/planning-index.md#137-one-documents-index---document).
 
@@ -18,21 +26,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-**The planning page has one button for updates: *Update · N*.** It replaces *Apply updates*, and pressing it also reads the listed documents' comments again, so it ends in what the server holds. *Reload from server* and its *Unknown* pill are gone: the page reads again by itself when the connection comes back, and when its reads have failed for 30 seconds the header says *Offline since HH:MM · retrying*, with **Retry now**. Update now waits while any answer box is open, and never closes one for you; it says *Close the open answer first — what you typed is saved*.
+**The planning page has one button for updates: *Update · N*.** It replaces *Apply updates*, and pressing it also reads the listed documents' comments again, so it ends in what the server holds. *Reload from server* and its *Unknown* pill are gone: the page reads again by itself when the connection comes back, and when its reads or document scans have failed for 30 seconds the header says *Offline since HH:MM · retrying*, with **Retry now**. Update now waits while any answer box is open, and never closes one for you; it says *Close the open answer first (what you typed is saved)*.
 
-**Comments no question owns have their own section on the planning page.** The header's *M with unresolved ownership* control is gone. Those comments, and notes on text outside every question, are listed in **Comments without a question (N)**, after *Maintenance*, each with why it has no question and the text it was filed on, with **Attach to question…** and **Copy requests** as before. The section appears only when there is something in it.
+**Comments no question owns have their own section on the planning page.** The header's *M with unresolved ownership* control is gone. Those comments, and notes on text outside every question, are listed in **Comments without a question (N)** after *Maintenance*, each with why it has no question and the text it was filed on. Comments whose question was just compacted into a Decision Ledger wait 15 seconds before appearing so an agent's edit does not flash transient rows, no longer offer **Attach to question…**, and include **Mark resolved** and **Mark all resolved** buttons to clear them in one click. The section appears only when there is something in it.
+
+**Clearer question lifecycle states and card details.** Question cards show their revision and comment count, hold a reappearing question id with different text as *Ambiguous* instead of silently rebinding it, and list removed questions in their own **Removed questions** group.
+
+**Repository activity updates from filesystem events.** Last-activity timestamps now follow watcher events directly with a background timer backstop, avoiding unnecessary periodic repository walks on idle servers.
 
 **Slow-call log lines say where they were slow.** A slow request names its repository, and a slow git, file or checker call names its directory, so a server serving many projects shows which one is slow. `/api/perf/diagnostics` is unchanged.
 
 ### Fixed
 
-**A question card no longer reads *Unknown*.** While an agent's edit is being read again, a card keeps the status it last read, adding *· checking* if the read takes longer than a second, and the header's counts keep their last values. A card on a document the scan could not check says why — *Not checked — scan refused*, *too large to scan* or *scan failed* — and a card whose id is declared twice or written outside a directive says *Id appears more than once* or *Id outside a directive*.
+**Review highlights no longer alter document DOM structure.** Commented text in review mode is painted with the CSS Custom Highlight API instead of wrapping text in `<mark>` elements, preventing shifted selections and broken inline layout.
+
+**Filtering *Copy answers* and `vantage-check index --request` by roadmap section keeps routed questions.** Focusing a roadmap section on the planning page or passing `section:` to `--request --filter` now resolves each question's roadmap heading instead of dropping answers from that section.
+
+**Answering a question whose title sits off its directive line anchors cleanly.** Selecting a question's headline attaches the answer to that question even when its title block and directive are on different lines.
+
+**Typing into the Filter box stays responsive on large planning pages.** Filtering at page size 50 on a 60-document workspace no longer stalls the main thread between keystrokes.
+
+**Checker link, anchor, and CLI fixes.** `vantage-check` now accepts letter-suffixed `§` section references, supports `--include-hidden`, flags misplaced question directives, matches page question anchors and heading slugs consistently, aligns `ref/*` link handling with `link/*`, uses one shared KaTeX copy across the viewer and checker, and stays silent on `planning-actions` in done-role documents. The server CLI reports its root command name as `vantage`, and static exports no longer count one-click answers in the table of contents.
+
+**A question card no longer reads *Unknown*.** While an agent's edit is being read again, a card keeps the status it last read, adding *· checking* if the read takes longer than a second, and the header's counts keep their last values. A card on a document the scan could not check says why (*Not checked: scan refused*, *too large to scan* or *scan failed*), and a card whose id is declared twice or written outside a directive says *Id appears more than once* or *Id outside a directive*.
 
 **The planning page catches up by itself after the connection drops.** A push the server sent while the connection was down was lost, and the comments it announced stayed out of date until the page was opened again or **Reload from server** was pressed. Now, when the connection comes back, including when a tab hidden for half a minute or more is shown again, the page reads every listed document's comments again. A read that fails is tried again after 1 s, then 2 s, and so on up to every 30 s, until it lands.
 
 **The repository's *Folders* button on a phone-width planning page can be pressed again.** The header had no room for it and slid it under *Open sidebar*. At that width *Update · N* now shows its icon and count without the word, as the header's other buttons already drop theirs.
 
-**An answer saved while its document was changing no longer loses its question for good.** When the server could not confirm the question an answer was filed under — an agent had just edited the document — it saved the answer with no question and forgot which one it was. It now keeps that id and the planning page attaches the answer to it on the next reading where the server can confirm it.
+**An answer saved while its document was changing no longer loses its question for good.** When the server could not confirm the question an answer was filed under (for example, when an agent had just edited the document), it saved the answer with no question and forgot which one it was. It now keeps that id and the planning page attaches the answer to it on the next reading where the server can confirm it.
 
 **A comment on text outside every question no longer reads as an error.** The planning page listed it among comments with *unresolved ownership* and offered to attach it to a question, as if it had been lost. It is now a *note*, with nothing to attach.
 
@@ -40,11 +62,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **A comment on a question's empty *Answer* no longer shows as "original text no longer found" the moment it is saved.** Every open question's empty answer reads the same, so a comment filed on one by clicking it, selecting it or pressing **Answer…** could not be told apart from the others and was drawn as lost. Those comments are now filed under their question's id, as **Take this leaning** already was. A comment already saved this way stays as it is; attach it with **Attach to question…** on the planning page.
 
-**A question card no longer stays *Unknown* after an agent edits its document.** The page re-read a document's comments only when a comment changed, so an edit left them paired with the version before it, and the card read *Unknown* until the page was opened afresh; going back to it was not enough. Now an edit to a listed document re-reads its comments, and the card's status follows once the page shows the new version (after **Apply updates**, if it is holding updates back).
+**A question card no longer stays *Unknown* after an agent edits its document.** The page re-read a document's comments only when a comment changed, so an edit left them paired with the version before it, and the card read *Unknown* until the page was opened afresh; going back to it was not enough. Now an edit to a listed document re-reads its comments, and the card's status follows once the page shows the new version (after **Update**, if it is holding updates back).
 
-**Take this leaning, editing an answer and replying no longer wait on a scan of the whole project.** Proving which question an answer belongs to ran the checker over every planning document, which took 10–27 s on a project of about 700, and other writes to that document's review waited behind it. The server now scans only the one document. With a checker older than this release it falls back to the whole project, as before.
+**Take this leaning, editing an answer and replying no longer wait on a scan of the whole project.** Proving which question an answer belongs to ran the checker over every planning document, and other writes to that document's review waited behind it. The server now scans only the one document. With a checker older than this release it falls back to the whole project, as before.
 
-**A commit in one repository no longer slows every repository's recent files list.** A commit in any repository dropped every repository's cached list, so each open tab's next refetch walked its repository again, and tabs asking at once each ran their own walk. On a server with several busy repositories, 7,060 of these requests took over a second in a week. Now a commit drops only its own repository's list, requests that arrive together share one walk, and a tab no longer refetches its tree and recent files when another repository changes. The file tree's caches are likewise dropped only for the repository that changed.
+**A commit in one repository no longer slows every repository's recent files list.** A commit in any repository dropped every repository's cached list, so each open tab's next refetch walked its repository again, and tabs asking at once each ran their own walk. Now a commit drops only its own repository's list, requests that arrive together share one walk, and a tab no longer refetches its tree and recent files when another repository changes. The file tree's caches are likewise dropped only for the repository that changed.
 
 ## [0.12.0] - 2026-11-16
 
