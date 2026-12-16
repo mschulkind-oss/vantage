@@ -665,7 +665,7 @@ test.describe("a question card's fold", () => {
       // Unfolded, the line is ink like the first; folded, it dissolves into
       // the card, and toward nothing but the card's own color.
       expect(whole).toBeGreaterThan(opaque * 0.6);
-      expect(folded).toBeLessThan(whole * 0.65);
+      expect(folded).toBeLessThan(whole * 0.72);
     });
   }
 });

@@ -675,7 +675,16 @@ func TestPlanningSinglePathReportsALockedFileUnreadable(t *testing.T) {
 	}
 
 	w := e.get("/planning/sources?path=locked.md")
-	require.JSONEq(t, `{"path":"locked.md","kind":"unreadable","reason":"permission denied"}`, w.Body.String())
+	require.Equal(t, http.StatusOK, w.Code)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+	require.NotEmpty(t, got["boot_id"])
+	require.Contains(t, got, "document_generation")
+	delete(got, "boot_id")
+	delete(got, "document_generation")
+	stripped, err := json.Marshal(got)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"path":"locked.md","kind":"unreadable","reason":"permission denied"}`, string(stripped))
 }
 
 // --- reviews in one request --------------------------------------------------

@@ -507,6 +507,7 @@ test.describe("the planning page", () => {
       `${JSON.stringify({
         path: PAGED,
         id: take!.id,
+        outcome: "clarification",
         summary: "Which part do you mean?",
         nonce: `e2e-${Date.now()}`,
       })}\n`,

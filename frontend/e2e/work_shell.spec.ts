@@ -386,7 +386,9 @@ test.describe("Work in the shared shell", () => {
     );
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/.vantage/work");
-    await expect(page.locator("[data-work-document]")).toHaveCount(241);
+    // Above the summary-first threshold, By-stage opens with active stages
+    // collapsed so large inventories do not paint hundreds of cards up front.
+    await expect(page.locator("[data-work-document]")).toHaveCount(0);
     await expect(page.getByTestId("work-counts")).toContainText(
       "270 in applied snapshot",
     );
@@ -400,9 +402,6 @@ test.describe("Work in the shared shell", () => {
           name: `Jump to ${label}: ${count} matching of ${count} applied documents`,
         }),
       ).toBeVisible();
-      await page
-        .getByRole("button", { name: `Collapse ${label} stage` })
-        .click();
       await expect(
         page.getByRole("heading", { name: label, exact: true }),
       ).toBeVisible();
@@ -498,6 +497,7 @@ test.describe("Work in the shared shell", () => {
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/.vantage/work");
+    await page.getByRole("button", { name: "By stage" }).click();
     const first = page.locator("[data-work-document]").first();
     await expect(first).toBeVisible();
     const cards = page.locator("[data-work-document]");
@@ -607,6 +607,7 @@ test.describe("Work in the shared shell", () => {
     await page.keyboard.press("Escape");
     await header.getByRole("link", { name: "Overview" }).click();
     await expect(page).toHaveURL(new RegExp(`\\.vantage/work/${repoSegment}$`));
+    await page.getByRole("button", { name: "By stage" }).click();
     await expect(page.locator("[data-work-document]").first()).toBeVisible();
   });
 
@@ -693,6 +694,7 @@ test.describe("Work in the shared shell", () => {
 
     await page.goto(`/.vantage/work/${repoSegment}`);
     await expect(page).toHaveURL(new RegExp(`\\.vantage/work/${repoSegment}$`));
+    await page.getByRole("button", { name: "By stage" }).click();
     const documentLink = page
       .locator("[data-work-document]")
       .first()
