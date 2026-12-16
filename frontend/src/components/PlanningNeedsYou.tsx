@@ -543,6 +543,8 @@ export const PlanningNeedsYou: React.FC<{
   onPageSize: (size: number) => void;
   /** The roadmap picker, drawn at its heading's end where it has one. */
   headingExtra?: React.ReactNode;
+  /** Optional end-of-roadmap / end-of-scope handoff panel below the list. */
+  endHandoff?: React.ReactNode;
 }> = ({
   explanation,
   needYou,
@@ -553,6 +555,7 @@ export const PlanningNeedsYou: React.FC<{
   onShowAnswered,
   onPageSize,
   headingExtra,
+  endHandoff,
 }) => {
   // Whether the layout on screen still paints a full card: the end line says
   // *Nothing needs you* only where none is left, never under a card still
@@ -665,6 +668,7 @@ export const PlanningNeedsYou: React.FC<{
           </span>
         )}
       </p>
+      {endHandoff}
     </section>
   );
 };

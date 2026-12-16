@@ -103,17 +103,13 @@ test.describe("the planning page", () => {
     await expect(
       page.getByRole("heading", { name: "Questions" }),
     ).toBeVisible();
-    // Ten cards, and the end line counts the rest: the fourteen the roadmap
-    // routes, then the questions no roadmap routes, which *Needs you* lists
-    // marked *Not on a roadmap* and counts with them — the same questions
-    // *Maintenance* holds, listed twice on purpose
-    // (docs/reference/planning-index.md §6.4).
+    // Ten cards, and the end line counts the rest of the chosen roadmap's
+    // open questions (unrouted questions stay in Maintenance / Not on a roadmap).
     await expect(section(page, "Needs you").getByRole("article")).toHaveCount(
       10,
     );
-    // The two unrouted open questions are also in Needs you, marked Not on a roadmap.
     await expect(page.getByTestId("needs-you-end")).toContainText(
-      "31 more need you",
+      "4 more need you",
     );
     // Maintenance is folded until opened.
     await expect(
@@ -405,10 +401,9 @@ test.describe("the planning page", () => {
     await page.goto("/.vantage/planning");
     const needsYou = section(page, "Needs you");
     await expect(needsYou.getByRole("article")).toHaveCount(10);
-    // Every live question that needs you: the fourteen the roadmap routes,
-    // and the question no roadmap routes, which is one of them too
-    // (docs/reference/planning-index.md §6.4).
-    await expect(page.getByTestId("needs-you-count")).toHaveText("41");
+    // Every live question that needs you on the chosen roadmap: the fourteen
+    // the roadmap routes (unrouted questions stay in Maintenance / Not on a roadmap).
+    await expect(page.getByTestId("needs-you-count")).toHaveText("14");
 
     // A visit reads its reviews in two requests at most, and no document's
     // alone.
@@ -428,7 +423,7 @@ test.describe("the planning page", () => {
       .click();
     const last = card(page, "OQ-P12: Which way for part 12?");
     await expect(last).toBeVisible();
-    await expect(needsYou.getByRole("article")).toHaveCount(20);
+    await expect(needsYou.getByRole("article")).toHaveCount(14);
     await expect(page).toHaveURL(/\/\.vantage\/planning$/);
 
     // The reader scrolls, then opens a card's document where it stands, in

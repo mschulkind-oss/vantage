@@ -948,7 +948,7 @@ late moves nothing.
 
 | Section (id)                                                  | Contains                                                                                                                                                                                                                                                             | Order                      | Actor  | On the page                                                                                                                                                               |
 | :------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------- | :----- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Needs you** (`needs-you`)                                   | Open questions the chosen roadmap routes                                                                                                                                                                                                                             | the chosen roadmap's order | you    | _Needs you_: its open questions, then the unrouted open questions each marked _Not on a roadmap_ ([§6.4](#64-needs-you-as-a-to-do-list)); a ✅ one is under _Maintenance_ |
+| **Needs you** (`needs-you`)                                   | Open questions the chosen roadmap routes                                                                                                                                                                                                                             | the chosen roadmap's order | you    | _Needs you_: its open questions only ([§6.4](#64-needs-you-as-a-to-do-list)), or every open question under `roadmap=all`; a ✅ one is under _Maintenance_ |
 | **Not on a roadmap** (`unrouted`)                             | Open questions no roadmap routes                                                                                                                                                                                                                                     | path, then document order  | agent  | a kind of _Maintenance_                                                                                                                                                   |
 | **Blocked** (`waiting`)                                       | Questions a live `blocked-on` referent blocks, each with the entries that still wait: a target waits as a `depends-on` entry does (a question while that question is open, a document while that document has an open question), and an external blocker name always | path                       | nobody | the _Blocked_ group                                                                                                                                                       |
 | **Ready to build** (`ready`)                                  | Documents whose stage has the `ready` role and no open questions, whether or not a `depends-on` still waits, and unless the document opts out with `planning-actions: none`                                                                                                                                                          | path                       | agent  | a kind of _Maintenance_                                                                                                                                                   |
@@ -1186,9 +1186,11 @@ and it commits inside the transition at once.
 
 ### 6.4 Needs you as a to-do list
 
-_Needs you_ holds the routed open questions in the chosen roadmap's order, then
-the open questions no roadmap routes, by path and document order, each marked
-_Not on a roadmap_, laid out in three parts
+_Needs you_ holds the routed open questions of the chosen roadmap, in its order,
+and nothing else: no open question no roadmap routes is appended. Those are
+listed only when the reader scopes the page to them with `?roadmap=unrouted`, or
+to every open question with `?roadmap=all`, both picker choices
+([§6.8](#68-several-roadmaps-on-the-page)). Laid out in three parts
 (`frontend/src/components/PlanningNeedsYou.tsx`,
 `frontend/src/lib/planningLayout.ts`):
 
@@ -1702,17 +1704,23 @@ line of its own at the top of the sections. With one roadmap, or none, there is 
 line. While the contents column is drawn, the picker stands at the head of the
 planning outline instead, so there is only ever one picker.
 
-- **The picker** is a native select with the visible label **Roadmap**. It offers
-  every roadmap that routes, in roadmap order, each by its full repo-relative path
-  followed by its _Needs you_ count less the questions answered by a comment
-  ([§6.7](#67-answering-and-copy-answers)), as `docs/plans/roadmap.md (4 need
-you)`. The drawn count keeps the room the index's count takes, so a count
-  lowered after the line painted moves nothing.
+- **The picker** is a searchable popover with the visible label **Roadmap**
+  (`frontend/src/components/RoadmapPicker.tsx`). Its choices are grouped under
+  three headings, in this order:
+  - **Scope**: _All open questions_ (`roadmap=all`), every open question across
+    all roadmaps and off-roadmap documents, and _Not on a roadmap_
+    (`roadmap=unrouted`), the open questions no roadmap routes. Each carries its
+    count.
+  - **Needs you · most first**: every roadmap that routes, ordered by its _Needs
+    you_ count, highest first, each by its full repo-relative path followed by
+    that count less the questions answered by a comment
+    ([§6.7](#67-answering-and-copy-answers)).
+  - **All clear · alphabetical**: the roadmaps that route and need no question
+    from the reader, by path.
+
   Every such file is usually named `roadmap.md`, so the path is the only name that
-  tells them apart, and it is never shortened. A closed native select clips its
-  value to one line, so the page draws the chosen option's text itself, wrapping,
-  under a transparent select that still takes the pointer and the keyboard, opens
-  the platform's menu and is what a screen reader hears.
+  tells them apart, and it is never shortened. The drawn count keeps the room the
+  index's count takes, so a count lowered after the line painted moves nothing.
 - **After the picker,** when some questions need you only on other roadmaps, the
   line says so: _3 more questions need you on other roadmaps_. It counts the open
   questions another roadmap routes and the chosen one does not, each once, less
@@ -1742,6 +1750,12 @@ you)`. The drawn count keeps the room the index's count takes, so a count
   roadmap is chosen. Their room is the frame's unfiltered sections' counts
   (`frameRooms`), which no filter can raise, so a filter applied as the reader types
   moves nothing on the line, as answers lowering a count do not.
+- **The end-of-roadmap handoff** stands below _Needs you_, not in the picker. It
+  is drawn when the scope has questions waiting elsewhere, or a filter narrows
+  the list: _End of_ the scope, or _All caught up on_ it once no question there
+  needs you, with actions to the next roadmap with the most questions, to the
+  picker, to _Not on a roadmap_ and to all open questions, and to clear the
+  filter. A scope of _All open questions_ offers no question elsewhere.
 - **The swap is a new layout.** The picker shows the roadmap asked for at once;
   _Needs you_ and the line's own count change together in one commit once the
   new layout's inputs are in hand, with the spinner beside the picker in room
@@ -1810,6 +1824,10 @@ _On this page_ too.
   fragment. Under a filter every link carries the whole query, `filter=` in the
   link encoding ([§13.5](#135-handing-the-human-a-filtered-page)), so its address
   reads back whole when pasted into the box.
+- **The milestone headers.** When the roadmap's milestones are headed (`##`), the
+  outline groups its documents under one heading per milestone, each with its
+  open-question count, _On this page_ ending with the last. Without headings it
+  lists the documents flat, as before.
 - **The roadmap picker** stands at its head when two or more roadmaps route, its
   path and count whole, wrapping in the column's width. On a narrow screen, where
   the column is not drawn, it is on _Needs you_'s heading line. Nothing of the

@@ -22,6 +22,7 @@ import type { OutlineActive } from "../hooks/usePlanningOutlineActive";
 import { shouldHandleInternalNavigation } from "../lib/navigation";
 import type {
   OutlineDocument,
+  OutlineGroup,
   OutlineLine,
   PlanningOutline as Outline,
 } from "../lib/planningOutline";
@@ -59,6 +60,7 @@ interface PlanningOutlineProps {
   hrefOfDocument: (document: OutlineDocument) => string;
   onLine: (line: OutlineLine) => void;
   onDocument: (document: OutlineDocument) => void;
+  onMilestone?: (target: string) => void;
 }
 
 export const PlanningOutline: React.FC<PlanningOutlineProps> = ({
@@ -69,70 +71,164 @@ export const PlanningOutline: React.FC<PlanningOutlineProps> = ({
   hrefOfDocument,
   onLine,
   onDocument,
-}) => (
-  <aside
-    data-testid="planning-outline"
-    // As wide as the table of contents, and beside the cards as it is
-    // beside a document: in a band glued to the pane's left.
-    className="hidden md:block w-64 shrink-0"
-  >
-    {/* z-10 for the table of contents' reason: nothing a card renders may
-        paint over the column and take its clicks. The scroll container clips
-        what overflows it, focus rings included, and the picker's box is as
-        wide as the column: so the nav reaches 4 px past the column on each
-        side and pads its content back by as much, which leaves a ring (2 px,
-        offset 1 px) room to be drawn whole without moving anything. */}
-    <nav
-      aria-label={OUTLINE_TITLE}
-      className="sticky top-2 z-10 -mx-1 max-h-[calc(100vh-8rem)] overflow-y-auto px-1 pb-6"
+  onMilestone,
+}) => {
+  const hasMilestones =
+    outline !== null && outline.groups.some((g) => g.heading !== null);
+  return (
+    <aside
+      data-testid="planning-outline"
+      // As wide as the table of contents, and beside the cards as it is
+      // beside a document: in a band glued to the pane's left.
+      className="hidden md:block w-64 shrink-0"
     >
-      {/* Nothing in the column before the outline: its head arrives with
-          it, so the picker is never inserted above a label already painted
-          (the column's width is held by the aside meanwhile). */}
-      {outline !== null && picker}
-      {outline !== null && (
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          {OUTLINE_TITLE}
-        </p>
-      )}
-      {outline !== null && (
-        <ul className="space-y-1">
-          {outline.documents.map((document) => (
-            <li key={document.path}>
-              <OutlineDocumentLink
-                document={document}
-                href={hrefOfDocument(document)}
-                active={
-                  active.section === "needs-you" &&
-                  active.path === document.path
-                }
-                onGo={() => onDocument(document)}
-              />
-            </li>
-          ))}
-          {outline.more > 0 && (
-            <li
-              data-testid="outline-more"
-              className="py-1 pr-2 pl-2 text-xs text-slate-500 dark:text-slate-400"
-            >
-              and {outline.more.toLocaleString("en-US")} more{" "}
-              {outline.more === 1 ? "document" : "documents"}
-            </li>
-          )}
-          {outline.lines.map((line) => (
-            <li key={line.id}>
-              <OutlineLineLink
-                line={line}
-                href={hrefOf(line.target)}
-                active={active.section === line.id}
-                onGo={() => onLine(line)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </nav>
-  </aside>
+      {/* z-10 for the table of contents' reason: nothing a card renders may
+          paint over the column and take its clicks. The scroll container clips
+          what overflows it, focus rings included, and the picker's box is as
+          wide as the column: so the nav reaches 4 px past the column on each
+          side and pads its content back by as much, which leaves a ring (2 px,
+          offset 1 px) room to be drawn whole without moving anything. */}
+      <nav
+        aria-label={OUTLINE_TITLE}
+        className="sticky top-2 z-10 -mx-1 max-h-[calc(100vh-8rem)] overflow-y-auto px-1 pb-6"
+      >
+        {/* Nothing in the column before the outline: its head arrives with
+            it, so the picker is never inserted above a label already painted
+            (the column's width is held by the aside meanwhile). */}
+        {outline !== null && picker}
+        {outline !== null && (
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {OUTLINE_TITLE}
+          </p>
+        )}
+        {outline !== null && (
+          <div>
+            {hasMilestones ? (
+              <div className="space-y-3">
+                {outline.groups.map((group, idx) => (
+                  <OutlineMilestoneGroup
+                    key={group.heading ?? `ungrouped-${idx}`}
+                    group={group}
+                    first={idx === 0}
+                    active={active}
+                    hrefOf={hrefOf}
+                    hrefOfDocument={hrefOfDocument}
+                    onDocument={onDocument}
+                    onMilestone={onMilestone}
+                  />
+                ))}
+              </div>
+            ) : (
+              <ul className="space-y-1">
+                {outline.documents.map((document) => (
+                  <li key={document.path}>
+                    <OutlineDocumentLink
+                      document={document}
+                      href={hrefOfDocument(document)}
+                      active={
+                        active.section === "needs-you" &&
+                        active.path === document.path
+                      }
+                      onGo={() => onDocument(document)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {outline.more > 0 && (
+              <p
+                data-testid="outline-more"
+                className="mt-1 py-1 pr-2 pl-2 text-xs text-slate-500 dark:text-slate-400"
+              >
+                and {outline.more.toLocaleString("en-US")} more{" "}
+                {outline.more === 1 ? "document" : "documents"}
+              </p>
+            )}
+            {outline.lines.length > 0 && (
+              <ul
+                className={cn(
+                  "space-y-1",
+                  outline.documents.length > 0 &&
+                    "mt-3 border-t border-slate-200/80 pt-2 dark:border-slate-700/70",
+                )}
+              >
+                {outline.lines.map((line) => (
+                  <li key={line.id}>
+                    <OutlineLineLink
+                      line={line}
+                      href={hrefOf(line.target)}
+                      active={active.section === line.id}
+                      onGo={() => onLine(line)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </nav>
+    </aside>
+  );
+};
+
+const OutlineMilestoneGroup: React.FC<{
+  group: OutlineGroup;
+  first: boolean;
+  active: OutlineActive;
+  hrefOf: (target: string) => string;
+  hrefOfDocument: (document: OutlineDocument) => string;
+  onDocument: (document: OutlineDocument) => void;
+  onMilestone?: (target: string) => void;
+}> = ({
+  group,
+  first,
+  active,
+  hrefOf,
+  hrefOfDocument,
+  onDocument,
+  onMilestone,
+}) => (
+  <div
+    data-testid="outline-milestone-group"
+    className={cn(
+      !first && "border-t border-slate-200/80 pt-2.5 dark:border-slate-700/70",
+    )}
+  >
+    {group.heading !== null && (
+      <a
+        href={hrefOf(group.target)}
+        data-testid="outline-milestone"
+        data-milestone={group.heading}
+        title={group.heading}
+        onClick={(e) => {
+          if (onMilestone === undefined) return;
+          follow(e, () => onMilestone(group.target));
+        }}
+        className="mb-1 flex items-baseline justify-between gap-2 rounded px-2 py-0.5 text-xs font-semibold text-slate-700 no-underline transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+      >
+        <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">
+          {group.heading}
+        </span>
+        <span className="shrink-0 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
+          {group.questions.toLocaleString("en-US")}
+        </span>
+      </a>
+    )}
+    <ul className="space-y-0.5 pl-1">
+      {group.documents.map((document) => (
+        <li key={document.path}>
+          <OutlineDocumentLink
+            document={document}
+            href={hrefOfDocument(document)}
+            active={
+              active.section === "needs-you" && active.path === document.path
+            }
+            onGo={() => onDocument(document)}
+          />
+        </li>
+      ))}
+    </ul>
+  </div>
 );
 
 const linkClass = (active: boolean) =>

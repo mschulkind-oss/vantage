@@ -64,6 +64,50 @@ import {
   writePreference,
 } from "./preferences";
 
+/** Special roadmap-scope values for the Questions view (never collide with a .md path). */
+export const PLANNING_ROADMAP_ALL = "all";
+export const PLANNING_ROADMAP_UNROUTED = "unrouted";
+export type PlanningRoadmapScope =
+  | typeof PLANNING_ROADMAP_ALL
+  | typeof PLANNING_ROADMAP_UNROUTED
+  | string
+  | null;
+
+export const isSpecialRoadmapScope = (
+  value: string | null | undefined,
+): value is typeof PLANNING_ROADMAP_ALL | typeof PLANNING_ROADMAP_UNROUTED =>
+  value === PLANNING_ROADMAP_ALL || value === PLANNING_ROADMAP_UNROUTED;
+
+/**
+ * Derive a readable primary title for a roadmap file.
+ *
+ * Prefers the document's frontmatter/H1 title when it is distinctive; falls
+ * back to its enclosing directory name when the title is generic (`Roadmap`,
+ * `roadmap.md`) so 25 roadmaps do not all look identical.
+ */
+export function roadmapDisplayTitle(
+  path: string,
+  documentTitle?: string | null,
+): string {
+  const trimmed = documentTitle?.trim() ?? "";
+  const generic =
+    trimmed === "" ||
+    /^roadmap(\.md)?$/i.test(trimmed) ||
+    trimmed.toLowerCase() === path.toLowerCase();
+  if (!generic) return trimmed;
+  const slash = path.lastIndexOf("/");
+  if (slash === -1) return "Root roadmap";
+  const dir = path.slice(0, slash);
+  const parts = dir.split("/").filter(Boolean);
+  // Skip a trailing `docs` segment when a more specific parent exists
+  // (e.g. `wharf/docs/roadmap.md` -> `wharf`).
+  const last = parts[parts.length - 1];
+  if (last === "docs" && parts.length >= 2) {
+    return parts[parts.length - 2];
+  }
+  return last ?? dir;
+}
+
 /**
  * Each section, by the name its URL parameter and its heading's id carry, and
  * its title: the shared planning module's (`vantage-md/planning`'s guide),
@@ -330,6 +374,7 @@ export function layoutPlanningPage(
   sections: PlanningSections,
   pageSize: number,
   filter = "",
+  scope?: PlanningRoadmapScope,
 ): PlanningLayout {
   const entries = new Map(
     sectionEntries(index, sections).map((section) => [section.id, section]),
@@ -341,13 +386,54 @@ export function layoutPlanningPage(
   const routed = cardsOf("needs-you").filter(
     (entry) => questionState(index, entry.question) === "open",
   );
-  const needsYou = [
-    ...routed,
-    ...cardsOf("unrouted").map((entry): QuestionEntry => ({
-      ...entry,
-      notOnRoadmap: true,
-    })),
-  ];
+  const unroutedCards = cardsOf("unrouted").map((entry): QuestionEntry => ({
+    ...entry,
+    notOnRoadmap: true,
+  }));
+  const effectiveScope = scope !== undefined ? scope : sections.chosenRoadmap;
+
+  let needsYou: QuestionEntry[];
+  let needsYouExplanation: string;
+  let layoutRoadmap: string | null;
+
+  if (
+    effectiveScope === PLANNING_ROADMAP_ALL &&
+    sections.chosenRoadmap !== null
+  ) {
+    const seen = new Set<string>();
+    const combined: QuestionEntry[] = [];
+    const add = (entry: QuestionEntry) => {
+      const key = `${entry.question.path}\n${entry.question.line}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      combined.push(entry);
+    };
+    for (const entry of routed) add(entry);
+    for (const entry of questionsOf(index, sections.onOtherRoadmaps)) {
+      if (questionState(index, entry.question) === "open") add(entry);
+    }
+    for (const entry of unroutedCards) add(entry);
+    needsYou = combined;
+    needsYouExplanation =
+      "Every open question across all roadmaps and off-roadmap documents. Rule each one, then Copy answers.";
+    layoutRoadmap = PLANNING_ROADMAP_ALL;
+  } else if (
+    effectiveScope === PLANNING_ROADMAP_UNROUTED &&
+    sections.chosenRoadmap !== null
+  ) {
+    needsYou = unroutedCards;
+    needsYouExplanation =
+      "Open questions not listed on any roadmap. Rule each one, then Copy answers.";
+    layoutRoadmap = PLANNING_ROADMAP_UNROUTED;
+  } else {
+    // Strictly scoped to the chosen roadmap's routed open questions (or all
+    // open questions when no roadmap routes). Off-roadmap questions no longer
+    // spill into a selected roadmap's scroll; they remain accessible via the
+    // "Not on a roadmap" / "All open questions" scopes and Maintenance.
+    needsYou = routed;
+    needsYouExplanation = sectionExplanation("needs-you", sections);
+    layoutRoadmap = sections.chosenRoadmap;
+  }
   const maintenance: MaintenanceKind[] = [];
   for (const id of MAINTENANCE_KIND_IDS) {
     if (id === "compact") {
@@ -376,11 +462,11 @@ export function layoutPlanningPage(
     }
   }
   return {
-    roadmap: sections.chosenRoadmap,
+    roadmap: layoutRoadmap,
     filter,
     pageSize,
     needsYou,
-    needsYouExplanation: sectionExplanation("needs-you", sections),
+    needsYouExplanation,
     blocked: cardsOf("waiting"),
     maintenance,
   };
@@ -542,10 +628,14 @@ export function chooseRoadmap(
   roadmaps: readonly PlanningRoadmap[],
   asked: string | null,
   remembered: string | null,
+  options?: { allowSpecial?: boolean },
 ): string | null {
   const routing = routingRoadmaps(roadmaps);
+  if (routing.length === 0) return null;
   for (const want of [asked, remembered]) {
-    if (want !== null && routing.some((r) => r.path === want)) return want;
+    if (want === null) continue;
+    if (options?.allowSpecial && isSpecialRoadmapScope(want)) return want;
+    if (routing.some((r) => r.path === want)) return want;
   }
   return routing[0]?.path ?? null;
 }
@@ -587,7 +677,10 @@ export function planningSearch(
   let next = withoutPages(search);
   const edit = (): URLSearchParams => (next ??= new URLSearchParams(search));
   const want =
-    routingRoadmaps(sections.roadmaps).length >= 2 ? layout.roadmap : null;
+    routingRoadmaps(sections.roadmaps).length >= 2 ||
+    isSpecialRoadmapScope(layout.roadmap)
+      ? layout.roadmap
+      : null;
   const base = next ?? search;
   if (
     base.get(PLANNING_ROADMAP_PARAM) !== want ||

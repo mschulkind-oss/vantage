@@ -539,15 +539,19 @@ export function prefetchPlanningPage(
     sectionsOf(load.index).roadmaps,
     roadmap ?? null,
     roadmap === undefined ? readRememberedRoadmap(repo) : null,
+    { allowSpecial: true },
   );
+  const queryRoadmap =
+    chosen === "all" || chosen === "unrouted" ? null : chosen;
   loadPageInputs(
     repo,
     load,
     layoutPlanningPage(
       load.index,
-      sectionsOf(load.index, chosen, filter),
+      sectionsOf(load.index, queryRoadmap, filter),
       readPageSize(),
       filter,
+      chosen,
     ),
   );
 }

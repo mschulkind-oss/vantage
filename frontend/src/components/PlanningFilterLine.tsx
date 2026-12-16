@@ -49,7 +49,7 @@
  */
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
-import { AlertCircle, ArrowLeft, Loader2, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, Filter, Loader2, X } from "lucide-react";
 import {
   parsePlanningFilter,
   readPastedPlanningLink,
@@ -58,8 +58,8 @@ import { filterValue } from "../lib/planningPages";
 import { hiddenText, matchText } from "../lib/planningLayout";
 import { cn } from "../lib/utils";
 
-/** A real filter, as the placeholder offers it: what the notice's example is. */
-export const FILTER_PLACEHOLDER = "path:docs/design/*.md is:open";
+/** Illustrative placeholder so an empty box never looks like an active filter. */
+export const FILTER_PLACEHOLDER = "Filter by path:, section:, or text…";
 
 /**
  * What the hint slot says while the box holds a text that is not applied: one
@@ -289,11 +289,27 @@ export const PlanningFilterLine: React.FC<{
     counts === null || counts.more.length === 0
       ? undefined
       : counts.more.join(" ");
+  const activeSource = printText !== "" ? printText : urlText;
+  const activeParsed =
+    !invalid && activeSource !== "" ? parsePlanningFilter(activeSource) : null;
+  const activeTerms =
+    activeParsed !== null && activeParsed.kind === "understood"
+      ? activeParsed.terms
+      : [];
+  const filterActive = activeTerms.length > 0;
+  const removeTerm = (removeAt: number) => {
+    const remaining = activeTerms
+      .filter((_, idx) => idx !== removeAt)
+      .map((t) => t.text)
+      .join(" ");
+    apply(remaining, null, true);
+    inputRef.current?.focus();
+  };
   return (
     // In print the input row is hidden, and with no filter the line with
     // it, margin and all: a printout of the page changes only to say it is
     // filtered (§6.17).
-    <div className={cn("@container mb-4", printText === "" && "print:hidden")}>
+    <div className={cn("@container", printText === "" && "print:hidden")}>
       <form
         role="search"
         aria-label="Filter Questions"
@@ -326,10 +342,12 @@ export const PlanningFilterLine: React.FC<{
         </label>
         <div
           className={cn(
-            "flex h-8 min-w-32 flex-1 items-center rounded-md border bg-white pl-2 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-500 dark:bg-slate-800",
+            "flex h-8 min-w-32 flex-1 items-center rounded-md border pl-2 transition-colors focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-500",
             invalid
-              ? "border-amber-500 ring-1 ring-amber-500 dark:border-amber-400 dark:ring-amber-400"
-              : "border-slate-300 dark:border-slate-600",
+              ? "border-amber-500 bg-white ring-1 ring-amber-500 dark:border-amber-400 dark:bg-slate-800 dark:ring-amber-400"
+              : filterActive
+                ? "border-blue-500 bg-blue-50/70 dark:border-blue-400 dark:bg-blue-950/40"
+                : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800",
           )}
         >
           <input
@@ -386,7 +404,7 @@ export const PlanningFilterLine: React.FC<{
               e.preventDefault();
               apply(link.filter, link.roadmap);
             }}
-            className="h-full min-w-0 flex-1 bg-transparent font-mono text-[13px] text-slate-800 outline-none placeholder:text-slate-500 dark:text-slate-100 dark:placeholder:text-slate-400"
+            className="h-full min-w-0 flex-1 bg-transparent font-mono text-[13px] text-slate-800 outline-none placeholder:font-sans placeholder:text-slate-500 dark:text-slate-100 dark:placeholder:text-slate-400"
           />
           {/* ✕'s slot, always there and empty while there is no text. */}
           <span className="flex size-7 shrink-0 items-center justify-center">
@@ -509,6 +527,52 @@ export const PlanningFilterLine: React.FC<{
           {announcement}
         </span>
       </form>
+      {/* The active-filter bar's slot: one line of fixed height, always
+          there, so filtering and clearing it move nothing below the row.
+          Its height and margin together stay inside the room *Nothing
+          matches* keeps from the row (planning-index.md §6.17). */}
+      <div className="mt-1 flex h-5 items-center print:hidden">
+        {filterActive && (
+          <div
+            data-testid="active-filter-bar"
+            className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-xs whitespace-nowrap text-slate-700 dark:text-slate-200"
+          >
+            <span className="inline-flex shrink-0 items-center gap-1 font-medium text-blue-700 dark:text-blue-400">
+              <Filter size={12} aria-hidden="true" />
+              Filtered
+            </span>
+            {activeTerms.map((term, idx) => (
+              <span
+                key={`${term.text}-${idx}`}
+                data-testid="active-filter-chip"
+                className="inline-flex min-w-0 shrink items-center gap-1 rounded-full border border-blue-200 bg-white px-2 font-mono text-[11px] text-slate-800 dark:border-blue-800 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <span className="truncate" title={term.text}>
+                  {term.text}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Remove filter ${term.text}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => removeTerm(idx)}
+                  className="shrink-0 rounded-full text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              data-testid="active-filter-clear"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={clear}
+              className="ml-auto shrink-0 font-medium text-blue-700 hover:underline dark:text-blue-400"
+            >
+              Clear filter
+            </button>
+          </div>
+        )}
+      </div>
       {printText !== "" && (
         <p
           data-testid="planning-filter-print"

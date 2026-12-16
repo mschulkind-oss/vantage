@@ -391,4 +391,26 @@ describe("PlanningFilterLine's counts (planning-index.md §6.18)", () => {
       "Filter: is:open, 18 match, 379 hidden",
     );
   });
+
+  it("shows an unmistakable active-filter bar with removable chips when filtered", () => {
+    const { onApply } = renderLine(
+      'section:"Wave 3" is:open',
+      'section:"Wave 3" is:open',
+      'section:"Wave 3" is:open',
+      COUNTS,
+    );
+    const bar = screen.getByTestId("active-filter-bar");
+    expect(bar).toHaveTextContent("Filtered");
+    const chips = screen.getAllByTestId("active-filter-chip");
+    expect(chips.map((c) => c.textContent)).toEqual([
+      'section:"Wave 3"',
+      "is:open",
+    ]);
+    act(() => {
+      fireEvent.click(
+        screen.getByRole("button", { name: 'Remove filter section:"Wave 3"' }),
+      );
+    });
+    expect(onApply).toHaveBeenLastCalledWith("is:open", null, true);
+  });
 });

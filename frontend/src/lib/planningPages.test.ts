@@ -26,12 +26,15 @@ import {
   listedDocuments,
   ownerOfComment,
   listedQuestions,
+  PLANNING_ROADMAP_ALL,
+  PLANNING_ROADMAP_UNROUTED,
   planningQuery,
   planningSearch,
   readFilterRequest,
   readRememberedRoadmap,
   readRoadmapRequest,
   rememberRoadmap,
+  roadmapDisplayTitle,
   sectionsOf,
   understoodFilter,
   withFilter,
@@ -298,17 +301,12 @@ describe("the chosen roadmap (planning-index.md §6.8)", () => {
     expect(chooseRoadmap([], NESTED, NESTED)).toBeNull();
   });
 
-  it("lays Needs you out in the chosen roadmap's order, and names it in the layout", () => {
+  it("lays Needs you out strictly in the chosen roadmap's order without unrouted spillover", () => {
     const chosen = sectionsOf(index, NESTED);
     const layout = layoutPlanningPage(index, chosen, 10);
     expect(layout.roadmap).toBe(NESTED);
-    expect(ids(layout.needsYou)).toEqual([
-      "OQ-B1",
-      "OQ-B2",
-      "OQ-B3",
-      "OQ-A2",
-      "OQ-C1",
-    ]);
+    expect(ids(layout.needsYou)).toEqual(["OQ-B1", "OQ-B2", "OQ-B3", "OQ-A2"]);
+    expect(layout.needsYou.every((e) => e.notOnRoadmap !== true)).toBe(true);
     expect(layoutPlanningPage(index, sectionsOf(index), 10).roadmap).toBe(
       "roadmap.md",
     );
@@ -318,20 +316,59 @@ describe("the chosen roadmap (planning-index.md §6.8)", () => {
     expect(sectionsOf(index, "c.md")).toBe(sectionsOf(index));
   });
 
-  it("ends Needs you with the unrouted open questions by path, each marked Not on a roadmap (§6.2)", () => {
-    const layout = layoutPlanningPage(index, sectionsOf(index, NESTED), 10);
-    // The routed ones first, in the roadmap's order, marked by nothing. OQ-A1
-    // is the other roadmap's, so it is routed and not here.
-    const routed = layout.needsYou.slice(0, 4);
-    expect(ids(routed)).toEqual(["OQ-B1", "OQ-B2", "OQ-B3", "OQ-A2"]);
-    expect(routed.every((e) => e.notOnRoadmap !== true)).toBe(true);
-    // Then the questions no roadmap routes, by path and document order.
-    const unrouted = layout.needsYou.slice(4);
-    expect(ids(unrouted)).toEqual(["OQ-C1"]);
-    expect(unrouted.every((e) => e.notOnRoadmap === true)).toBe(true);
+  it("supports explicit all and unrouted scopes while keeping unrouted in Maintenance", () => {
+    const base = sectionsOf(index);
+    const unroutedOnly = layoutPlanningPage(
+      index,
+      base,
+      10,
+      "",
+      PLANNING_ROADMAP_UNROUTED,
+    );
+    expect(unroutedOnly.roadmap).toBe(PLANNING_ROADMAP_UNROUTED);
+    expect(ids(unroutedOnly.needsYou)).toEqual(["OQ-C1"]);
+    expect(unroutedOnly.needsYou.every((e) => e.notOnRoadmap === true)).toBe(
+      true,
+    );
     // The same questions stay Maintenance's routing worklist.
-    const kind = layout.maintenance.find((k) => k.id === "unrouted")!;
+    const kind = unroutedOnly.maintenance.find((k) => k.id === "unrouted")!;
     expect(kind.items).toHaveLength(1);
+
+    const all = layoutPlanningPage(index, base, 10, "", PLANNING_ROADMAP_ALL);
+    expect(all.roadmap).toBe(PLANNING_ROADMAP_ALL);
+    expect(ids(all.needsYou).sort()).toEqual([
+      "OQ-A1",
+      "OQ-A2",
+      "OQ-B1",
+      "OQ-B2",
+      "OQ-B3",
+      "OQ-C1",
+    ]);
+    expect(
+      chooseRoadmap(roadmaps, PLANNING_ROADMAP_ALL, null, {
+        allowSpecial: true,
+      }),
+    ).toBe(PLANNING_ROADMAP_ALL);
+    expect(
+      chooseRoadmap(roadmaps, PLANNING_ROADMAP_UNROUTED, null, {
+        allowSpecial: true,
+      }),
+    ).toBe(PLANNING_ROADMAP_UNROUTED);
+    // Without allowSpecial (e.g. Overview), special scopes fall back to a real roadmap.
+    expect(chooseRoadmap(roadmaps, PLANNING_ROADMAP_ALL, null)).toBe(
+      "roadmap.md",
+    );
+  });
+
+  it("derives readable roadmap display titles from H1 or directory path", () => {
+    expect(roadmapDisplayTitle("docs/e2e/roadmap.md", "E2E Acceleration")).toBe(
+      "E2E Acceleration",
+    );
+    expect(roadmapDisplayTitle("docs/e2e/roadmap.md", "Roadmap")).toBe("e2e");
+    expect(roadmapDisplayTitle("wharf/docs/roadmap.md", "roadmap.md")).toBe(
+      "wharf",
+    );
+    expect(roadmapDisplayTitle("roadmap.md", "Roadmap")).toBe("Root roadmap");
   });
 
   it("lists for Copy answers the questions of every roadmap, whichever is chosen", () => {

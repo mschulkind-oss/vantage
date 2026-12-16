@@ -750,13 +750,11 @@ const documentsIn = (name: string) =>
 describe("the sections, top to bottom (§6.2)", () => {
   beforeEach(() => seed());
 
-  it("lists the roadmap's open questions first, then the unrouted by path, and a ✅ one under Maintenance (planning-index.md §6.4)", async () => {
+  it("lists only the roadmap's open questions under Needs you, and a ✅ one under Maintenance (planning-index.md §6.4)", async () => {
     await renderPage();
     expect(cardsIn("Needs you")).toEqual([
       "OQ-D1: Question OQ-D1?",
       "OQ-D3: Question OQ-D3?",
-      "OQ-X1: Question OQ-X1?",
-      "OQ-U1: Question OQ-U1?",
     ]);
     expect(listedIn("To fold into the ledger")).toEqual([
       "OQ-A1: Question OQ-A1?",
@@ -774,12 +772,14 @@ describe("the sections, top to bottom (§6.2)", () => {
     ).toBeNull();
   });
 
-  it("marks a card no roadmap routes Not on a roadmap, and no routed card (§6.2)", async () => {
-    await renderPage();
+  it("marks a card no roadmap routes Not on a roadmap in the unrouted scope, and no routed card (§6.2)", async () => {
+    await renderPage("/.vantage/planning?roadmap=unrouted");
     const mark = within(cardFor("OQ-U1")).getByRole("img", {
       name: "Not on a roadmap",
     });
     expect(mark).toHaveTextContent("Not on a roadmap");
+    cleanup();
+    await renderPage();
     // A routed card carries its document's badge alone.
     expect(
       within(cardFor("OQ-D1")).queryByRole("img", {
@@ -1045,12 +1045,10 @@ describe("empty and degenerate states", () => {
     ]);
     expect(notice).toMatch(/^Not read as a roadmap/);
     expect(screen.getByTestId("roadmap-notice")).toHaveTextContent(notice!);
-    // The one that routes still orders Needs you, with no picker for one.
+    // The one that routes still orders Needs you strictly, with no picker for one.
     expect(cardsIn("Needs you")).toEqual([
       "OQ-D1: Question OQ-D1?",
       "OQ-D3: Question OQ-D3?",
-      "OQ-X1: Question OQ-X1?",
-      "OQ-U1: Question OQ-U1?",
     ]);
     expect(screen.queryByRole("combobox", { name: "Roadmap" })).toBeNull();
   });
@@ -2976,9 +2974,8 @@ describe("what arrives late (planning-index.md §6.4)", () => {
     expect(section("Not on a roadmap")).toHaveAccessibleName(
       /^Not on a roadmap 3/,
     );
-    // OQ-U1's card leaves Needs you (done), the two new questions arrive
-    // there, and Maintenance both gains them and loses OQ-U1.
-    expect(updatesCount()).toHaveTextContent("6");
+    // Maintenance gains the two new unrouted questions and loses OQ-U1.
+    expect(updatesCount()).toHaveTextContent("3");
     await refresh();
     expect(listedIn("Not on a roadmap")).toEqual([
       "OQ-X1: Question OQ-X1?",
@@ -3308,17 +3305,17 @@ describe("the cards' blocks, from the scanner client (planning-index.md §10.4)"
     expect(asked).toHaveLength(1);
     // Within the size a card renders unasked, so not in full.
     expect(asked[0]?.full).toBeFalsy();
-    // Needs you's cards: no row, nor a ✅ question, has a card.
+    // Needs you's cards: every routed question shown on the chosen roadmap.
     expect(new Set(asked[0]?.want.map((w) => w.path))).toEqual(
-      new Set(["plans/design.md", "plans/disagrees.md", "plans/unrouted.md"]),
+      new Set(["plans/design.md", "plans/unrouted.md"]),
     );
     for (const want of asked[0]?.want ?? []) {
       expect(want.hash).toBe(contentHash(tree[want.path] ?? ""));
     }
     // And the cards render what came back: the question's own unit.
     expect(
-      cardFor("OQ-U1").querySelector("[data-planning-card-unit]")?.textContent,
-    ).toContain("OQ-U1: Question OQ-U1?");
+      cardFor("OQ-D1").querySelector("[data-planning-card-unit]")?.textContent,
+    ).toContain("OQ-D1: Question OQ-D1?");
   });
 
   it("paints the frame first, and keeps the sections back until every card's block is in hand", async () => {
@@ -3347,7 +3344,6 @@ describe("the cards' blocks, from the scanner client (planning-index.md §10.4)"
       "OQ-D1: Question OQ-D1?",
       "OQ-D3: Question OQ-D3?",
       "OQ-U1: Question OQ-U1?",
-      "OQ-X1: Question OQ-X1?",
     ]);
   });
 
@@ -3489,7 +3485,7 @@ describe("the reviews, in one request (planning-index.md §9.3)", () => {
       );
     });
     await settle();
-    expect(cardsIn("Needs you")).toHaveLength(4);
+    expect(cardsIn("Needs you")).toHaveLength(2);
     expect(reviewRequests()).toHaveLength(2);
     expect(reviewGets()).toEqual([]);
   });
@@ -3558,8 +3554,8 @@ describe("page inputs, and one commit (planning-index.md §6.5)", () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
     });
     await settle();
-    // The routed ones, then OQ-X1, which no roadmap routes.
-    expect(cardsIn("Needs you")).toHaveLength(4);
+    // The routed ones on this roadmap (unrouted OQ-X1 stays out).
+    expect(cardsIn("Needs you")).toHaveLength(3);
     expect(commentsOn("OQ-U1")).toBeNull();
 
     held.release();
@@ -3583,7 +3579,7 @@ describe("page inputs, and one commit (planning-index.md §6.5)", () => {
     await settle();
     const region = screen.getByRole("alert");
     expect(region).toHaveTextContent("Comments could not be loaded.");
-    expect(cardsIn("Needs you")).toHaveLength(4);
+    expect(cardsIn("Needs you")).toHaveLength(3);
     expect(screen.getByRole("button", { name: COPY_ANSWERS })).toBeDisabled();
     expect(screen.getByTestId("pending-answers")).toHaveTextContent("–");
   });
@@ -3683,7 +3679,6 @@ describe("page inputs, and one commit (planning-index.md §6.5)", () => {
       "OQ-D1: Question OQ-D1?",
       "OQ-D3: Question OQ-D3?",
       "OQ-U1: Question OQ-U1?",
-      "OQ-X1: Question OQ-X1?",
     ]);
   });
 
@@ -3704,7 +3699,7 @@ describe("page inputs, and one commit (planning-index.md §6.5)", () => {
     expect(screen.getByTestId("viewer")).toBeTruthy();
     // No settling: what the first render commits.
     act(() => router.navigate!(-1));
-    expect(cardsIn("Needs you")).toHaveLength(4);
+    expect(cardsIn("Needs you")).toHaveLength(3);
   });
 
   // D1 (§6.3, §18): on `g p`, the `g` has asked for page 1's inputs, which
@@ -3730,7 +3725,7 @@ describe("page inputs, and one commit (planning-index.md §6.5)", () => {
     expect(screen.getByRole("search")).toBeTruthy();
     expect(screen.queryAllByRole("article")).toHaveLength(0);
     await releaseFrames();
-    expect(cardsIn("Needs you")).toHaveLength(4);
+    expect(cardsIn("Needs you")).toHaveLength(3);
     expect(warming.runs).toBe(0);
   });
 
@@ -3755,7 +3750,7 @@ describe("page inputs, and one commit (planning-index.md §6.5)", () => {
         vi.mocked(axios.post).mock.calls.map(([url, body]) => ({ url, body })),
       ),
     ).toBeLessThanOrEqual(posts + 1);
-    expect(cardsIn("Needs you")).toHaveLength(4);
+    expect(cardsIn("Needs you")).toHaveLength(3);
   });
 
   it("reserves the pending count four digits, and shows – until every listed document is counted", async () => {
@@ -3970,14 +3965,20 @@ describe("several roadmaps (§6.8)", () => {
   };
   const KEY = "vantage:planningRoadmap:";
 
-  const picker = () =>
-    screen.getByRole("combobox", { name: "Roadmap" }) as HTMLSelectElement;
-  const options = () =>
-    Array.from(picker().options, (option) => option.textContent);
+  const picker = () => screen.getByRole("combobox", { name: "Roadmap" });
+  const pickerValue = () => picker().getAttribute("data-value");
   const search = () => new URLSearchParams(router.location.split("?")[1]);
   async function pick(path: string): Promise<void> {
     await act(async () => {
-      fireEvent.change(picker(), { target: { value: path } });
+      fireEvent.click(picker());
+    });
+    const popover = screen.getByTestId("roadmap-picker-popover");
+    const option = popover.querySelector(
+      `[data-roadmap-option="${CSS.escape(path)}"]`,
+    );
+    if (option === null) throw new Error(`No roadmap option for ${path}`);
+    await act(async () => {
+      fireEvent.click(option);
     });
     await settle();
   }
@@ -4020,7 +4021,7 @@ describe("several roadmaps (§6.8)", () => {
     expect(section("Needs you").firstElementChild!.contains(picker())).toBe(
       true,
     );
-    expect(picker().value).toBe(NESTED);
+    expect(pickerValue()).toBe(NESTED);
   });
 
   // Late data never moves painted content (§6.9): the picker comes with the
@@ -4050,43 +4051,51 @@ describe("several roadmaps (§6.8)", () => {
   it("offers each roadmap that routes, nearest the root first and chosen, with its count", async () => {
     seed(TWO);
     await renderPage();
-    expect(options()).toEqual([
-      "roadmap.md (2 need you)",
-      "docs/plans/roadmap.md (2 need you)",
+    expect(pickerValue()).toBe("roadmap.md");
+    fireEvent.click(picker());
+    const popover = screen.getByTestId("roadmap-picker-popover");
+    const optionValues = within(popover)
+      .getAllByRole("option")
+      .map((o) => o.getAttribute("data-roadmap-option"));
+    expect(optionValues).toEqual([
+      "all",
+      "unrouted",
+      "docs/plans/roadmap.md",
+      "roadmap.md",
     ]);
-    expect(picker().value).toBe("roadmap.md");
+    fireEvent.keyDown(
+      within(popover).getByRole("textbox", { name: "Search roadmaps" }),
+      { key: "Escape" },
+    );
     // On Needs you's heading line, the list the roadmap orders.
     expect(section("Needs you")).toContainElement(picker());
     expect(cardsIn("Needs you")).toEqual([
       "OQ-D1: Question OQ-D1?",
       "OQ-D3: Question OQ-D3?",
-      "OQ-X1: Question OQ-X1?",
     ]);
     // OQ-U1 is routed, by the other roadmap: neither Needs you here nor
     // Not on a roadmap, and counted on the line instead.
     expect(listedIn("Not on a roadmap")).toEqual(["OQ-X1: Question OQ-X1?"]);
     expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
-      PLANNING_NOTICES.otherRoadmaps(1),
+      "1 on other roadmaps · 1 off-roadmap",
     );
     // The address says which roadmap is shown, written in place.
     expect(search().get("roadmap")).toBe("roadmap.md");
   });
 
-  it("shows the chosen roadmap's whole path in the closed control, which wraps rather than cut it off", async () => {
+  it("shows the chosen roadmap's title and full path in the closed control", async () => {
     seed(TWO);
     await renderPage();
-    // Drawn by the page, since a closed select clips its text to one line,
-    // and hidden from a screen reader, which hears the select's own value.
     const shown = screen.getByTestId("roadmap-shown");
-    expect(shown).toHaveTextContent(/^roadmap\.md \(2 need you\)$/);
-    expect(shown).toHaveAttribute("aria-hidden", "true");
-    expect(shown).toHaveClass("[overflow-wrap:anywhere]");
+    expect(shown).toHaveTextContent("roadmap.md");
     expect(picker()).toHaveAttribute("title", "roadmap.md");
+    expect(picker()).toHaveTextContent("2");
     await pick(NESTED);
     expect(screen.getByTestId("roadmap-shown")).toHaveTextContent(
-      /^docs\/plans\/roadmap\.md \(2 need you\)$/,
+      "docs/plans/roadmap.md",
     );
     expect(picker()).toHaveAttribute("title", NESTED);
+    expect(picker()).toHaveTextContent("2");
   });
 
   it("draws the sections in a box of their own, so the roadmap line on Needs you moves no painted box", async () => {
@@ -4112,23 +4121,21 @@ describe("several roadmaps (§6.8)", () => {
     expect(cardsIn("Needs you")).toEqual([
       "OQ-D1: Question OQ-D1?",
       "OQ-D3: Question OQ-D3?",
-      "OQ-X1: Question OQ-X1?",
     ]);
     await pick(NESTED);
-    expect(picker().value).toBe(NESTED);
+    expect(pickerValue()).toBe(NESTED);
     expect(search().get("roadmap")).toBe(NESTED);
     expect(search().has("needs-you")).toBe(false);
     expect(search().get("x")).toBe("1");
     expect(cardsIn("Needs you")).toEqual([
       "OQ-U1: Question OQ-U1?",
       "OQ-D3: Question OQ-D3?",
-      "OQ-X1: Question OQ-X1?",
     ]);
     expect(listedIn("Not on a roadmap")).toEqual(["OQ-X1: Question OQ-X1?"]);
     expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
-      PLANNING_NOTICES.otherRoadmaps(1),
+      "1 on other roadmaps · 1 off-roadmap",
     );
-    expect(screen.getByTestId("needs-you-count")).toHaveTextContent("3");
+    expect(screen.getByTestId("needs-you-count")).toHaveTextContent("2");
     // No history entry: Back leaves the page.
     act(() => router.navigate!(-1));
     expect(router.location).toBe("/plans/a.md");
@@ -4141,7 +4148,7 @@ describe("several roadmaps (§6.8)", () => {
     expect(readPreference(KEY)).toBe(NESTED);
     cleanup();
     await renderPage();
-    expect(picker().value).toBe(NESTED);
+    expect(pickerValue()).toBe(NESTED);
     expect(search().get("roadmap")).toBe(NESTED);
     expect(cardsIn("Needs you")[0]).toBe("OQ-U1: Question OQ-U1?");
   });
@@ -4150,21 +4157,21 @@ describe("several roadmaps (§6.8)", () => {
     localStorage.setItem(KEY, NESTED);
     seed(TWO);
     await renderPage("/.vantage/planning?roadmap=roadmap.md");
-    expect(picker().value).toBe("roadmap.md");
+    expect(pickerValue()).toBe("roadmap.md");
     expect(localStorage.getItem(KEY)).toBe(NESTED);
   });
 
   it("reads an escaped slash as a slash", async () => {
     seed(TWO);
     await renderPage("/.vantage/planning?roadmap=docs%2Fplans%2Froadmap.md");
-    expect(picker().value).toBe(NESTED);
+    expect(pickerValue()).toBe(NESTED);
   });
 
   it("rewrites a URL naming a document that is no roadmap to the one it shows", async () => {
     localStorage.setItem(KEY, "plans/design.md");
     seed(TWO);
     await renderPage("/.vantage/planning?roadmap=plans/unrouted.md");
-    expect(picker().value).toBe("roadmap.md");
+    expect(pickerValue()).toBe("roadmap.md");
     expect(search().get("roadmap")).toBe("roadmap.md");
   });
 
@@ -4180,7 +4187,7 @@ describe("several roadmaps (§6.8)", () => {
       }),
     );
     await settle();
-    expect(picker().value).toBe("roadmap.md");
+    expect(pickerValue()).toBe("roadmap.md");
   });
 
   it("works, remembering nothing and saying nothing, when storage fails", async () => {
@@ -4197,9 +4204,9 @@ describe("several roadmaps (§6.8)", () => {
     try {
       seed(TWO);
       await renderPage();
-      expect(picker().value).toBe("roadmap.md");
+      expect(pickerValue()).toBe("roadmap.md");
       await pick(NESTED);
-      expect(picker().value).toBe(NESTED);
+      expect(pickerValue()).toBe(NESTED);
       expect(search().get("roadmap")).toBe(NESTED);
       expect(cardsIn("Needs you")[0]).toBe("OQ-U1: Question OQ-U1?");
       expect(screen.queryByRole("alert")).toBeNull();
@@ -4212,7 +4219,7 @@ describe("several roadmaps (§6.8)", () => {
   it("falls back when the chosen roadmap stops routing, and drops the parameter with one left", async () => {
     seed(TWO);
     await renderPage(`/.vantage/planning?roadmap=${NESTED}`);
-    expect(picker().value).toBe(NESTED);
+    expect(pickerValue()).toBe(NESTED);
     // Retired by a done stage, as an archived roadmap is.
     const retired = {
       ...TWO,
@@ -4222,7 +4229,7 @@ describe("several roadmaps (§6.8)", () => {
     setLoad(readyOf(retired));
     await settle();
     // Late data (planning-index.md §6.4): held until the next layout.
-    expect(picker().value).toBe(NESTED);
+    expect(pickerValue()).toBe(NESTED);
     expect(cardsIn("Needs you")[0]).toBe("OQ-U1: Question OQ-U1?");
     await refresh();
     expect(screen.queryByRole("combobox", { name: "Roadmap" })).toBeNull();
@@ -4256,18 +4263,18 @@ describe("several roadmaps (§6.8)", () => {
     hold = true;
     await pick(NESTED);
     // The picker shows the roadmap asked for at once; the rest waits.
-    expect(picker().value).toBe(NESTED);
+    expect(pickerValue()).toBe(NESTED);
     expect(screen.getByTestId("roadmap-spinner-slot")).toBe(slot);
     expect(slot.querySelector("svg.animate-spin")).not.toBeNull();
     expect(cardsIn("Needs you")[0]).toBe("OQ-D1: Question OQ-D1?");
     expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
-      PLANNING_NOTICES.otherRoadmaps(1),
+      "1 on other roadmaps",
     );
     release();
     await settle();
     expect(cardsIn("Needs you")[0]).toBe("OQ-U1: Question OQ-U1?");
     expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
-      PLANNING_NOTICES.otherRoadmaps(1),
+      "1 on other roadmaps",
     );
     expect(screen.getByTestId("roadmap-spinner-slot")).toBe(slot);
     expect(slot).toBeEmptyDOMElement();
@@ -4448,7 +4455,7 @@ describe("filing from the page", () => {
 
   it("files an unrouted question in place, whose reviews the page inputs brought (§6.2)", async () => {
     seed();
-    await renderPage();
+    await renderPage("/.vantage/planning?roadmap=unrouted");
     const card = cardFor("OQ-U1");
     expect(
       within(card).getByRole("img", { name: "Not on a roadmap" }),
@@ -5209,11 +5216,9 @@ describe("each section's explanation, and Copy agent request", () => {
       serveInfo(root);
       await renderPage(`/.vantage/planning?roadmap=${NESTED}`);
       expect(
-        (
-          screen.getByRole("combobox", {
-            name: "Roadmap",
-          }) as HTMLSelectElement
-        ).value,
+        screen
+          .getByRole("combobox", { name: "Roadmap" })
+          .getAttribute("data-value"),
       ).toBe(NESTED);
 
       const pressed: [HTMLElement, string[]][] = [
@@ -5705,12 +5710,34 @@ describe("the planning outline, On this page (planning-index.md §6.9)", () => {
     outline().querySelector<HTMLAnchorElement>(
       `[data-testid=outline-document][data-path="${path}"]`,
     )!;
-  const roadmapOptions = () =>
-    Array.from(
-      (screen.getByRole("combobox", { name: "Roadmap" }) as HTMLSelectElement)
-        .options,
-      (option) => option.textContent,
+  const roadmapOptions = () => {
+    const trigger = screen.getByRole("combobox", { name: "Roadmap" });
+    fireEvent.click(trigger);
+    const popover = screen.getByTestId("roadmap-picker-popover");
+    const out = within(popover)
+      .getAllByRole("option")
+      .filter((o) => {
+        const v = o.getAttribute("data-roadmap-option");
+        return v !== "all" && v !== "unrouted";
+      })
+      .map((o) => {
+        const path = o.getAttribute("data-roadmap-option") ?? "";
+        const count = Number(o.lastElementChild?.textContent?.trim() ?? "0");
+        return `${path} (${count} ${count === 1 ? "needs" : "need"} you)`;
+      })
+      .sort((a, b) =>
+        a.startsWith("roadmap.md")
+          ? -1
+          : b.startsWith("roadmap.md")
+            ? 1
+            : a.localeCompare(b),
+      );
+    fireEvent.keyDown(
+      within(popover).getByRole("textbox", { name: "Search roadmaps" }),
+      { key: "Escape" },
     );
+    return out;
+  };
 
   /** A question's card id (`planningCardId`), from the index seeded. */
   const cardId = (path: string, id: string) => {
@@ -6091,7 +6118,7 @@ describe("the planning outline, On this page (planning-index.md §6.9)", () => {
     await renderPage();
     expect(outlineDocuments()).toEqual(["plans/design.md, 2 need you"]);
     expect(within(outline()).getByTestId("outline-more")).toHaveTextContent(
-      "and 2 more documents",
+      "and 1 more document",
     );
   });
 });
@@ -6197,7 +6224,6 @@ describe("Expand all and Collapse all (planning-index.md §6.6)", () => {
       "OQ-L1": true,
       "OQ-L2": true,
       "OQ-L3": true,
-      "OQ-U1": true,
     });
     view.unmount();
 
@@ -6219,7 +6245,6 @@ describe("Expand all and Collapse all (planning-index.md §6.6)", () => {
       "OQ-L1": true,
       "OQ-L2": true,
       "OQ-L3": true,
-      "OQ-U1": true,
     });
     expect(flipped).toEqual([]);
     expect(toggle()).toHaveAccessibleName("Collapse all");
@@ -6236,7 +6261,6 @@ describe("Expand all and Collapse all (planning-index.md §6.6)", () => {
       "OQ-L1": false,
       "OQ-L2": true,
       "OQ-L3": true,
-      "OQ-U1": true,
     });
 
     // The next press brings every card to the page's, its own included.
@@ -6245,14 +6269,12 @@ describe("Expand all and Collapse all (planning-index.md §6.6)", () => {
       "OQ-L1": false,
       "OQ-L2": false,
       "OQ-L3": false,
-      "OQ-U1": false,
     });
     await press(toggle());
     expect(folds()).toEqual({
       "OQ-L1": true,
       "OQ-L2": true,
       "OQ-L3": true,
-      "OQ-U1": true,
     });
     // And forgets the card's own fold.
     await size("2");
@@ -6280,7 +6302,6 @@ describe("Expand all and Collapse all (planning-index.md §6.6)", () => {
       "OQ-L1": false,
       "OQ-L2": false,
       "OQ-L3": true,
-      "OQ-U1": true,
     });
     expect(toggle()).toHaveAccessibleName("Expand all");
     // So the first press here does what it says.
@@ -6289,7 +6310,6 @@ describe("Expand all and Collapse all (planning-index.md §6.6)", () => {
       "OQ-L1": true,
       "OQ-L2": true,
       "OQ-L3": true,
-      "OQ-U1": true,
     });
     expect(toggle()).toHaveAccessibleName("Collapse all");
     expect(readPreference(KEY)).toBe("true");
@@ -6298,7 +6318,6 @@ describe("Expand all and Collapse all (planning-index.md §6.6)", () => {
       "OQ-L1": false,
       "OQ-L2": false,
       "OQ-L3": false,
-      "OQ-U1": false,
     });
     expect(readPreference(KEY)).toBe("false");
   });
@@ -6342,11 +6361,7 @@ describe("a comment on a question is its answer (§6.7)", () => {
     expect(within(row).getByText("My answer to OQ-D1.")).toBeTruthy();
     expect(within(row).getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(rowIds()).toEqual(["OQ-D1"]);
-    expect(cardsIn("Needs you")).toEqual([
-      "OQ-D3: Question OQ-D3?",
-      "OQ-X1: Question OQ-X1?",
-      "OQ-U1: Question OQ-U1?",
-    ]);
+    expect(cardsIn("Needs you")).toEqual(["OQ-D3: Question OQ-D3?"]);
     // Its sibling in the same list is not answered by it.
     expect(
       within(cardFor("OQ-D3")).getByRole("button", {
@@ -6378,8 +6393,7 @@ describe("a comment on a question is its answer (§6.7)", () => {
 
   it("says Nothing needs you on Needs you's end line once the last card is answered here", async () => {
     seed();
-    // OQ-X1 and OQ-U1, which no roadmap routes, are cards here too.
-    answer(TREE, "OQ-D1", "OQ-X1", "OQ-U1");
+    answer(TREE, "OQ-D1");
     await renderPage();
     expect(screen.getByTestId("needs-you-end")).toHaveTextContent(/^show /);
     await act(async () => {
@@ -6394,7 +6408,7 @@ describe("a comment on a question is its answer (§6.7)", () => {
       "Nothing needs you",
     );
     // Every row still listed, each with its answers.
-    expect(rowIds()).toEqual(["OQ-D1", "OQ-X1", "OQ-U1", "OQ-D3"]);
+    expect(rowIds()).toEqual(["OQ-D1", "OQ-D3"]);
     expect(
       screen.getByRole("group", { name: "OQ-D3: Question OQ-D3?" }),
     ).toHaveTextContent("Leaning: Yes.");
@@ -6411,12 +6425,11 @@ describe("a comment on a question is its answer (§6.7)", () => {
   });
   it("says in Needs you's heading how many need you, live, and how many answered rows it lists", async () => {
     seed();
-    answer(TREE, "OQ-D1", "OQ-D3");
+    answer(TREE, "OQ-D1");
     await renderPage();
-    // OQ-X1 and OQ-U1, unrouted, still need the reader.
     expect(
       screen.getByRole("heading", { level: 2, name: /^Needs you/ }),
-    ).toHaveTextContent(/^Needs you\s*2\s*·\s*2 answered$/);
+    ).toHaveTextContent(/^Needs you\s*1\s*·\s*1 answered$/);
   });
   describe("with several roadmaps", () => {
     const NESTED = "docs/plans/roadmap.md";
@@ -6432,10 +6445,48 @@ describe("a comment on a question is its answer (§6.7)", () => {
         "",
       ].join("\n"),
     };
-    const picker = () =>
-      screen.getByRole("combobox", { name: "Roadmap" }) as HTMLSelectElement;
-    const options = () =>
-      Array.from(picker().options, (option) => option.textContent);
+    const picker = () => screen.getByRole("combobox", { name: "Roadmap" });
+    const options = () => {
+      fireEvent.click(picker());
+      const popover = screen.getByTestId("roadmap-picker-popover");
+      const out = within(popover)
+        .getAllByRole("option")
+        .filter((o) => {
+          const v = o.getAttribute("data-roadmap-option");
+          return v !== "all" && v !== "unrouted";
+        })
+        .map((o) => {
+          const path = o.getAttribute("data-roadmap-option") ?? "";
+          const count = Number(o.lastElementChild?.textContent?.trim() ?? "0");
+          return `${path} (${count} ${count === 1 ? "needs" : "need"} you)`;
+        })
+        .sort((a, b) =>
+          a.startsWith("roadmap.md")
+            ? -1
+            : b.startsWith("roadmap.md")
+              ? 1
+              : a.localeCompare(b),
+        );
+      fireEvent.keyDown(
+        within(popover).getByRole("textbox", { name: "Search roadmaps" }),
+        { key: "Escape" },
+      );
+      return out;
+    };
+    async function pick(path: string): Promise<void> {
+      await act(async () => {
+        fireEvent.click(picker());
+      });
+      const popover = screen.getByTestId("roadmap-picker-popover");
+      const option = popover.querySelector(
+        `[data-roadmap-option="${CSS.escape(path)}"]`,
+      );
+      if (option === null) throw new Error(`No roadmap option for ${path}`);
+      await act(async () => {
+        fireEvent.click(option);
+      });
+      await settle();
+    }
 
     it("takes the answered questions off the picker's counts and the other-roadmaps line", async () => {
       seed(TWO);
@@ -6453,21 +6504,10 @@ describe("a comment on a question is its answer (§6.7)", () => {
         "roadmap.md (1 needs you)",
         "docs/plans/roadmap.md (1 needs you)",
       ]);
-      const shown = screen.getByTestId("roadmap-shown");
-      expect(shown).toHaveTextContent("roadmap.md (1 needs you)");
-      // Room for the count the index gives, so a count lowered later moves
-      // nothing.
-      expect(shown.querySelector(".hdr-reserve")).toHaveAttribute(
-        "data-reserve",
-        "(2 needs you)",
-      );
-      const others = screen.getByTestId("other-roadmaps");
-      expect(others).toHaveTextContent(
-        "No more questions need you on other roadmaps.",
-      );
-      expect(others).toHaveAttribute(
-        "data-reserve",
-        PLANNING_NOTICES.otherRoadmaps(1),
+      expect(picker()).toHaveTextContent("1");
+      // OQ-U1 on the other roadmap is answered; only unrouted OQ-X1 remains outside.
+      expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
+        "1 off-roadmap",
       );
       // Listed as an answered row, with its answer.
       expect(
@@ -6483,9 +6523,7 @@ describe("a comment on a question is its answer (§6.7)", () => {
       // roadmap, so it keeps no entry under this one.
       answer(TWO, "OQ-U1");
       await renderPage("/.vantage/planning?filter=path:plans/unrouted.md");
-      expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
-        "No more questions need you on other roadmaps.",
-      );
+      expect(screen.queryByTestId("other-roadmaps")).toBeNull();
       expect(screen.queryByTestId("nothing-needs-you")).toBeNull();
       expect(screen.getByTestId("nothing-matches")).toHaveTextContent(
         /^Nothing on this roadmap matches path:plans\/unrouted\.md\./,
@@ -6505,7 +6543,7 @@ describe("a comment on a question is its answer (§6.7)", () => {
         "docs/plans/roadmap.md (1 needs you)",
       ]);
       expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
-        "No more questions need you on other roadmaps.",
+        "1 off-roadmap",
       );
     });
 
@@ -6541,7 +6579,7 @@ describe("a comment on a question is its answer (§6.7)", () => {
       await settle();
       // Painted before OQ-U1's answer was known.
       expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
-        PLANNING_NOTICES.otherRoadmaps(1),
+        "1 on other roadmaps",
       );
       expect(screen.queryByTestId("nothing-needs-you")).toBeNull();
 
@@ -6549,20 +6587,15 @@ describe("a comment on a question is its answer (§6.7)", () => {
         release();
       });
       await settle();
-      // The reserved counts follow at once, within the room they kept.
+      // The counts follow at once.
       expect(options()).toEqual([
         "roadmap.md (0 need you)",
         "docs/plans/roadmap.md (0 need you)",
       ]);
-      expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
-        "No more questions need you on other roadmaps.",
-      );
+      expect(screen.queryByTestId("other-roadmaps")).toBeNull();
       // The line that would move the sections waits for the next commit.
       expect(screen.queryByTestId("nothing-needs-you")).toBeNull();
-      await act(async () => {
-        fireEvent.change(picker(), { target: { value: NESTED } });
-      });
-      await settle();
+      await pick(NESTED);
       expect(screen.getByTestId("needs-you-end")).toHaveTextContent(
         "Nothing needs you",
       );
@@ -6789,14 +6822,14 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       await renderPage("/.vantage/planning?filter=&x=1&filter=+");
       expect(router.location).toBe("/.vantage/planning?x=1");
       expect(notice()).toBeNull();
-      expect(cardsIn("Needs you")).toHaveLength(4);
+      expect(cardsIn("Needs you")).toHaveLength(2);
     });
 
     it("applies nothing it cannot read, shows every entry, names the term and leaves the address as written", async () => {
       const url =
         "/.vantage/planning?filter=path:plans/design.md+is:closed+is:open";
       await renderPage(url);
-      expect(cardsIn("Needs you")).toHaveLength(4);
+      expect(cardsIn("Needs you")).toHaveLength(2);
       expect(listedIn("Not on a roadmap")).toHaveLength(2);
       expect(querySection("Blocked")).not.toBeNull();
       expect(noticeLines()).toEqual([
@@ -6872,23 +6905,28 @@ describe("the planning filter (planning-index.md §6.11)", () => {
         `1 question it keeps is on another roadmap: ${NESTED} (1). The filter stays when you choose that roadmap.`,
       );
       // The picker's counts and the line after it are the filter's too.
-      expect(
-        Array.from(
-          (
-            screen.getByRole("combobox", {
-              name: "Roadmap",
-            }) as HTMLSelectElement
-          ).options,
-          (o) => o.textContent,
-        ),
-      ).toEqual(["roadmap.md (0 need you)", `${NESTED} (1 needs you)`]);
+      fireEvent.click(screen.getByRole("combobox", { name: "Roadmap" }));
+      const popover = screen.getByTestId("roadmap-picker-popover");
+      const opts = within(popover)
+        .getAllByRole("option")
+        .filter((o) => {
+          const v = o.getAttribute("data-roadmap-option");
+          return v !== "all" && v !== "unrouted";
+        })
+        .map(
+          (o) =>
+            `${o.getAttribute("data-roadmap-option")} (${o.lastElementChild?.textContent?.trim()})`,
+        );
+      expect(opts).toEqual([`${NESTED} (1)`, "roadmap.md (0)"]);
       expect(screen.getByTestId("other-roadmaps")).toHaveTextContent(
-        "1 more question needs you on another roadmap.",
+        "1 on other roadmaps",
       );
       await act(async () => {
-        fireEvent.change(screen.getByRole("combobox", { name: "Roadmap" }), {
-          target: { value: NESTED },
-        });
+        fireEvent.click(
+          popover.querySelector(
+            `[data-roadmap-option="${CSS.escape(NESTED)}"]`,
+          )!,
+        );
       });
       await settle();
       expect(
@@ -7035,9 +7073,14 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       seed(TWO);
       await renderPage("/.vantage/planning?filter=path:plans/unrouted.md");
       await act(async () => {
-        fireEvent.change(screen.getByRole("combobox", { name: "Roadmap" }), {
-          target: { value: NESTED },
-        });
+        fireEvent.click(screen.getByRole("combobox", { name: "Roadmap" }));
+      });
+      await act(async () => {
+        fireEvent.click(
+          screen
+            .getByTestId("roadmap-picker-popover")
+            .querySelector(`[data-roadmap-option="${CSS.escape(NESTED)}"]`)!,
+        );
       });
       await settle();
       expect(nothingMatches()).toBeNull();
@@ -7097,8 +7140,6 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       expect(cardsIn("Needs you")).toEqual([
         "OQ-D1: Question OQ-D1?",
         "OQ-D3: Question OQ-D3?",
-        "OQ-X1: Question OQ-X1?",
-        "OQ-U1: Question OQ-U1?",
       ]);
       expect(status()).toHaveTextContent(
         "The filter is cleared. Every entry is shown.",
@@ -7118,7 +7159,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       await renderPage("/.vantage/planning?filter=zz+is:closed");
       expect(noticeLines()[0]).toMatch(/^Not filtered: /);
       expect(nothingMatches()).toBeNull();
-      expect(cardsIn("Needs you")).toHaveLength(4);
+      expect(cardsIn("Needs you")).toHaveLength(2);
       // Nor on a page with no entry at all, where a filter that is
       // understood says there was none to match.
       const gone = { "plans/gone.md": TREE["plans/gone.md"]! };
@@ -7216,7 +7257,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       );
       // The page on screen, its frame included, is still the unfiltered one.
       expect(cardsIn("Needs you")).toEqual(["OQ-D1: Question OQ-D1?"]);
-      expect(screen.getByTestId("needs-you-count")).toHaveTextContent("4");
+      expect(screen.getByTestId("needs-you-count")).toHaveTextContent("3");
       expect(notice()).toBeNull();
       expect(spinning()).toBe(true);
       expect(box().value).toBe("path:plans/unrouted.md");
@@ -7328,7 +7369,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       );
       expect(box().value).toBe("path:plans/design.md is:Open");
       expect(box()).toHaveAttribute("aria-invalid", "true");
-      expect(cardsIn("Needs you")).toHaveLength(4);
+      expect(cardsIn("Needs you")).toHaveLength(2);
       expect(noticeLines()[0]).toMatch(
         /^Not filtered: this Vantage cannot read is:Open\./,
       );
@@ -7411,7 +7452,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       expect(box().value).toBe("");
       expect(document.activeElement).toBe(box());
       expect(counts()).toBeNull();
-      expect(cardsIn("Needs you")).toHaveLength(4);
+      expect(cardsIn("Needs you")).toHaveLength(2);
       // Its slot stays, empty while there is no text.
       expect(
         screen.queryByRole("button", { name: "Clear the filter" }),
@@ -7587,8 +7628,6 @@ describe("the planning filter (planning-index.md §6.11)", () => {
     }
     const D1 = "OQ-D1: Question OQ-D1?";
     const D3 = "OQ-D3: Question OQ-D3?";
-    const X1 = "OQ-X1: Question OQ-X1?";
-    const U1 = "OQ-U1: Question OQ-U1?";
     const A1 = "OQ-A1: Question OQ-A1?";
     const filterOf = () =>
       new URLSearchParams(router.location.split("?")[1] ?? "").get("filter");
@@ -7645,13 +7684,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
         await settle();
         seen.push(cardsIn("Needs you"));
       }
-      expect(seen).toEqual([
-        [D1, D3, X1, U1],
-        [D1, D3, X1, U1],
-        [D1, D3, X1, U1],
-        [D1, D3],
-        [D3],
-      ]);
+      expect(seen).toEqual([[D1, D3], [D1, D3], [D1, D3], [D1, D3], [D3]]);
       // Rows hold no id, so a word only an id holds leaves them out.
       expect(querySection("Not marked built")).toBeNull();
       expect(filterShown()).toMatch(/^oq-d3$/);
@@ -7686,7 +7719,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       expect(hint()).toBe(FILTER_HINT);
       await enter();
       expect(filterOf()).toBe('path:plans/design.md "is');
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
       expect(noticeLines()[0]).toMatch(
         /^Not filtered: this Vantage cannot read an unclosed quote\./,
       );
@@ -7707,7 +7740,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       // hold; `is:` and `is:o` are not understood, so they leave that page
       // as it is, until `is:open` is read.
       expect(seen).toEqual(["is", "is", "is", "is:open"]);
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
     });
 
     // A typed text that keeps no entry at all waits for the idle pause, the
@@ -7746,7 +7779,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       for (const text of ["-", "-m"]) {
         await type(text);
         await settle();
-        expect(cardsIn("Needs you"), text).toEqual([D1, D3, X1, U1]);
+        expect(cardsIn("Needs you"), text).toEqual([D1, D3]);
         expect(notice(), text).toBeNull();
       }
       // `-mz` drops nothing, and applies with no pause.
@@ -7785,7 +7818,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       box().focus();
       // `z` is in no field of the tree's entries.
       await typeKeys("zz");
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
       await enter();
       expect(router.location).toBe("/.vantage/planning?filter=zz");
       expect(querySection("Needs you")).toBeNull();
@@ -7794,7 +7827,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
         fireEvent.click(clearX());
       });
       await settle();
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
       // A paste that is no planning link is typing written at once.
       await act(async () => {
         fireEvent.paste(box(), { clipboardData: { getData: () => "qq" } });
@@ -7808,7 +7841,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       });
       await settle();
       await typeKeys("zz");
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
       act(() => scroller().focus());
       await settle();
       expect(router.location).toBe("/.vantage/planning?filter=zz");
@@ -7863,7 +7896,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       await settle();
       expect(router.location).toBe("/.vantage/planning");
       expect(router.keys).toHaveLength(keys + 1);
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
       keys = router.keys.length;
       await idle();
       expect(router.keys).toHaveLength(keys);
@@ -7925,7 +7958,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       await settle();
       expect(router.location).toBe("/.vantage/planning");
       expect(box().value).toBe("");
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
     });
 
     it("drops a write still owed on a push", async () => {
@@ -7938,7 +7971,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       expect(box().value).toBe("");
       await idle();
       expect(router.location).toBe("/.vantage/planning?x=1");
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
     });
 
     it("speaks the notice once the URL takes the text, never per keystroke", async () => {
@@ -7967,9 +8000,14 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       box().focus();
       await typeKeys("oq-u");
       await act(async () => {
-        fireEvent.change(screen.getByRole("combobox", { name: "Roadmap" }), {
-          target: { value: NESTED },
-        });
+        fireEvent.click(screen.getByRole("combobox", { name: "Roadmap" }));
+      });
+      await act(async () => {
+        fireEvent.click(
+          screen
+            .getByTestId("roadmap-picker-popover")
+            .querySelector(`[data-roadmap-option="${CSS.escape(NESTED)}"]`)!,
+        );
       });
       await settle();
       expect(filterOf()).toBe("oq-u");
@@ -8095,7 +8133,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       await renderPage("/.vantage/planning?filter=path:plans/design.md");
       act(() => router.navigate!("/.vantage/planning"));
       await settle();
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
       const held = () => heldPlanningPageInputs().cached.join("|");
       expect(held()).toContain("\npath:plans/design.md\n");
       box().focus();
@@ -8256,10 +8294,14 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       box().focus();
       await typeKeys("oq-");
       await act(async () => {
+        fireEvent.click(screen.getByRole("combobox", { name: "Roadmap" }));
+      });
+      const opt = screen
+        .getByTestId("roadmap-picker-popover")
+        .querySelector(`[data-roadmap-option="${CSS.escape(NESTED)}"]`)!;
+      await act(async () => {
         fireEvent.change(box(), { target: { value: "oq-u" } });
-        fireEvent.change(screen.getByRole("combobox", { name: "Roadmap" }), {
-          target: { value: NESTED },
-        });
+        fireEvent.click(opt);
       });
       await settle();
       expect(filterOf()).toBe("oq-u");
@@ -8544,7 +8586,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       box().focus();
       await typeKeys("zz");
       // Held back: the last results stay, and nothing says nothing matches.
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
       expect(nothingMatches()).toBeNull();
       await idle(300);
       expect(filterOf()).toBe("zz");
@@ -8570,7 +8612,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       await settle();
       expect(filterOf()).toBeNull();
       expect(box().value).toBe("");
-      expect(cardsIn("Needs you")).toEqual([D1, D3, X1, U1]);
+      expect(cardsIn("Needs you")).toEqual([D1, D3]);
       await idle();
       expect(filterOf()).toBeNull();
     });
@@ -8758,31 +8800,18 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       };
       seed(MORE);
       await renderPage();
-      const count = () =>
-        screen.getByTestId("roadmap-shown").querySelector(".hdr-reserve")!;
+      const pickerBtn = () => screen.getByRole("combobox", { name: "Roadmap" });
       const others = () => screen.getByTestId("other-roadmaps");
-      expect(count()).toHaveTextContent("(2 need you)");
-      expect(others()).toHaveTextContent(PLANNING_NOTICES.otherRoadmaps(2));
-      const rooms = () => [
-        count().getAttribute("data-reserve"),
-        others().getAttribute("data-reserve"),
-      ];
-      expect(rooms()).toEqual([
-        "(2 needs you)",
-        PLANNING_NOTICES.otherRoadmaps(2),
-      ]);
+      expect(pickerBtn()).toHaveTextContent("2");
+      expect(others()).toHaveTextContent("2 on other roadmaps");
       box().focus();
       // `oq-u` keeps no entry, OQ-U1 being on the other roadmap only, so it
       // waits for the idle pause (§6.16).
       await typeKeys("oq-u");
       await idle();
-      // Both counts are the filter's, and the room for them the index's.
-      expect(count()).toHaveTextContent("(0 need you)");
-      expect(others()).toHaveTextContent(PLANNING_NOTICES.otherRoadmaps(1));
-      expect(rooms()).toEqual([
-        "(2 needs you)",
-        PLANNING_NOTICES.otherRoadmaps(2),
-      ]);
+      // Both counts follow the filter.
+      expect(pickerBtn()).toHaveTextContent("0");
+      expect(others()).toHaveTextContent("1 on other roadmaps");
     });
 
     it("writes the URL as the reader types in the load error and the refusal, where there are no sections to filter (§6.17)", async () => {
@@ -8866,7 +8895,7 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       expect(router.location).toBe("/.vantage/planning");
       expect(box().value).toBe("");
       expect(notice()).toBeNull();
-      expect(cardsIn("Needs you")).toHaveLength(4);
+      expect(cardsIn("Needs you")).toHaveLength(2);
       // With the focus in the box and text unapplied: Back still wins.
       await press("/");
       await type("unapplied");
@@ -8931,9 +8960,14 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       );
       const entered = `http://localhost:8000${router.location}`;
       await act(async () => {
-        fireEvent.change(screen.getByRole("combobox", { name: "Roadmap" }), {
-          target: { value: NESTED },
-        });
+        fireEvent.click(screen.getByRole("combobox", { name: "Roadmap" }));
+      });
+      await act(async () => {
+        fireEvent.click(
+          screen
+            .getByTestId("roadmap-picker-popover")
+            .querySelector(`[data-roadmap-option="${CSS.escape(NESTED)}"]`)!,
+        );
       });
       await settle();
       expect(router.location).toBe(
@@ -8973,8 +9007,9 @@ describe("the planning filter (planning-index.md §6.11)", () => {
         new URLSearchParams(router.location.split("?")[1]).get("roadmap"),
       ).toBe(NESTED);
       expect(
-        (screen.getByRole("combobox", { name: "Roadmap" }) as HTMLSelectElement)
-          .value,
+        screen
+          .getByRole("combobox", { name: "Roadmap" })
+          .getAttribute("data-value"),
       ).toBe(NESTED);
       expect(cardsIn("Needs you")).toEqual(["OQ-U1: Question OQ-U1?"]);
       expect(
@@ -9341,8 +9376,9 @@ describe("the planning filter (planning-index.md §6.11)", () => {
       );
       expect(router.hash).toBe("#needs-you");
       expect(
-        (screen.getByRole("combobox", { name: "Roadmap" }) as HTMLSelectElement)
-          .value,
+        screen
+          .getByRole("combobox", { name: "Roadmap" })
+          .getAttribute("data-value"),
       ).toBe(NESTED);
       expect(box().value).toBe("is:open");
       expect(types[0]).toBe("POP");
@@ -10212,7 +10248,7 @@ describe("planning-actions: none (planning-index.md §3.4, §6.2)", () => {
       "plans/disagrees.md",
       "plans/opted-open.md",
     ]);
-    expect(cardsIn("Needs you")).toContain("OQ-N2: Question OQ-N2?");
+    expect(listedIn("Not on a roadmap")).toContain("OQ-N2: Question OQ-N2?");
   });
 
   it("keeps it out under a filter that names it", async () => {
@@ -10280,6 +10316,38 @@ describe("Needs you under roadmap milestones", () => {
     expect(screen.getAllByTestId("milestone-progress")[0]).toHaveTextContent(
       "1 of 2 open questions remaining",
     );
+  });
+
+  it("groups On this page sidebar items under milestone headers and shows an end-of-roadmap handoff", async () => {
+    localStorage.setItem("vantage:tocOpen", "true");
+    seed({
+      ...milestoneTree(),
+      "docs/other/roadmap.md": "# Other\n\n1. [C](../../plans/c.md)\n",
+      "plans/c.md": doc("stage: DESIGN", q("OQ-C1", OPEN)),
+      "plans/loose.md": doc("stage: DESIGN", q("OQ-L1", OPEN)),
+    });
+    await renderPage();
+    const outline = screen.getByRole("navigation", { name: "On this page" });
+    const sidebarMilestones =
+      within(outline).getAllByTestId("outline-milestone");
+    expect(
+      sidebarMilestones.map((m) => m.getAttribute("data-milestone")),
+    ).toEqual(["First milestone", "Second milestone"]);
+    expect(sidebarMilestones[0]).toHaveTextContent("2");
+    expect(sidebarMilestones[1]).toHaveTextContent("1");
+
+    const handoff = screen.getByTestId("needs-you-handoff");
+    expect(handoff).toHaveTextContent(
+      "1 more question needs you on other roadmaps",
+    );
+    expect(handoff).toHaveTextContent("1 not on any roadmap");
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("handoff-all"));
+    });
+    await settle();
+    expect(router.location).toContain("roadmap=all");
+    expect(cardIds()).toEqual(["OQ-A1", "OQ-A2", "OQ-B1", "OQ-C1", "OQ-L1"]);
   });
 
   it('sets section:"<heading>" from Focus section and clears it on a second press', async () => {
@@ -10554,7 +10622,7 @@ describe("changed-sample pill, restored wording, and acceptance scenarios (q6)",
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
 
-    await renderPage();
+    await renderPage("/.vantage/planning?roadmap=unrouted");
 
     const cards = Array.from(
       document.querySelectorAll("[data-planning-question]"),

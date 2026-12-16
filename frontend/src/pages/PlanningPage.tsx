@@ -92,7 +92,6 @@ import {
 import {
   AlertCircle,
   Check,
-  ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
   ClipboardCopy,
@@ -120,7 +119,6 @@ import {
   type PlanningNoticeLine,
   type PlanningQuestion,
   type PlanningRequestId,
-  type PlanningRoadmap,
   type PlanningSections,
   type QuestionRef,
 } from "vantage-md/planning";
@@ -133,6 +131,7 @@ import {
   type FilterCounts,
 } from "../components/PlanningFilterLine";
 import { PlanningOutline } from "../components/PlanningOutline";
+import { RoadmapPicker } from "../components/RoadmapPicker";
 import { PlanningPendingAnswers } from "../components/PlanningPendingAnswers";
 import { PlanningUnresolved } from "../components/PlanningUnresolved";
 import { LastCoherent } from "../lib/coherentReadings";
@@ -210,6 +209,7 @@ import { copyTextOrWarn } from "../lib/clipboard";
 import { planningCardId } from "../lib/planningCardId";
 import { afterClampMeasures } from "../lib/planningCardParts";
 import {
+  planningMilestoneId,
   planningOutline,
   planningRowId,
   type OutlineDocument,
@@ -242,7 +242,11 @@ import {
   withFilter,
   withRoadmap,
   allQuestionsByPath,
+  isSpecialRoadmapScope,
   MAINTENANCE_KIND_IDS,
+  PLANNING_ROADMAP_ALL,
+  PLANNING_ROADMAP_UNROUTED,
+  roadmapDisplayTitle,
   type MaintenanceKindId,
   type QuestionEntry,
   type PlanningLayout,
@@ -976,195 +980,6 @@ const leftOutQuestionCount = (n: number): string =>
 const leftOutQuestionDescription = (n: number): string =>
   `${leftOutQuestionCount(n)} ${n === 1 ? "with an outstanding answer" : "with outstanding answers"}`;
 
-/** `(4 need you)`, or `(1 needs you)`: a roadmap's count in the picker. */
-const needYouCount = (n: number): string =>
-  `(${n.toLocaleString("en-US")} ${n === 1 ? "needs" : "need"} you)`;
-
-/**
- * The widest a roadmap's count can read once answers are taken off it: its
- * count in the index, as `needs`, the longer word. Answers only ever lower a
- * count, so the room this reserves holds every count it can become, and a
- * count lowered after the line painted moves nothing (§12, L1).
- */
-const needYouRoom = (n: number): string =>
-  `(${n.toLocaleString("en-US")} needs you)`;
-
-/** What the picker says of a roadmap: its full path, then its count. */
-const roadmapOption = (roadmap: PlanningRoadmap, count: number): string =>
-  `${roadmap.path} ${needYouCount(count)}`;
-
-/**
- * The line after the picker, for `count` questions that need you only on
- * other roadmaps; with every one answered, that none is left.
- */
-const otherRoadmapsLine = (count: number): string =>
-  count === 0
-    ? "No more questions need you on other roadmaps."
-    : PLANNING_NOTICES.otherRoadmaps(count);
-
-/**
- * The roadmap line (§6.8): on *Needs you*'s heading line, and only when two or more
- * roadmaps route. A native select labelled Roadmap offers each by its full
- * path, never shortened, since every one is named roadmap.md, with its
- * *Needs you* count; after it, as text, how many questions need you only on
- * the others. Its options and that count are the frame's, drawn from the
- * index the sections on screen were laid out from; its value is the roadmap
- * asked for, at once, and a spinner beside it says when the swap has waited
- * longer than a flip may without one.
- *
- * - **The closed control wraps the path rather than cut it off.** A closed
- *   native select shows its option's text on one line, clipped to its box,
- *   so on a phone a deep path lost its file name and its count. The page
- *   draws that text itself, wrapping, and lays the select over it,
- *   transparent: the select still takes the pointer and the keyboard, opens
- *   the platform's own menu, and is what a screen reader hears, while the
- *   drawn text is hidden from it. Its title is the path, for a pointer.
- * - **The spinner has a slot of its own, always there,** beside the control
- *   and never wrapped away from it, so showing it never changes the line's
- *   height or moves anything under it.
- */
-const RoadmapLine: React.FC<{
-  roadmaps: readonly PlanningRoadmap[];
-  /**
-   * Each roadmap's count of questions that need you, less those a pending
-   * comment answers (`lib/planningAnswers.ts`); the index's count where it
-   * has none.
-   */
-  needYou?: ReadonlyMap<string, number>;
-  value: string;
-  /** Questions that need you only on other roadmaps, as the index counts them. */
-  others: number;
-  /** The same, less those a pending comment answers. */
-  othersLeft?: number;
-  /**
-   * The room the counts are drawn in: each roadmap's count, and `others`, in
-   * the unfiltered sections, which no filter can raise (F2). So a filter
-   * applied as the reader types, which changes the counts, moves nothing on
-   * the line, as answers lowering them do not. Without it, the counts given.
-   */
-  rooms?: { roadmaps: ReadonlyMap<string, number>; others: number };
-  busy: boolean;
-  onPick: (path: string) => void;
-  /**
-   * Drawn at the head of the planning outline, its parts one under another,
-   * rather than on *Needs you*'s heading line (planning-index.md §6.8).
-   */
-  stacked?: boolean;
-  /** Drawn on *Needs you*'s heading line: no margin of its own. */
-  inline?: boolean;
-}> = ({
-  roadmaps,
-  needYou,
-  value,
-  others,
-  othersLeft = others,
-  rooms,
-  busy,
-  onPick,
-  stacked = false,
-  inline = false,
-}) => {
-  const id = React.useId();
-  const chosen = roadmaps.find((roadmap) => roadmap.path === value);
-  const roomOf = (roadmap: PlanningRoadmap) =>
-    rooms?.roadmaps.get(roadmap.path) ?? roadmap.needsYouCount;
-  const countOf = (roadmap: PlanningRoadmap) =>
-    needYou?.get(roadmap.path) ?? roadmap.needsYouCount;
-  return (
-    <div
-      data-testid="roadmap-line"
-      className={
-        stacked
-          ? "mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-600 dark:text-slate-300"
-          : cn(
-              "flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal tracking-normal normal-case text-slate-600 dark:text-slate-300",
-              !inline && "mb-3",
-            )
-      }
-    >
-      <label htmlFor={id} className="font-medium">
-        Roadmap
-      </label>
-      <span
-        className={cn(
-          "flex max-w-full min-w-0 items-center gap-2",
-          stacked && "w-full",
-        )}
-      >
-        <span
-          className={cn(
-            "relative flex min-w-0 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 py-1 text-slate-800 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100",
-            stacked && "flex-1 justify-between",
-          )}
-        >
-          <span
-            aria-hidden="true"
-            data-testid="roadmap-shown"
-            className="min-w-0 [overflow-wrap:anywhere]"
-          >
-            {chosen === undefined ? (
-              value
-            ) : (
-              <>
-                {chosen.path}{" "}
-                <span
-                  className="hdr-reserve tabular-nums"
-                  data-reserve={needYouRoom(roomOf(chosen))}
-                >
-                  {needYouCount(countOf(chosen))}
-                </span>
-              </>
-            )}
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            size={14}
-            className="shrink-0 text-slate-500 dark:text-slate-400"
-          />
-          <select
-            id={id}
-            value={value}
-            title={value}
-            onChange={(e) => onPick(e.target.value)}
-            className="absolute inset-0 h-full w-full cursor-pointer appearance-none bg-white text-sm text-slate-800 opacity-0 dark:bg-slate-800 dark:text-slate-100"
-          >
-            {roadmaps.map((roadmap) => (
-              <option key={roadmap.path} value={roadmap.path}>
-                {roadmapOption(roadmap, countOf(roadmap))}
-              </option>
-            ))}
-          </select>
-        </span>
-        <span
-          data-testid="roadmap-spinner-slot"
-          className="flex size-3.5 shrink-0 items-center justify-center"
-        >
-          {busy && (
-            <Loader2
-              size={14}
-              className="animate-spin text-blue-600"
-              aria-hidden="true"
-            />
-          )}
-        </span>
-      </span>
-      {/* As wide as the index's count says, so answers lowering it after
-          the line painted move nothing (§12, L1). */}
-      {others > 0 && (
-        <span
-          data-testid="other-roadmaps"
-          className="hdr-reserve"
-          data-reserve={PLANNING_NOTICES.otherRoadmaps(
-            Math.max(others, rooms?.others ?? 0),
-          )}
-        >
-          {otherRoadmapsLine(othersLeft)}
-        </span>
-      )}
-    </div>
-  );
-};
-
 /**
  * *Needs you* on screen (planning-index.md §6.4): the layout a set of
  * inputs was laid out into when it came on screen, or at a Refresh, and
@@ -1537,6 +1352,7 @@ export const PlanningPage: React.FC = () => {
           sectionsOf(index).roadmaps,
           askedRoadmap,
           rememberedRoadmap,
+          { allowSpecial: true },
         );
   // The filter, from the URL (§6.16): every `filter` value
   // joined with a space, applied only when it is understood (F3). Its
@@ -1655,20 +1471,30 @@ export const PlanningPage: React.FC = () => {
           sectionsOf(layoutIndex).roadmaps,
           askedRoadmap,
           rememberedRoadmap,
+          { allowSpecial: true },
         );
+  const queryLayoutRoadmap = isSpecialRoadmapScope(layoutRoadmap)
+    ? null
+    : layoutRoadmap;
   const sections = useMemo(
     () =>
       layoutIndex === null || layoutIndex.refused
         ? null
-        : sectionsOf(layoutIndex, layoutRoadmap, appliedFilter),
-    [layoutIndex, layoutRoadmap, appliedFilter],
+        : sectionsOf(layoutIndex, queryLayoutRoadmap, appliedFilter),
+    [layoutIndex, queryLayoutRoadmap, appliedFilter],
   );
   const layout = useMemo(
     () =>
       layoutIndex === null || sections === null
         ? null
-        : layoutPlanningPage(layoutIndex, sections, pageSize, appliedFilter),
-    [layoutIndex, sections, pageSize, appliedFilter],
+        : layoutPlanningPage(
+            layoutIndex,
+            sections,
+            pageSize,
+            appliedFilter,
+            layoutRoadmap,
+          ),
+    [layoutIndex, sections, pageSize, appliedFilter, layoutRoadmap],
   );
   // The roadmap, the filter and an understood filter's canonical text are
   // rewritten in place: the roadmap named when two or more route, gone when
@@ -2382,11 +2208,17 @@ export const PlanningPage: React.FC = () => {
   // update, or a filter applied, changes the notices and the counts in
   // the commit that changes the sections, not before it (§6.5,
   // §6.16). Before, it is the index's.
+  const frameQueryRoadmap =
+    shown !== null
+      ? isSpecialRoadmapScope(shown.inputs.layout.roadmap)
+        ? null
+        : shown.inputs.layout.roadmap
+      : queryLayoutRoadmap;
   const frameSections =
     shown !== null
       ? sectionsOf(
           shown.inputs.index,
-          shown.inputs.layout.roadmap,
+          frameQueryRoadmap,
           shown.inputs.layout.filter,
         )
       : sections;
@@ -2394,18 +2226,22 @@ export const PlanningPage: React.FC = () => {
   // an agent request reads every blocked-on fact from (§6.15).
   const frameUnfiltered =
     shown !== null
-      ? sectionsOf(shown.inputs.index, shown.inputs.layout.roadmap)
+      ? sectionsOf(shown.inputs.index, frameQueryRoadmap)
       : unfilteredSections;
   const frameSummary =
     shown !== null
       ? filterSummaryOf(
           shown.inputs.index,
-          shown.inputs.layout.roadmap,
+          frameQueryRoadmap,
           shown.inputs.layout.filter,
         )
       : index === null || index.refused
         ? null
-        : filterSummaryOf(index, chosenRoadmap, appliedFilter);
+        : filterSummaryOf(
+            index,
+            isSpecialRoadmapScope(chosenRoadmap) ? null : chosenRoadmap,
+            appliedFilter,
+          );
   // The applied filter as the frame reads it, for the Not filtered notice:
   // the applied one once the page on screen is the one it asks for, and
   // until then the one the page on screen was laid out under, so the notice
@@ -2428,25 +2264,27 @@ export const PlanningPage: React.FC = () => {
   const frameConfig = (shown?.inputs.index ?? index)?.config ?? null;
   // The roadmap line's options, from the frame; its value, the roadmap asked
   // for, as soon as it is asked for (§6.8).
-  const frameRoutes =
-    frameSections === null ? [] : routingRoadmaps(frameSections.roadmaps);
-  // The room the roadmap line draws its counts in: the unfiltered ones.
-  const frameRooms = useMemo(
+  const frameRoutes = useMemo(
     () =>
-      frameUnfiltered === null
-        ? undefined
-        : {
-            roadmaps: new Map(
-              frameUnfiltered.roadmaps.map(
-                (r) => [r.path, r.needsYouCount] as const,
-              ),
-            ),
-            others: frameUnfiltered.onOtherRoadmaps.length,
-          },
-    [frameUnfiltered],
+      frameSections === null ? [] : routingRoadmaps(frameSections.roadmaps),
+    [frameSections],
   );
+  // The room the roadmap line draws its counts in is no longer needed with
+  // the custom RoadmapPicker popover.
+  const pickerOpenRef = useRef<(() => void) | null>(null);
+  const roadmapTitles = useMemo(() => {
+    const map = new Map<string, string>();
+    const idx = shown?.inputs.index ?? index;
+    if (idx === null || idx.refused) return map;
+    for (const doc of idx.documents) {
+      map.set(doc.path, doc.title);
+    }
+    return map;
+  }, [shown, index]);
   const pickerValue =
-    layoutRoadmap !== null && frameRoutes.some((r) => r.path === layoutRoadmap)
+    layoutRoadmap !== null &&
+    (isSpecialRoadmapScope(layoutRoadmap) ||
+      frameRoutes.some((r) => r.path === layoutRoadmap))
       ? layoutRoadmap
       : (frameSections?.chosenRoadmap ?? null);
   const roadmapSwapSlow =
@@ -2572,7 +2410,9 @@ export const PlanningPage: React.FC = () => {
   const milestones = useMemo(() => {
     if (shown === null || current === null) return null;
     const { index: snapshot, layout } = shown.inputs;
-    if (layout.roadmap === null) return null;
+    if (layout.roadmap === null || isSpecialRoadmapScope(layout.roadmap)) {
+      return null;
+    }
     const board = deriveRoadmapBoard(snapshot, layout.roadmap);
     if (!board.available) return null;
     const headings = new Map<string, string | null>(
@@ -2783,9 +2623,16 @@ export const PlanningPage: React.FC = () => {
         ? null
         : layoutPlanningPage(
             index,
-            sectionsOf(index, shownLayout.roadmap, shownLayout.filter),
+            sectionsOf(
+              index,
+              isSpecialRoadmapScope(shownLayout.roadmap)
+                ? null
+                : shownLayout.roadmap,
+              shownLayout.filter,
+            ),
             shownLayout.pageSize,
             shownLayout.filter,
+            shownLayout.roadmap,
           ),
     [index, shownLayout],
   );
@@ -3368,6 +3215,7 @@ export const PlanningPage: React.FC = () => {
         .filter((i) => i.as === "card")
         .map((i) => i.entry.question),
       needing: [...needingNow.cards, ...needingNow.more].map((e) => e.question),
+      milestoneHeadings: milestones?.headings,
       answered: {
         total: needsYouView.rows,
         first: firstRow?.entry.question ?? null,
@@ -3390,6 +3238,7 @@ export const PlanningPage: React.FC = () => {
     groupCounts,
     maintenanceTotal,
     frameSections,
+    milestones,
   ]);
   // What the outline follows as the page scrolls, in page order: the
   // answered rows, then *Needs you*'s cards by document, then each group's
@@ -3513,9 +3362,11 @@ export const PlanningPage: React.FC = () => {
     return (
       <React.Fragment>
         <div
+          id={planningMilestoneId(section.heading)}
+          tabIndex={-1}
           data-testid="milestone-header"
           data-milestone={section.heading}
-          className="mt-4 first:mt-0"
+          className="scroll-mt-4 mt-6 border-t border-slate-200 pt-5 first:mt-0 first:border-t-0 first:pt-0 dark:border-slate-700"
         >
           <div className="flex flex-wrap items-center gap-x-3">
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -3865,11 +3716,13 @@ export const PlanningPage: React.FC = () => {
       if (roadmap !== null && index !== null && !index.refused) {
         const { roadmaps } = sectionsOf(index);
         const chosen =
-          routingRoadmaps(roadmaps).length >= 2
+          routingRoadmaps(roadmaps).length >= 2 ||
+          isSpecialRoadmapScope(readRoadmapRequest(next))
             ? chooseRoadmap(
                 roadmaps,
                 readRoadmapRequest(next),
                 rememberedRoadmap,
+                { allowSpecial: true },
               )
             : null;
         next = withFilter(search, text, chosen);
@@ -4022,8 +3875,15 @@ export const PlanningPage: React.FC = () => {
         ? null
         : layoutPlanningPage(
             index,
-            sectionsOf(index, shownLayout.roadmap),
+            sectionsOf(
+              index,
+              isSpecialRoadmapScope(shownLayout.roadmap)
+                ? null
+                : shownLayout.roadmap,
+            ),
             shownLayout.pageSize,
+            "",
+            shownLayout.roadmap,
           ),
     [index, shownLayout],
   );
@@ -4167,30 +4027,213 @@ export const PlanningPage: React.FC = () => {
     nothingMatches === null &&
     needsYouView !== null &&
     (needsYouView.top.length > 0 || needsYouView.list.length > 0);
-  // The roadmap picker (§6.8), and only one of it: at the head of the
-  // planning outline while the outline is drawn, else on *Needs you*'s
-  // heading line, or a line of its own where *Needs you* is not drawn
-  // (planning-index.md §6.8). Its options are the frame's.
-  const picker =
+  // Open-question counts outside the current scope for the picker and
+  // end-of-roadmap handoff.
+  const unroutedLeft = useMemo(() => {
+    if (frameSections === null) return 0;
+    const refs = frameSections.unrouted ?? [];
+    let count = 0;
+    for (const ref of refs) {
+      if (!frameAnswered.has(`${ref.path}\n${ref.line}`)) count++;
+    }
+    return count;
+  }, [frameSections, frameAnswered]);
+  const othersLeft =
+    frameNeedYou?.others ?? frameSections?.onOtherRoadmaps.length ?? 0;
+  const allLeft = useMemo(() => {
+    if (frameSections === null) return 0;
+    const seen = new Set<string>();
+    let count = 0;
+    const add = (ref: QuestionRef) => {
+      const key = `${ref.path}\n${ref.line}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (!frameAnswered.has(key)) count++;
+    };
+    for (const r of frameSections.needsYou) add(r);
+    for (const r of frameSections.onOtherRoadmaps) add(r);
+    for (const r of frameSections.unrouted ?? []) add(r);
+    return count;
+  }, [frameSections, frameAnswered]);
+  // Highest-need other roadmap for a one-click "Next roadmap" handoff.
+  const nextOtherRoadmap = useMemo(() => {
+    if (pickerValue === null || isSpecialRoadmapScope(pickerValue)) return null;
+    let best: { path: string; title: string; count: number } | null = null;
+    for (const r of frameRoutes) {
+      if (r.path === pickerValue) continue;
+      const count = frameNeedYou?.roadmaps.get(r.path) ?? r.needsYouCount;
+      if (count <= 0) continue;
+      if (
+        best === null ||
+        count > best.count ||
+        (count === best.count && r.path.localeCompare(best.path) < 0)
+      ) {
+        best = {
+          path: r.path,
+          title: roadmapDisplayTitle(r.path, roadmapTitles.get(r.path)),
+          count,
+        };
+      }
+    }
+    return best;
+  }, [pickerValue, frameRoutes, frameNeedYou, roadmapTitles]);
+
+  const pickerShown =
     frameReady &&
     frameSections !== null &&
-    frameRoutes.length >= 2 &&
-    pickerValue !== null
-      ? (stacked: boolean, inline = false) => (
-          <RoadmapLine
-            inline={inline}
-            roadmaps={frameRoutes}
-            needYou={frameNeedYou?.roadmaps}
-            value={pickerValue}
-            others={frameSections.onOtherRoadmaps.length}
-            othersLeft={frameNeedYou?.others}
-            rooms={frameRooms}
-            busy={roadmapSwapSlow}
-            onPick={pickRoadmap}
-            stacked={stacked}
-          />
-        )
-      : null;
+    pickerValue !== null &&
+    (frameRoutes.length >= 2 || isSpecialRoadmapScope(pickerValue));
+  const picker = pickerShown
+    ? (stacked: boolean, inline = false) => (
+        <RoadmapPicker
+          inline={inline}
+          roadmaps={frameRoutes}
+          titles={roadmapTitles}
+          needYou={frameNeedYou?.roadmaps}
+          value={pickerValue}
+          othersLeft={othersLeft}
+          unroutedLeft={unroutedLeft}
+          allLeft={allLeft}
+          busy={roadmapSwapSlow}
+          onPick={pickRoadmap}
+          stacked={stacked}
+          openRef={stacked ? pickerOpenRef : undefined}
+        />
+      )
+    : null;
+
+  // End-of-roadmap / end-of-scope handoff shown below *Needs you* when
+  // scoped to a single roadmap (or off-roadmap) and more open questions
+  // wait elsewhere, or when a filter is narrowing the list.
+  const currentScopeRemaining =
+    freshNeedsYou === null
+      ? 0
+      : freshNeedsYou.cards.length + freshNeedsYou.more.length;
+  const endHandoff = useMemo(() => {
+    if (!frameReady || pickerValue === null) return null;
+    const isAll = pickerValue === PLANNING_ROADMAP_ALL;
+    const isUnrouted = pickerValue === PLANNING_ROADMAP_UNROUTED;
+    const hasFilter = frameFilter !== "";
+    const hasElsewhere = isAll
+      ? false
+      : isUnrouted
+        ? allLeft > unroutedLeft
+        : othersLeft > 0 || unroutedLeft > 0;
+    if (!hasElsewhere && !hasFilter) return null;
+
+    const scopeLabel = isAll
+      ? "All open questions"
+      : isUnrouted
+        ? "Not on a roadmap"
+        : roadmapDisplayTitle(pickerValue, roadmapTitles.get(pickerValue));
+    const headline =
+      currentScopeRemaining === 0
+        ? `All caught up on ${scopeLabel}`
+        : `End of ${scopeLabel}`;
+    const summaryParts: string[] = [];
+    if (!isAll && !isUnrouted) {
+      if (othersLeft > 0) {
+        summaryParts.push(
+          `${othersLeft.toLocaleString("en-US")} more ${othersLeft === 1 ? "question needs" : "questions need"} you on other roadmaps`,
+        );
+      }
+      if (unroutedLeft > 0) {
+        summaryParts.push(
+          `${unroutedLeft.toLocaleString("en-US")} not on any roadmap`,
+        );
+      }
+    } else if (isUnrouted && allLeft > unroutedLeft) {
+      const onRoadmaps = allLeft - unroutedLeft;
+      summaryParts.push(
+        `${onRoadmaps.toLocaleString("en-US")} open ${onRoadmaps === 1 ? "question" : "questions"} on roadmaps`,
+      );
+    }
+    if (hasFilter) {
+      summaryParts.push("Active filter is hiding other questions");
+    }
+
+    return (
+      <div
+        data-testid="needs-you-handoff"
+        className="mt-5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm dark:border-slate-700 dark:bg-slate-800/70 print:hidden"
+      >
+        <p className="font-medium text-slate-800 dark:text-slate-100">
+          {headline}
+        </p>
+        {summaryParts.length > 0 && (
+          <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
+            {summaryParts.join(" · ")}.
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {nextOtherRoadmap !== null && (
+            <button
+              type="button"
+              data-testid="handoff-next-roadmap"
+              onClick={() => pickRoadmap(nextOtherRoadmap.path)}
+              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400"
+            >
+              Next: {nextOtherRoadmap.title} (
+              {nextOtherRoadmap.count.toLocaleString("en-US")})
+            </button>
+          )}
+          {!isAll && frameRoutes.length >= 2 && (
+            <button
+              type="button"
+              data-testid="handoff-switch-roadmap"
+              onClick={() => pickerOpenRef.current?.()}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              Switch roadmap…
+            </button>
+          )}
+          {!isUnrouted && !isAll && unroutedLeft > 0 && (
+            <button
+              type="button"
+              data-testid="handoff-unrouted"
+              onClick={() => pickRoadmap(PLANNING_ROADMAP_UNROUTED)}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              Off-roadmap ({unroutedLeft.toLocaleString("en-US")})
+            </button>
+          )}
+          {!isAll && allLeft > 0 && (
+            <button
+              type="button"
+              data-testid="handoff-all"
+              onClick={() => pickRoadmap(PLANNING_ROADMAP_ALL)}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              Show all open questions ({allLeft.toLocaleString("en-US")})
+            </button>
+          )}
+          {hasFilter && (
+            <button
+              type="button"
+              data-testid="handoff-clear-filter"
+              onClick={clearFilter}
+              className="rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-400 dark:hover:bg-blue-950/70"
+            >
+              Clear filter
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }, [
+    frameReady,
+    pickerValue,
+    frameFilter,
+    allLeft,
+    unroutedLeft,
+    othersLeft,
+    roadmapTitles,
+    currentScopeRemaining,
+    nextOtherRoadmap,
+    frameRoutes.length,
+    pickRoadmap,
+    clearFilter,
+  ]);
 
   // The query each project's planning page is listed with, where the page
   // offers them: the URL's, but for a `space=`, which a project segment
@@ -4382,6 +4425,7 @@ export const PlanningPage: React.FC = () => {
                 hrefOfDocument={outlineDocumentHref}
                 onLine={jumpToLine}
                 onDocument={jumpToDocument}
+                onMilestone={bringSectionIntoView}
               />
             )}
             <main
@@ -4646,7 +4690,11 @@ export const PlanningPage: React.FC = () => {
                                       ? undefined
                                       : (picker?.(false, true) ?? undefined)
                                   }
+                                  endHandoff={endHandoff}
                                 />
+                              )}
+                              {!needsYouDrawn && endHandoff !== null && (
+                                <div className="mb-8">{endHandoff}</div>
                               )}
                               <PlanningGroups
                                 layout={shown.inputs.layout}

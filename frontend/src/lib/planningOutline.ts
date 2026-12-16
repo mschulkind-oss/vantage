@@ -21,6 +21,23 @@ export interface OutlineDocument {
   questions: number;
   /** The id of its first full card, which the entry goes to. */
   target: string;
+  /** The roadmap `##` milestone heading this document's first card sits under, if any. */
+  milestone?: string | null;
+}
+
+/** A milestone group in *On this page*: a roadmap `##` heading and its documents. */
+export interface OutlineGroup {
+  heading: string | null;
+  /** Remaining open questions in this milestone. */
+  questions: number;
+  /** Target element id: the milestone heading id, or the first document's card id. */
+  target: string;
+  documents: readonly OutlineDocument[];
+}
+
+/** Stable DOM id for a roadmap milestone heading in the main column. */
+export function planningMilestoneId(heading: string): string {
+  return `pm--${encodeURIComponent(heading)}`;
 }
 
 /** What a line after the documents stands for. */
@@ -40,6 +57,8 @@ export interface OutlineLine {
 export interface PlanningOutline {
   /** At most `planningLimits.outlineDocuments` documents. */
   documents: readonly OutlineDocument[];
+  /** Documents grouped by roadmap milestone heading, in list order. */
+  groups: readonly OutlineGroup[];
   /** Documents past `documents`, counted and not listed. */
   more: number;
   /** The answered rows while there are any, then the layout's groups. */
@@ -52,6 +71,8 @@ export interface OutlineInput {
   cards: readonly PlanningQuestion[];
   /** Every question that needs you in the layout, cards and the rest. */
   needing: readonly PlanningQuestion[];
+  /** Optional map of `${path}\n${line}` -> roadmap `##` milestone heading. */
+  milestoneHeadings?: ReadonlyMap<string, string | null>;
   /** The answered rows: how many, and the first, which the line goes to. */
   answered: { total: number; first: PlanningQuestion | null };
   /**
@@ -68,9 +89,16 @@ export interface OutlineInput {
 
 /** The outline of the page on screen. */
 export function planningOutline(input: OutlineInput): PlanningOutline {
+  const headingOf = (q: PlanningQuestion): string | null =>
+    input.milestoneHeadings?.get(`${q.path}\n${q.line}`) ?? null;
   const needing = new Map<string, number>();
+  const needingByMilestone = new Map<string, number>();
   for (const q of input.needing) {
     needing.set(q.path, (needing.get(q.path) ?? 0) + 1);
+    const h = headingOf(q);
+    if (h !== null) {
+      needingByMilestone.set(h, (needingByMilestone.get(h) ?? 0) + 1);
+    }
   }
   const byPath = new Map<string, OutlineDocument>();
   for (const q of input.cards) {
@@ -79,10 +107,33 @@ export function planningOutline(input: OutlineInput): PlanningOutline {
       path: q.path,
       questions: needing.get(q.path) ?? 0,
       target: planningCardId(q.path, q.id, q.unitLine),
+      milestone: headingOf(q),
     });
   }
-  const documents = [...byPath.values()];
+  const allDocuments = [...byPath.values()];
   const shown = Math.max(0, planningLimits.outlineDocuments);
+  const documents = allDocuments.slice(0, shown);
+
+  // Group shown documents by consecutive milestone heading in list order.
+  const groups: OutlineGroup[] = [];
+  for (const doc of documents) {
+    const heading = doc.milestone ?? null;
+    const prev = groups[groups.length - 1];
+    if (prev !== undefined && prev.heading === heading) {
+      (prev.documents as OutlineDocument[]).push(doc);
+    } else {
+      groups.push({
+        heading,
+        questions:
+          heading !== null
+            ? (needingByMilestone.get(heading) ?? doc.questions)
+            : doc.questions,
+        target: heading !== null ? planningMilestoneId(heading) : doc.target,
+        documents: [doc],
+      });
+    }
+  }
+
   const lines: OutlineLine[] = [];
   const first = input.answered.first;
   if (input.answered.total > 0 && first !== null) {
@@ -111,8 +162,9 @@ export function planningOutline(input: OutlineInput): PlanningOutline {
     });
   }
   return {
-    documents: documents.slice(0, shown),
-    more: Math.max(0, documents.length - shown),
+    documents,
+    groups,
+    more: Math.max(0, allDocuments.length - shown),
     lines,
   };
 }

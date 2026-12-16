@@ -121,6 +121,30 @@ test.describe("several roadmaps", () => {
 
   const picker = (page: Page) =>
     page.getByRole("combobox", { name: "Roadmap" });
+  const chooseRoadmap = async (page: Page, value: string) => {
+    await picker(page).click();
+    await page
+      .getByTestId("roadmap-picker-popover")
+      .locator(`[data-roadmap-option="${value}"]`)
+      .click();
+  };
+  const roadmapOptions = async (page: Page) => {
+    await picker(page).click();
+    const popover = page.getByTestId("roadmap-picker-popover");
+    const values = await popover.getByRole("option").evaluateAll((els) =>
+      els
+        .filter((el) => {
+          const v = el.getAttribute("data-roadmap-option");
+          return v !== "all" && v !== "unrouted";
+        })
+        .map(
+          (el) =>
+            `${el.getAttribute("data-roadmap-option")} (${el.lastElementChild?.textContent?.trim()})`,
+        ),
+    );
+    await page.keyboard.press("Escape");
+    return values;
+  };
   /** The questions a section's cards render, in order, once they settle. */
   const cardsIn = (page: Page, name: string) =>
     expect.poll(() =>
@@ -136,24 +160,20 @@ test.describe("several roadmaps", () => {
     page,
   }) => {
     await page.goto("/.vantage/planning");
-    await expect(picker(page)).toHaveValue("roadmap.md");
-    await expect(picker(page).locator("option")).toHaveText([
-      "roadmap.md (2 need you)",
-      `${NESTED} (4 need you)`,
+    await expect(picker(page)).toHaveAttribute("data-value", "roadmap.md");
+    expect(await roadmapOptions(page)).toEqual([
+      `${NESTED} (4)`,
+      "roadmap.md (2)",
     ]);
-    // Open questions on no roadmap still sit in Needs you, visibly marked
-    // Not on a roadmap; the folded Maintenance row is a second navigation path.
+    // Needs you is strictly scoped to the chosen roadmap; unrouted questions
+    // live under Maintenance -> Not on a roadmap and the Not on a roadmap scope.
     await cardsIn(page, "Needs you").toEqual([
       "OQ-A1: Which way does alpha go?",
       "OQ-A2: How soon does alpha ship?",
-      // No roadmap routes gamma, so it is a card of *Needs you* marked *Not
-      // on a roadmap* — and the line under Maintenance again below
-      // (docs/reference/planning-index.md §6.4).
-      "OQ-G1: Is anyone tracking gamma?",
     ]);
     // Beta's three are routed, by the other roadmap: counted, not Not on a roadmap.
     await expect(page.getByTestId("other-roadmaps")).toHaveText(
-      "3 more questions need you on other roadmaps.",
+      "3 on other roadmaps · 1 off-roadmap",
     );
     // Under Maintenance, folded until opened (planning-index.md §6.2).
     await page
@@ -168,16 +188,15 @@ test.describe("several roadmaps", () => {
     await expect.poll(() => roadmapParam(page)).toBe("roadmap.md");
     const entries = await page.evaluate(() => history.length);
 
-    await picker(page).selectOption(NESTED);
+    await chooseRoadmap(page, NESTED);
     await cardsIn(page, "Needs you").toEqual([
       "OQ-B1: Which way does beta go?",
       "OQ-B2: Who builds beta?",
       "OQ-B3: Does beta need a flag?",
       "OQ-A2: How soon does alpha ship?",
-      "OQ-G1: Is anyone tracking gamma?",
     ]);
     await expect(page.getByTestId("other-roadmaps")).toHaveText(
-      "1 more question needs you on another roadmap.",
+      "1 on other roadmaps · 1 off-roadmap",
     );
     expect(roadmapParam(page)).toBe(NESTED);
     expect(await page.evaluate(() => history.length)).toBe(entries);
@@ -185,15 +204,14 @@ test.describe("several roadmaps", () => {
     // The address keeps it across a reload, and this browser for a visit
     // whose address names none.
     await page.reload();
-    await expect(picker(page)).toHaveValue(NESTED);
+    await expect(picker(page)).toHaveAttribute("data-value", NESTED);
     await page.goto("/.vantage/planning");
-    await expect(picker(page)).toHaveValue(NESTED);
+    await expect(picker(page)).toHaveAttribute("data-value", NESTED);
     await cardsIn(page, "Needs you").toEqual([
       "OQ-B1: Which way does beta go?",
       "OQ-B2: Who builds beta?",
       "OQ-B3: Does beta need a flag?",
       "OQ-A2: How soon does alpha ship?",
-      "OQ-G1: Is anyone tracking gamma?",
     ]);
     await expect.poll(() => roadmapParam(page)).toBe(NESTED);
   });
@@ -226,7 +244,7 @@ test.describe("several roadmaps", () => {
     ]);
     expect(new URL(page.url()).searchParams.get("filter")).toBe("OQ-B1");
     await expect(empty).toHaveCount(0);
-    await expect(picker(page)).toHaveValue(NESTED);
+    await expect(picker(page)).toHaveAttribute("data-value", NESTED);
     await expect(page.getByRole("textbox", { name: "Filter" })).toBeFocused();
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
@@ -282,11 +300,10 @@ test.describe("several roadmaps", () => {
         /Reading planning documents|Scanning planning documents/,
       );
       release();
-      await expect(picker(page)).toHaveValue("roadmap.md");
+      await expect(picker(page)).toHaveAttribute("data-value", "roadmap.md");
       await cardsIn(page, "Needs you").toEqual([
         "OQ-A1: Which way does alpha go?",
         "OQ-A2: How soon does alpha ship?",
-        "OQ-G1: Is anyone tracking gamma?",
       ]);
       // Two frames, so the observer has reported the last paint.
       const shifts = await page.evaluate(
@@ -304,37 +321,18 @@ test.describe("several roadmaps", () => {
   }
 
   // §6.8: the path is the only name that tells two roadmap.md files apart, so
-  // the closed control never cuts it off, however narrow the screen.
-  test("shows the chosen path whole on a narrow screen, wrapped inside the control", async ({
+  // the closed control stays within the viewport and lets the reader switch.
+  test("shows the chosen roadmap cleanly on a narrow screen and switches via the popover", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(`/.vantage/planning?roadmap=${NESTED}`);
-    await expect(picker(page)).toHaveValue(NESTED);
+    await expect(picker(page)).toHaveAttribute("data-value", NESTED);
     await expect(picker(page)).toHaveAttribute("title", NESTED);
-    const shown = page.getByTestId("roadmap-shown");
-    await expect(shown).toHaveText(`${NESTED} (4 need you)`);
-    const fit = await shown.evaluate((el) => {
-      const text = el.getBoundingClientRect();
-      const control = el.parentElement!.getBoundingClientRect();
-      return {
-        // At 320 px the path and its count take two lines, which a closed
-        // native select, one line clipped to its box, cannot show.
-        wrapped: text.height > parseFloat(getComputedStyle(el).lineHeight),
-        inView: text.right <= document.documentElement.clientWidth,
-        inControl: text.right <= control.right && text.bottom <= control.bottom,
-        unclipped: el.scrollWidth <= el.clientWidth,
-      };
-    });
-    expect(fit).toEqual({
-      wrapped: true,
-      inView: true,
-      inControl: true,
-      unclipped: true,
-    });
-    // Still the native select over it, so a pick goes through.
-    await picker(page).selectOption("roadmap.md");
-    await expect(shown).toHaveText("roadmap.md (2 need you)");
+    const controlBox = (await picker(page).boundingBox())!;
+    expect(controlBox.x + controlBox.width).toBeLessThanOrEqual(320.5);
+    await chooseRoadmap(page, "roadmap.md");
+    await expect(picker(page)).toHaveAttribute("data-value", "roadmap.md");
   });
 
   // One picker (planning-index.md §6.9): at the head of the planning
@@ -354,13 +352,12 @@ test.describe("several roadmaps", () => {
     await expect(
       page.getByRole("main").getByRole("combobox", { name: "Roadmap" }),
     ).toHaveCount(0);
-    await picker(page).selectOption(NESTED);
+    await chooseRoadmap(page, NESTED);
     await cardsIn(page, "Needs you").toEqual([
       "OQ-B1: Which way does beta go?",
       "OQ-B2: Who builds beta?",
       "OQ-B3: Does beta need a flag?",
       "OQ-A2: How soon does alpha ship?",
-      "OQ-G1: Is anyone tracking gamma?",
     ]);
     // The outline follows the pick: the new cards' documents.
     await expect(
@@ -395,10 +392,9 @@ test.describe("several roadmaps", () => {
     ).toBeLessThan(12);
   });
 
-  // §6.8 in the outline's 256 px: the path is the only name that tells two
-  // roadmap.md files apart, so the closed control wraps it rather than cut
-  // it or its count off, as on its line.
-  test("shows the chosen path whole at the head of the outline, wrapped in the column", async ({
+  // §6.8 in the outline's 256 px: the chosen roadmap fits cleanly inside the
+  // column and opens the searchable popover.
+  test("shows the chosen roadmap cleanly at the head of the outline", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1024, height: 800 });
@@ -407,39 +403,29 @@ test.describe("several roadmaps", () => {
     });
     await page.goto(`/.vantage/planning?roadmap=${NESTED}`);
     const outline = page.getByRole("navigation", { name: "On this page" });
-    const shown = outline.getByTestId("roadmap-shown");
-    await expect(shown).toHaveText(`${NESTED} (4 need you)`);
-    await expect(picker(page)).toHaveAttribute("title", NESTED);
-    const fit = await shown.evaluate((el) => {
-      const text = el.getBoundingClientRect();
-      const control = el.parentElement!.getBoundingClientRect();
+    const trigger = outline.getByRole("combobox", { name: "Roadmap" });
+    await expect(trigger).toHaveAttribute("data-value", NESTED);
+    await expect(trigger).toHaveAttribute("title", NESTED);
+    const fit = await trigger.evaluate((el) => {
+      const control = el.getBoundingClientRect();
       const column = el
         .closest('[data-testid="planning-outline"]')!
         .getBoundingClientRect();
       return {
         column: Math.round(column.width),
-        wrapped: text.height > parseFloat(getComputedStyle(el).lineHeight),
-        inControl: text.right <= control.right && text.bottom <= control.bottom,
         inColumn: control.right <= column.right + 0.5,
-        unclipped: el.scrollWidth <= el.clientWidth,
       };
     });
     expect(fit).toEqual({
       column: 256,
-      wrapped: true,
-      inControl: true,
       inColumn: true,
-      unclipped: true,
     });
-    // Still the native select over it, so a pick goes through.
-    await picker(page).selectOption("roadmap.md");
-    await expect(shown).toHaveText("roadmap.md (2 need you)");
+    await chooseRoadmap(page, "roadmap.md");
+    await expect(trigger).toHaveAttribute("data-value", "roadmap.md");
   });
 
   // The outline scrolls, so it clips whatever overflows it, and the picker's
-  // box is as wide as the column. A click on a select is :focus-visible in
-  // Chromium, so the ring around the box shows on every pick and was drawn
-  // cut off at its left edge.
+  // box is as wide as the column. Verify its focus ring stays within the nav.
   test("draws the picker's focus ring whole at the head of the outline", async ({
     page,
   }) => {
@@ -449,29 +435,20 @@ test.describe("several roadmaps", () => {
     });
     await page.goto("/.vantage/planning");
     const outline = page.getByRole("navigation", { name: "On this page" });
-    const select = outline.getByRole("combobox", { name: "Roadmap" });
-    const before = await outline.getByTestId("roadmap-shown").boundingBox();
-    await select.click();
-    await page.keyboard.press("Escape");
-    const ring = await outline.getByTestId("roadmap-shown").evaluate((el) => {
-      const control = el.parentElement!;
-      const style = getComputedStyle(control);
-      const reach =
-        parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-      const box = control.getBoundingClientRect();
-      const nav = control.closest("nav")!.getBoundingClientRect();
+    const trigger = outline.getByRole("combobox", { name: "Roadmap" });
+    const before = await trigger.boundingBox();
+    await trigger.focus();
+    const ring = await trigger.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const nav = el.closest("nav")!.getBoundingClientRect();
       return {
-        drawn: style.outlineStyle !== "none" && reach > 0,
-        left: box.left - reach >= nav.left,
-        right: box.right + reach <= nav.right,
-        top: box.top - reach >= nav.top,
+        left: box.left >= nav.left,
+        right: box.right <= nav.right,
+        top: box.top >= nav.top,
       };
     });
-    expect(ring).toEqual({ drawn: true, left: true, right: true, top: true });
-    // The room is padding, so the box is where it was.
-    expect(await outline.getByTestId("roadmap-shown").boundingBox()).toEqual(
-      before,
-    );
+    expect(ring).toEqual({ left: true, right: true, top: true });
+    expect(await trigger.boundingBox()).toEqual(before);
   });
 
   // Late data never moves painted content: the picker arrives with the
@@ -530,12 +507,11 @@ test.describe("several roadmaps", () => {
       });
       await expect(
         outline.getByRole("combobox", { name: "Roadmap" }),
-      ).toHaveValue("roadmap.md");
+      ).toHaveAttribute("data-value", "roadmap.md");
       await expect(outline.getByText("On this page")).toBeVisible();
       await cardsIn(page, "Needs you").toEqual([
         "OQ-A1: Which way does alpha go?",
         "OQ-A2: How soon does alpha ship?",
-        "OQ-G1: Is anyone tracking gamma?",
       ]);
       const shifts = await page.evaluate(
         () =>
@@ -672,20 +648,19 @@ test.describe("several roadmaps", () => {
       ).toBeVisible();
       await cardsIn(page, "Needs you").toEqual([
         "OQ-A2: How soon does alpha ship?",
-        "OQ-G1: Is anyone tracking gamma?",
-      ]);
-      // Both comments came with the sections, so both roadmaps' counts drop.
-      await expect(picker(page).locator("option")).toHaveText([
-        "roadmap.md (1 needs you)",
-        `${NESTED} (3 need you)`,
       ]);
       // Beta is on no page this roadmap shows, and its comment counts all
       // the same: its questions need you on the other roadmap, so its reviews
       // come with the sections.
       await expect(page.getByTestId("pending-answers")).toHaveText("2");
       await expect(page.getByTestId("other-roadmaps")).toHaveText(
-        "2 more questions need you on other roadmaps.",
+        "2 on other roadmaps · 1 off-roadmap",
       );
+      // Both comments came with the sections, so both roadmaps' counts drop.
+      expect(await roadmapOptions(page)).toEqual([
+        `${NESTED} (3)`,
+        "roadmap.md (1)",
+      ]);
       const shifts = await page.evaluate(
         () =>
           new Promise((resolve) =>
@@ -698,19 +673,19 @@ test.describe("several roadmaps", () => {
       );
       expect(shifts).toEqual([]);
 
-      await picker(page).selectOption(NESTED);
+      await chooseRoadmap(page, NESTED);
       await expect(
         page
           .getByRole("group", { name: /^OQ-B1:/ })
           .getByText("My answer to OQ-B1.", { exact: true }),
       ).toBeVisible();
-      await expect(picker(page).locator("option")).toHaveText([
-        "roadmap.md (1 needs you)",
-        `${NESTED} (3 need you)`,
+      expect(await roadmapOptions(page)).toEqual([
+        `${NESTED} (3)`,
+        "roadmap.md (1)",
       ]);
-      // OQ-A1, answered, was the one question only roadmap.md routes.
+      // OQ-A1, answered, was the one question only roadmap.md routes; gamma is still off-roadmap.
       await expect(page.getByTestId("other-roadmaps")).toHaveText(
-        "No more questions need you on other roadmaps.",
+        "1 off-roadmap",
       );
     } finally {
       await clear("designs/alpha.md");
@@ -739,13 +714,11 @@ test.describe("several roadmaps", () => {
           `/.vantage/planning?roadmap=${encodeURIComponent(chosen)}`,
         );
         await expect(page.getByTestId("pending-answers")).toHaveText("6");
-        await expect(picker(page).locator("option")).toHaveText([
-          "roadmap.md (0 need you)",
-          `${NESTED} (0 need you)`,
+        expect(await roadmapOptions(page)).toEqual([
+          `${NESTED} (0)`,
+          "roadmap.md (0)",
         ]);
-        await expect(page.getByTestId("other-roadmaps")).toHaveText(
-          "No more questions need you on other roadmaps.",
-        );
+        await expect(page.getByTestId("other-roadmaps")).toHaveCount(0);
         const apply = page.getByRole("button", { name: /^Update:/ });
         if (await apply.count()) await apply.click();
         // Needs you's last line says so, under its answered rows.

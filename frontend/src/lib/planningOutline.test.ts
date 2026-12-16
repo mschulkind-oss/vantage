@@ -121,4 +121,23 @@ describe("the planning outline, On this page", () => {
       "pr-ready--plans%2Fready.md",
     );
   });
+
+  it("groups documents by roadmap milestone heading with per-milestone counts", () => {
+    const milestoneHeadings = new Map<string, string | null>([
+      [`b.md\n${input.cards[0].line}`, "Wave 1"],
+      [`a.md\n${input.cards[1].line}`, "Wave 2"],
+      [`b.md\n${input.needing[2].line}`, "Wave 1"],
+    ]);
+    const outline = planningOutline({ ...input, milestoneHeadings });
+    expect(
+      outline.groups.map((g) => [
+        g.heading,
+        g.questions,
+        g.documents.map((d) => d.path),
+      ]),
+    ).toEqual([
+      ["Wave 1", 2, ["b.md"]],
+      ["Wave 2", 1, ["a.md"]],
+    ]);
+  });
 });
