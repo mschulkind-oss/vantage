@@ -242,6 +242,7 @@ import {
   withFilter,
   withRoadmap,
   allQuestionsByPath,
+  clampRoadmapScope,
   isSpecialRoadmapScope,
   MAINTENANCE_KIND_IDS,
   PLANNING_ROADMAP_ALL,
@@ -3385,51 +3386,55 @@ export const PlanningPage: React.FC = () => {
               Focus section
             </button>
           </div>
-          {section.scope !== null && (
-            <p className="text-[13px] text-slate-500 dark:text-slate-400">
-              {section.scope.length > 180 &&
-              !expandedScopes.has(section.heading) ? (
-                <>
-                  {section.scope.slice(0, 180).trimEnd()}…{" "}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedScopes((prev) => {
-                        const next = new Set(prev);
-                        next.add(section.heading);
-                        return next;
-                      })
-                    }
-                    className="font-medium text-blue-600 hover:underline dark:text-blue-400"
-                  >
-                    Show more
-                  </button>
-                </>
-              ) : (
-                <>
-                  {section.scope}
-                  {section.scope.length > 180 && (
+          {section.scope !== null &&
+            (() => {
+              const clamped = clampRoadmapScope(section.scope);
+              const isExpanded = expandedScopes.has(section.heading);
+              return (
+                <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                  {clamped !== null && !isExpanded ? (
                     <>
-                      {" "}
+                      {clamped}{" "}
                       <button
                         type="button"
                         onClick={() =>
                           setExpandedScopes((prev) => {
                             const next = new Set(prev);
-                            next.delete(section.heading);
+                            next.add(section.heading);
                             return next;
                           })
                         }
                         className="font-medium text-blue-600 hover:underline dark:text-blue-400"
                       >
-                        Show less
+                        Show more
                       </button>
                     </>
+                  ) : (
+                    <>
+                      {section.scope}
+                      {clamped !== null && (
+                        <>
+                          {" "}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedScopes((prev) => {
+                                const next = new Set(prev);
+                                next.delete(section.heading);
+                                return next;
+                              })
+                            }
+                            className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                          >
+                            Show less
+                          </button>
+                        </>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </p>
-          )}
+                </p>
+              );
+            })()}
           <p
             data-testid="milestone-progress"
             className="text-xs text-slate-500 dark:text-slate-400"

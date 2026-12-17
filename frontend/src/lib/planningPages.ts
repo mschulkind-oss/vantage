@@ -78,6 +78,23 @@ export const isSpecialRoadmapScope = (
 ): value is typeof PLANNING_ROADMAP_ALL | typeof PLANNING_ROADMAP_UNROUTED =>
   value === PLANNING_ROADMAP_ALL || value === PLANNING_ROADMAP_UNROUTED;
 
+export const ROADMAP_SCOPE_CLAMP = 420;
+
+/**
+ * Clamp a milestone scope paragraph to `limit` characters at a word boundary,
+ * or return `null` when it already fits.
+ */
+export function clampRoadmapScope(
+  text: string,
+  limit: number = ROADMAP_SCOPE_CLAMP,
+): string | null {
+  if (text.length <= limit) return null;
+  const head = text.slice(0, limit);
+  const space = head.lastIndexOf(" ");
+  const cut = space >= limit - 80 ? head.slice(0, space) : head;
+  return `${cut.trimEnd()}…`;
+}
+
 /**
  * Derive a readable primary title for a roadmap file.
  *

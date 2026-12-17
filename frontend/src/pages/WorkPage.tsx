@@ -4,6 +4,8 @@ import {
   AlertCircle,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -29,6 +31,7 @@ import { copyTextOrWarn } from "../lib/clipboard";
 import { isStaticMode } from "../lib/staticMode";
 import {
   chooseRoadmap,
+  clampRoadmapScope,
   readRememberedRoadmap,
   routingRoadmaps,
   sectionsOf,
@@ -47,8 +50,6 @@ const INITIAL_EVENTS = 5;
  * every active stage collapsed (`docs/reference/work-overview.md`).
  */
 export const SUMMARY_FIRST_THRESHOLD = 40;
-
-const ROADMAP_SCOPE_CLAMP = 180;
 
 type OverviewView = "roadmap" | "stage";
 
@@ -77,6 +78,7 @@ interface WorkPageUi {
   roadmap: string | null;
   offRoadmapOpen: boolean;
   offRoadmapStages: ReadonlySet<string>;
+  collapsedSections: ReadonlySet<string>;
   expandedSections: ReadonlySet<string>;
   expandedScopes: ReadonlySet<string>;
   showMoreEvents: boolean;
@@ -93,6 +95,7 @@ function initialWorkPageUi(repoKey: string | null): WorkPageUi {
     roadmap: null,
     offRoadmapOpen: false,
     offRoadmapStages: new Set(),
+    collapsedSections: new Set(),
     expandedSections: new Set(),
     expandedScopes: new Set(),
     showMoreEvents: false,
@@ -673,12 +676,16 @@ export const WorkPage: React.FC = () => {
           if (filtering && items.length === 0) return null;
           const heading = section.heading;
           const sectionKey = String(section.line);
-          const collapsible = section.kind !== "active";
-          const collapsed =
-            collapsible && !filtering && !ui.expandedSections.has(sectionKey);
+          const defaultOpen =
+            section.kind === "active" && section.items.length > 0;
+          const collapsed = filtering
+            ? false
+            : defaultOpen
+              ? ui.collapsedSections.has(sectionKey)
+              : !ui.expandedSections.has(sectionKey);
           const scopeText = section.scope;
-          const scopeLong =
-            scopeText !== null && scopeText.length > ROADMAP_SCOPE_CLAMP;
+          const clampedScope =
+            scopeText !== null ? clampRoadmapScope(scopeText) : null;
           const scopeExpanded = ui.expandedScopes.has(sectionKey);
           const hasSubheadings = items.some(
             (item) => (item.subheading ?? null) !== null,
@@ -707,19 +714,25 @@ export const WorkPage: React.FC = () => {
               key={section.line}
               aria-label={`Milestone: ${heading ?? "Before the first heading"}`}
               className={`rounded-lg border p-2 ${
-                section.kind === "active"
+                section.kind === "active" && section.items.length > 0
                   ? "border-slate-200 bg-slate-100/60 dark:border-slate-700 dark:bg-slate-800/40"
                   : "border-slate-200/80 bg-slate-50 dark:border-slate-700/80 dark:bg-slate-900/40"
               }`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-semibold">
-                  {collapsible && !filtering ? (
+                  {!filtering ? (
                     <button
                       type="button"
                       aria-expanded={!collapsed}
                       onClick={() =>
                         updateUi((current) => {
+                          if (defaultOpen) {
+                            const next = new Set(current.collapsedSections);
+                            if (next.has(sectionKey)) next.delete(sectionKey);
+                            else next.add(sectionKey);
+                            return { ...current, collapsedSections: next };
+                          }
                           const next = new Set(current.expandedSections);
                           if (next.has(sectionKey)) next.delete(sectionKey);
                           else next.add(sectionKey);
@@ -747,11 +760,15 @@ export const WorkPage: React.FC = () => {
                       {stageCountLabel(entry)}
                     </span>
                   ))}
-                  <span>
-                    {section.openQuestionCount} open question
-                    {section.openQuestionCount === 1 ? "" : "s"}
-                  </span>
-                  <span>{section.blockedItemCount} blocked</span>
+                  {section.items.length > 0 && (
+                    <>
+                      <span>
+                        {section.openQuestionCount} open question
+                        {section.openQuestionCount === 1 ? "" : "s"}
+                      </span>
+                      <span>{section.blockedItemCount} blocked</span>
+                    </>
+                  )}
                   {heading !== null && section.openQuestionCount > 0 && (
                     <AppLink
                       to={planningLink(quotedSectionFilter(heading), {
@@ -768,10 +785,10 @@ export const WorkPage: React.FC = () => {
               </div>
               {!collapsed && scopeText !== null && (
                 <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                  {scopeLong && !scopeExpanded
-                    ? `${scopeText.slice(0, ROADMAP_SCOPE_CLAMP).trimEnd()}… `
+                  {clampedScope !== null && !scopeExpanded
+                    ? `${clampedScope} `
                     : `${scopeText} `}
-                  {scopeLong && (
+                  {clampedScope !== null && (
                     <button
                       type="button"
                       onClick={() =>
@@ -1007,6 +1024,102 @@ export const WorkPage: React.FC = () => {
                     </select>
                   </label>
                 )}
+                {(() => {
+                  const filtering = ui.filter.trim() !== "";
+                  if (
+                    view === "roadmap" &&
+                    roadmapBoard !== null &&
+                    !filtering
+                  ) {
+                    const visibleSections = roadmapBoard.sections.filter(
+                      (s) => !(s.kind === "excluded" && s.items.length === 0),
+                    );
+                    if (visibleSections.length === 0) return null;
+                    const allExpanded = visibleSections.every((s) => {
+                      const key = String(s.line);
+                      const def = s.kind === "active" && s.items.length > 0;
+                      return def
+                        ? !ui.collapsedSections.has(key)
+                        : ui.expandedSections.has(key);
+                    });
+                    return (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateUi((current) => {
+                            const keys = visibleSections.map((s) =>
+                              String(s.line),
+                            );
+                            if (allExpanded) {
+                              return {
+                                ...current,
+                                collapsedSections: new Set(keys),
+                                expandedSections: new Set(),
+                                expandedScopes: new Set(),
+                              };
+                            }
+                            return {
+                              ...current,
+                              collapsedSections: new Set(),
+                              expandedSections: new Set(keys),
+                              expandedScopes: new Set(keys),
+                            };
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        {allExpanded ? (
+                          <ChevronsDownUp size={14} aria-hidden="true" />
+                        ) : (
+                          <ChevronsUpDown size={14} aria-hidden="true" />
+                        )}
+                        <span>
+                          {allExpanded ? "Collapse all" : "Expand all"}
+                        </span>
+                      </button>
+                    );
+                  }
+                  if (view === "stage") {
+                    const activeStages = stageGroups.filter((g) => !g.terminal);
+                    if (activeStages.length === 0) return null;
+                    const allExpanded = activeStages.every(
+                      (g) => !isCollapsed(g.key),
+                    );
+                    return (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateUi((current) => {
+                            const keys = activeStages.map((g) => g.key);
+                            if (allExpanded) {
+                              return {
+                                ...current,
+                                collapsedStages: new Set(keys),
+                                expandedStages: new Set(),
+                              };
+                            }
+                            return {
+                              ...current,
+                              collapsedStages: new Set(),
+                              expandedStages: new Set(keys),
+                            };
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        {allExpanded ? (
+                          <ChevronsDownUp size={14} aria-hidden="true" />
+                        ) : (
+                          <ChevronsUpDown size={14} aria-hidden="true" />
+                        )}
+                        <span>
+                          {allExpanded ? "Collapse all" : "Expand all"}
+                        </span>
+                      </button>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
             )}
             <label className="flex min-w-0 items-center gap-2 text-xs font-medium">

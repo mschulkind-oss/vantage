@@ -10388,7 +10388,7 @@ describe("Needs you under roadmap milestones", () => {
   });
 
   it("clamps long milestone scope lines with Show more and Show less", async () => {
-    const longScope = "S".repeat(220);
+    const longScope = `${"word ".repeat(82).trim()} supercalifragilisticexpialidocious tail`;
     const tree = milestoneTree();
     tree["roadmap.md"] = tree["roadmap.md"]!.replace(
       "Ship the first slice.",
@@ -10397,6 +10397,7 @@ describe("Needs you under roadmap milestones", () => {
     seed(tree);
     await renderPage();
     expect(screen.queryByText(longScope)).toBeNull();
+    expect(screen.queryByText(/supercalif/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     expect(screen.getByText(longScope)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show less" }));

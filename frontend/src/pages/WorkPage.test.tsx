@@ -931,6 +931,12 @@ describe("WorkPage roadmap-first Overview", () => {
       "true",
     );
     expect(screen.getByText("Ship the core.")).toBeInTheDocument();
+    const later = screen.getByRole("button", { name: /Later/ });
+    expect(later).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("0 linked documents")).not.toBeInTheDocument();
+    fireEvent.click(later);
+    expect(later).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Nothing yet.")).toBeInTheDocument();
     expect(screen.getByText("0 linked documents")).toBeInTheDocument();
     expect(screen.getByText("DESIGN 1")).toBeInTheDocument();
     expect(screen.getByText("DECIDED 1")).toBeInTheDocument();
@@ -1080,8 +1086,9 @@ describe("WorkPage roadmap cleanup", () => {
     expect(screen.getByText("Beta")).toBeInTheDocument();
   });
 
-  it("renders ### subheadings, clamps long scopes, and groups multi-link list items", async () => {
-    const longScope = "A".repeat(220);
+  it("renders ### subheadings, clamps long scopes at word boundaries, and groups multi-link list items", async () => {
+    const mediumScope = "word ".repeat(44).trim();
+    const longScope = `${"word ".repeat(82).trim()} supercalifragilisticexpialidocious tail`;
     seedIndex(
       {
         "roadmap.md":
@@ -1095,6 +1102,12 @@ describe("WorkPage roadmap cleanup", () => {
             "### v0.23a: Core",
             "",
             "1. [Alpha](docs/a.md) and [Beta](docs/b.md)",
+            "",
+            "## v0.24",
+            "",
+            mediumScope,
+            "",
+            "1. [Beta](docs/b.md)",
           ].join("\n"),
         "docs/a.md": frontmatter("DECIDED") + "\n# Alpha\n",
         "docs/b.md": frontmatter("SKETCH") + "\n# Beta\n",
@@ -1108,13 +1121,74 @@ describe("WorkPage roadmap cleanup", () => {
       screen.getByRole("heading", { level: 3, name: "v0.23a: Core" }),
     ).toBeInTheDocument();
     expect(screen.getByText("+1 linked")).toBeInTheDocument();
+    // 220-char scope fits under the 420-char limit without clamping.
+    expect(screen.getByText(mediumScope)).toBeInTheDocument();
+    // >420-char scope clamps cleanly at a word boundary without cutting "supercalifragilisticexpialidocious".
+    expect(screen.queryByText(/supercalifragilisticexpialidocious/)).toBeNull();
+    expect(screen.queryByText(/supercalif/)).toBeNull();
     expect(screen.getByText(/Show more/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     expect(screen.getByText(longScope)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Show less" }),
     ).toBeInTheDocument();
-    expect(document.querySelectorAll("[data-roadmap-item]")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-roadmap-item]")).toHaveLength(2);
+    expect(screen.getAllByText("Beta").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("toggles Expand all and Collapse all in By roadmap and By stage views", async () => {
+    seedIndex(
+      {
+        "roadmap.md":
+          frontmatter("SKETCH") +
+          [
+            "",
+            "## v0.23",
+            "",
+            "1. [Alpha](docs/a.md)",
+            "",
+            "## Empty milestone",
+            "",
+            "Waiting for scope.",
+            "",
+            "## Parked, deferred, and opportunistic",
+            "",
+            "1. [Beta](docs/b.md)",
+          ].join("\n"),
+        "docs/a.md": frontmatter("DECIDED") + "\n# Alpha\n",
+        "docs/b.md": frontmatter("SKETCH") + "\n# Beta\n",
+      },
+      1,
+      cfg,
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+    expect(screen.queryByText("0 linked documents")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
     expect(screen.getByText("Beta")).toBeInTheDocument();
+    expect(screen.getByText("0 linked documents")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Collapse all" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+    expect(screen.queryByText("Alpha")).not.toBeInTheDocument();
+    expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Expand all" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "By stage" }));
+    const stageCollapse = screen.getByRole("button", { name: "Collapse all" });
+    fireEvent.click(stageCollapse);
+    expect(
+      screen.getByRole("button", { name: "Expand all" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+    expect(
+      screen.getByRole("button", { name: "Collapse all" }),
+    ).toBeInTheDocument();
   });
 });

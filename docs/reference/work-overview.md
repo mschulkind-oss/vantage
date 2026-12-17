@@ -127,8 +127,9 @@ Degenerate cases stay explicit:
   `available: false`; Overview opens in **By stage** and disables **By roadmap**
   with `No roadmap with linked sections is available.`
 - Empty `##` sections with `excluded` headings (`Ordering basis`, `Recently shipped`,
-  etc.) are omitted from Overview; empty `active` `##` sections remain visible
-  with their heading, optional scope line, and `0 linked documents`.
+  etc.) are omitted from Overview; empty `active` `##` sections start collapsed
+  with their heading and `(0)` count, and expand to show their optional scope
+  line and `0 linked documents`.
 - A document linked in two milestones appears in both sections in Overview,
   while **Questions** keeps first-link priority (`routeQuestions`).
 - A linked `done`-role document stays visible in its milestone row with its
@@ -145,14 +146,16 @@ state; repository switches reset to the default; Refresh keeps the chosen mode):
 - **By roadmap:** renders each `##` section in roadmap order with its heading,
   saved-stage count chips, open-question count, blocked count, an **Answer N
   questions →** link to Questions filtered by `section:"<heading>"` (when
-  `openQuestionCount > 0`), its scope line when present (clamped above 180
-  characters with a **Show more** / **Show less** toggle, matching **Questions**),
-  and numbered item rows with viewer links, path, stage badge, blocker cues,
-  open-question handoff, grouped secondary-link chips (`+N linked`), and inline
-  details disclosure. When items carry `###` subheadings, Overview renders
-  lightweight `###` sub-group headers inside the `##` section while keeping
-  continuous numbering. `parked` and `excluded` sections (such as `Icebox`,
-  `Parked`, `Waiting on…`, `Boundaries`) start collapsed with counts visible and
+  `openQuestionCount > 0`), its scope line when present (clamped above 420
+  characters at a word boundary with a **Show more** / **Show less** toggle,
+  matching **Questions**), and numbered item rows with viewer links, path,
+  stage badge, blocker cues, open-question handoff, grouped secondary-link
+  chips (`+N linked`), and inline details disclosure. When items carry `###`
+  subheadings, Overview renders lightweight `###` sub-group headers inside the
+  `##` section while keeping continuous numbering. Every section is collapsible,
+  and an **Expand all** / **Collapse all** toggle in the toolbar controls all
+  visible sections at once. `parked`, `excluded`, and empty `active` sections
+  start collapsed with counts visible and
   auto-expand while filtering. Below the sections sits a collapsed **Not on
   roadmap** disclosure showing exact stage counts, stage-grouped off-roadmap
   documents when opened, and a **Switch to By stage** control.
