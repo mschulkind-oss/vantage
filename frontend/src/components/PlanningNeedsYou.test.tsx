@@ -203,4 +203,31 @@ describe("production answered-card handoff", () => {
     expect(row().querySelector("[data-planning-departing-card]")).toBeNull();
     expect(row().style.boxShadow).toBe(TINT);
   });
+
+  it("lets long mark labels grow the marks slot instead of overlapping the title", () => {
+    const longTitle =
+      "OQ-1: Should brainstorm@v1 default to presenting a 2-to-3 finalist Pareto shortlist?";
+    render(
+      <MemoryRouter>
+        <AnsweredRow
+          question={{ ...question, title: longTitle }}
+          itemKey="docs/a.md:1"
+          href="/docs/a.md#OQ-1"
+          answers={null}
+          marks={["gone"]}
+          newReply={false}
+          opening={false}
+          onShow={() => {}}
+          onNewReply={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    const group = screen.getByRole("group", { name: longTitle });
+    const marksSlot = group.querySelector("[data-planning-row-marks]")!;
+    expect(marksSlot).toHaveTextContent("Question removed from document");
+    expect(marksSlot).toHaveClass("min-w-20");
+    expect(marksSlot).not.toHaveClass("w-20");
+    const titleSlot = group.querySelector("[data-planning-row-title]")!;
+    expect(titleSlot).toHaveClass("min-w-0", "flex-1", "truncate");
+  });
 });

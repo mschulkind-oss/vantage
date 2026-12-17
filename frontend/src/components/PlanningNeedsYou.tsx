@@ -401,9 +401,13 @@ export const AnsweredRow: React.FC<{
           >
             {question.title}
           </span>
-          {/* Every slot after the title keeps its room whatever it holds, so a
-            late change of a mark moves nothing in the row (§12.1). */}
-          <span className="flex w-20 shrink-0 justify-end">
+          {/* Keep minimum room when empty so short marks do not shift the row,
+            while letting longer marks (e.g. "Question removed from document")
+            grow the slot instead of overflowing left onto the title (§12.1). */}
+          <span
+            data-planning-row-marks
+            className="flex min-w-20 shrink-0 items-center justify-end gap-1.5"
+          >
             <ItemMarks
               marks={marks}
               newReply={newReply}
