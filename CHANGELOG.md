@@ -6,7 +6,7 @@ are summarized one section per minor line; the commit log has the rest.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.13.0] - 2026-12-15
+## [0.13.0] - 2026-12-17
 
 Organize planning around your roadmap milestones, bootstrap agent instructions with `vantage-check init`, track structured reply outcomes, and keep the planning page current without manual reloads.
 
@@ -14,7 +14,7 @@ Organize planning around your roadmap milestones, bootstrap agent instructions w
 
 **Bootstrap agent instructions with `vantage-check init`.** Run `vantage-check init` to print a ready-to-paste instructions snippet or skill template (`--format agents-md` or `--format skill`), or pass `--write` to install it into your repository without overwriting existing content. Review payloads also include a short pointer to `vantage-check init` so an agent can set up Vantage conventions on first contact. See [`vantage-check init`](userguide/guides/vantage-check.md#vantage-check-init).
 
-**Roadmap-first Overview and milestone-grouped Questions.** **Overview** now leads with your roadmap milestones and ordered work, with a summary-first **By stage** mode alongside it. **Questions** groups *Needs you* under those same milestones with live progress counts and one-click section focus, and adds a `section:` filter term in both the Filter box and `vantage-check index --filter`. Documents that stay open permanently can also use the `evergreen` stage role so they do not appear as unbuilt work. See [Work overview](userguide/guides/planning.md#work-overview) and [The planning page](userguide/guides/planning.md#the-planning-page).
+**Roadmap-first Overview and milestone-grouped Questions.** **Overview** now leads with your roadmap milestones and ordered work, with a summary-first **By stage** mode alongside it. Empty preface and excluded sections (such as *Ordering basis* and *Recently shipped*) are omitted, parked and waiting sections (*Icebox*, *Parked*, *Waiting on…*, *Boundaries*) start collapsed with their counts, `###` subheadings render as sub-groups inside milestone cards, multi-link list items group into one numbered row with secondary links in Details, and long scope paragraphs clamp with a **Show more** toggle. **Questions** groups *Needs you* under those same milestones with live progress counts, a redesigned roadmap picker, one-click section focus, an active filter bar, and a `section:` filter term in both the Filter box and `vantage-check index --filter`. Documents that stay open permanently can also use the `evergreen` stage role so they do not appear as unbuilt work. See [Work overview](userguide/guides/planning.md#work-overview) and [The planning page](userguide/guides/planning.md#the-planning-page).
 
 **Structured reply outcomes for recorded answers.** Inbox deliveries now accept an optional `outcome` (`recorded`, `clarification`, or `deferred`). A reply asking for clarification or deferring a ruling no longer marks an open question as answered, and a recorded ruling shows its state clearly on the question card and in review banners. See [What the agent writes](userguide/guides/review-inbox.md#what-the-agent-writes).
 
@@ -65,6 +65,8 @@ Organize planning around your roadmap milestones, bootstrap agent instructions w
 **A question card no longer stays *Unknown* after an agent edits its document.** The page re-read a document's comments only when a comment changed, so an edit left them paired with the version before it, and the card read *Unknown* until the page was opened afresh; going back to it was not enough. Now an edit to a listed document re-reads its comments, and the card's status follows once the page shows the new version (after **Update**, if it is holding updates back).
 
 **Take this leaning, editing an answer and replying no longer wait on a scan of the whole project.** Proving which question an answer belongs to ran the checker over every planning document, and other writes to that document's review waited behind it. The server now scans only the one document. With a checker older than this release it falls back to the whole project, as before.
+
+**Collapsed answered rows no longer overlap their title, and long roadmap names wrap cleanly.** Long status marks such as *Question removed from document* now expand their slot instead of overlapping the question title, and long roadmap titles and paths wrap cleanly in the roadmap picker trigger.
 
 **A commit in one repository no longer slows every repository's recent files list.** A commit in any repository dropped every repository's cached list, so each open tab's next refetch walked its repository again, and tabs asking at once each ran their own walk. Now a commit drops only its own repository's list, requests that arrive together share one walk, and a tab no longer refetches its tree and recent files when another repository changes. The file tree's caches are likewise dropped only for the repository that changed.
 
