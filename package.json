@@ -15,6 +15,7 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
-    "katex": "^0.18.7"
+    "katex": "^0.18.7",
+    "mermaid": "^12.1.0"
   }
 }
