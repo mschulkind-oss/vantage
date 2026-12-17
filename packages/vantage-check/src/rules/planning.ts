@@ -4,6 +4,7 @@ import {
   PLANNING_SECTION_TITLES,
   QUESTION_SHAPE,
   blockedOnLabel,
+  classifyRoadmapSection,
   derivePlanningSections,
   findDocument,
   hasRoadmapName,
@@ -79,6 +80,7 @@ export const PLANNING_RULES = [
   "planning/unrouted",
   "planning/question-length",
   "planning/actions-value",
+  "planning/empty-milestone",
 ] as const;
 
 type PlanningRule = (typeof PLANNING_RULES)[number];
@@ -227,7 +229,7 @@ class PlanningPass {
       if (!candidate) continue;
       checked.set(rel, file);
       const entry = readCandidate(this.base, rel, config.maxFileBytes);
-      if (entry.kind === "file" && !this.mayFire(entry.content)) continue;
+      if (entry.kind === "file" && !this.mayFire(entry.content, rel)) continue;
       const doc = add(entry);
       if (doc !== null && this.mayBeUnrouted(doc)) unroutable = true;
     }
@@ -284,6 +286,7 @@ class PlanningPass {
       this.stageDisagrees(doc, sections, report);
       this.blockedOnDisagrees(index, doc, report);
       this.questionLength(doc, rel, report);
+      this.emptyMilestones(doc, rel, report);
       for (const ref of sections.unrouted ?? []) {
         if (ref.path !== rel) continue;
         const question = questionFor(index, ref);
@@ -345,7 +348,7 @@ class PlanningPass {
    * its own document and the roadmap. The test only ever says yes too often:
    * the scan still decides what the document is.
    */
-  private mayFire(content: string): boolean {
+  private mayFire(content: string, rel: string): boolean {
     const { frontmatter, problem } = parseFrontmatter(content);
     // A header that does not parse makes the document unreadable to the
     // index, and it contributes nothing (§15).
@@ -355,6 +358,8 @@ class PlanningPass {
     const directives = content.includes(VANTAGE_SENTINEL);
     const staged = has("stage") && this.config.stages !== null;
     return (
+      (isRoadmapPath(this.config, rel) &&
+        enabled("planning/empty-milestone")) ||
       (has("depends-on") && enabled("planning/depends-on-missing")) ||
       (has("planning-actions") && enabled("planning/actions-value")) ||
       (staged && enabled("planning/stage-vocabulary")) ||
@@ -558,6 +563,83 @@ class PlanningPass {
         question.unitLine,
         `Question ${name} runs to ${words} words, not counting its leaning and its Answer, past the limit of ${limit}. Its card on the planning page leads with the bold title and shows only the first few lines of the rest, so put the question itself in the title and keep the text to what a ruling needs: move background, history and cross-references into the document's sections and link to them. ${QUESTION_SHAPE} A leaning or an Answer run into another paragraph counts here as the question's own words.`,
       );
+    }
+  }
+
+  /**
+   * A roadmap `##` section with no work items (lists, tables, `###`
+   * subheadings) and no linked documents: usually a finished or stale milestone
+   * that should be removed or populated. Excluded headings (such as
+   * `Recently shipped` or `Ordering basis`) and `done`-role roadmaps stay
+   * quiet.
+   */
+  private emptyMilestones(
+    doc: PlanningDocument,
+    rel: string,
+    report: Report,
+  ): void {
+    const rule = "planning/empty-milestone";
+    if (
+      !this.settings.enabled(rule) ||
+      !isRoadmapPath(this.config, rel) ||
+      this.isDone(doc)
+    ) {
+      return;
+    }
+    const text = this.texts.get(join(this.base, rel));
+    if (text === undefined || text === null) return;
+    const { body, bodyLineOffset } = parseFrontmatter(text);
+    const root = parseMarkdown(body);
+    const sectionsByLine = new Map(doc.sections.map((s) => [s.line, s]));
+    const children = root.children;
+    for (let i = 0; i < children.length; i++) {
+      const node = children[i];
+      if (
+        node === undefined ||
+        node.type !== "heading" ||
+        node.depth !== 2 ||
+        node.position === undefined
+      ) {
+        continue;
+      }
+      const sectionLine = node.position.start.line + bodyLineOffset;
+      const section = sectionsByLine.get(sectionLine);
+      if (
+        section === undefined ||
+        section.heading === null ||
+        classifyRoadmapSection(section.heading) === "excluded"
+      ) {
+        continue;
+      }
+      let nextLine = Infinity;
+      let hasWork = false;
+      for (let j = i + 1; j < children.length; j++) {
+        const child = children[j];
+        if (child === undefined) continue;
+        if (child.type === "heading" && child.depth <= 2) {
+          if (child.position !== undefined) {
+            nextLine = child.position.start.line + bodyLineOffset;
+          }
+          break;
+        }
+        if (
+          child.type === "list" ||
+          child.type === "table" ||
+          (child.type === "heading" && child.depth >= 3)
+        ) {
+          hasWork = true;
+        }
+      }
+      const hasLinks = doc.links.some(
+        (l) => l.line >= sectionLine && l.line < nextLine,
+      );
+      if (!hasWork && !hasLinks) {
+        report(
+          rule,
+          sectionLine,
+          `Roadmap section \`## ${section.heading}\` has no work items or linked documents. Remove it if the milestone is finished or empty, or add its items.`,
+        );
+      }
     }
   }
 

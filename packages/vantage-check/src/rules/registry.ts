@@ -298,6 +298,12 @@ export const RULES: readonly RuleMeta[] = [
     default: "warning",
   },
   {
+    id: "planning/empty-milestone",
+    summary:
+      "A roadmap `##` section with no work items, tables, subheadings, or linked documents",
+    default: "warning",
+  },
+  {
     id: "planning/question-length",
     summary: `A question whose text, leaning and Answer aside, runs past \`max-words\` (${QUESTION_WORDS_DEFAULT}); off by default`,
     default: "off",

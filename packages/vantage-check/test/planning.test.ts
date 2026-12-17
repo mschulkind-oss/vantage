@@ -67,7 +67,7 @@ async function messages(cwd: string, ...args: string[]): Promise<string[]> {
 }
 
 describe("the registry", () => {
-  it("registers the seven rules with their defaults", () => {
+  it("registers the eight rules with their defaults", () => {
     expect(PLANNING_RULES.map((id) => [id, ruleMeta(id)?.default])).toEqual([
       ["planning/stage-vocabulary", "error"],
       ["planning/depends-on-missing", "error"],
@@ -76,8 +76,9 @@ describe("the registry", () => {
       ["planning/unrouted", "off"],
       ["planning/question-length", "off"],
       ["planning/actions-value", "warning"],
+      ["planning/empty-milestone", "warning"],
     ]);
-    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(7);
+    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(8);
   });
 
   // This repository's own .vantage.toml turns `planning/unrouted` up to a
@@ -1305,5 +1306,93 @@ describe("threads", () => {
       // BUILT stages that disagree; seven unrouted questions.
       8 + 4 + 4 + 7,
     );
+  });
+});
+
+describe("planning/empty-milestone", () => {
+  it("warns on an empty ## milestone with no items or links", async () => {
+    const root = repo({
+      ".vantage.toml": STAGES_TOML,
+      "roadmap.md": [
+        "# Roadmap",
+        "",
+        "## Empty bare",
+        "",
+        "## Empty with prose",
+        "",
+        "This milestone has only an intro paragraph.",
+        "",
+      ].join("\n"),
+    });
+    expect(await planning(root, "roadmap.md")).toEqual([
+      "roadmap.md:3 planning/empty-milestone",
+      "roadmap.md:5 planning/empty-milestone",
+    ]);
+    const { payload } = await check(root, "roadmap.md");
+    const findings = payload.findings.filter(
+      (f) => f.rule === "planning/empty-milestone",
+    );
+    expect(findings.every((f) => f.severity === "warning")).toBe(true);
+  });
+
+  it("stays quiet when a milestone has links, a prose list, a table, or a ### subheading", async () => {
+    const root = repo({
+      ".vantage.toml": STAGES_TOML,
+      "a.md": doc("stage: DESIGN", ""),
+      "roadmap.md": [
+        "# Roadmap",
+        "",
+        "## Linked milestone",
+        "",
+        "1. [Alpha](a.md)",
+        "",
+        "## Prose-only list milestone",
+        "",
+        "- **Fix:** Repair the drain.",
+        "",
+        "## Table milestone",
+        "",
+        "| Wave | Count |",
+        "| --- | ---: |",
+        "| 1 | 3 |",
+        "",
+        "## Subheading milestone",
+        "",
+        "### Phase 1",
+        "",
+        "Details here.",
+        "",
+      ].join("\n"),
+    });
+    expect(await planning(root, ".")).toEqual([]);
+  });
+
+  it("stays quiet on excluded headings, non-roadmaps, and done-role roadmaps", async () => {
+    const root = repo({
+      ".vantage.toml": `${STAGES_TOML}\n[planning]\nroadmap = ["roadmap.md", "done/roadmap.md"]\n`,
+      "roadmap.md": [
+        "# Roadmap",
+        "",
+        "## Ordering basis",
+        "",
+        "## Recently shipped",
+        "",
+        "Nothing listed.",
+        "",
+      ].join("\n"),
+      "notes.md": "---\nstage: DESIGN\n---\n\n# Notes\n\n## Empty heading\n",
+      "done/roadmap.md": doc("stage: RETIRED", "\n## Empty old\n"),
+    });
+    expect(
+      await planning(root, "roadmap.md", "notes.md", "done/roadmap.md"),
+    ).toEqual([]);
+  });
+
+  it("can be switched off in .vantage.toml", async () => {
+    const root = repo({
+      ".vantage.toml": `${STAGES_TOML}\n[check.rules]\n"planning/empty-milestone" = "off"\n`,
+      "roadmap.md": "# Roadmap\n\n## Empty\n",
+    });
+    expect(await planning(root, "roadmap.md")).toEqual([]);
   });
 });
