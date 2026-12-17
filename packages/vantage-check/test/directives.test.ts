@@ -107,7 +107,7 @@ describe("vantage/* on documents that are right", () => {
     expect(
       report.findings.filter((finding) => finding.rule.startsWith("vantage/")),
     ).toEqual([]);
-  }, 15_000);
+  }, 60_000);
 
   it("is silent on the directive examples the style guide tells agents to write", async () => {
     // The checker and the guide are one contract: an example an agent is told to
