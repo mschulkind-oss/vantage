@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  classifyRoadmapSection,
   deriveRoadmapBoard,
   scanPlanningDocument,
   type PlanningDocument,
@@ -105,12 +106,15 @@ describe("deriveRoadmapBoard", () => {
     expect(m1?.scope).toBe("Scope.");
     expect(m1?.items.map((i) => [i.target, i.fragment])).toEqual([
       ["a.md", null],
-      ["a.md", "OQ-1"],
       ["b.md", "heading"],
       ["c.md", null],
     ]);
-    expect(m1?.items.map((i) => i.openQuestions)).toEqual([2, 1, 0, 1]);
-    expect(m1?.items.map((i) => i.blockedCount)).toEqual([1, 0, 0, 0]);
+    expect(
+      m1?.items[0]?.secondaryLinks?.map((s) => [s.target, s.fragment]),
+    ).toEqual([["a.md", "OQ-1"]]);
+    expect(m1?.items.map((i) => i.openQuestions)).toEqual([2, 0, 1]);
+    expect(m1?.items.map((i) => i.blockedCount)).toEqual([1, 0, 0]);
+    expect(m1?.items[2]?.subheading).toBe("Sub");
     expect(m1?.blockedItemCount).toBe(1);
     // a.md OQ-1, OQ-2 and c.md OQ-4; OQ-3 is blocked, b's is not routed.
     expect(m1?.openQuestionCount).toBe(3);
@@ -138,7 +142,7 @@ describe("deriveRoadmapBoard", () => {
     ]);
   });
 
-  it("deduplicates questions by path and line within a section only", () => {
+  it("deduplicates questions by path and line within a section and groups same-item links", () => {
     const b = board({
       "roadmap.md": doc(
         "SKETCH",
@@ -147,7 +151,8 @@ describe("deriveRoadmapBoard", () => {
       "a.md": doc("SKETCH", oq("OQ-1")),
     });
     expect(b.sections.map((s) => s.openQuestionCount)).toEqual([1, 1]);
-    expect(b.sections.map((s) => s.items.length)).toEqual([2, 1]);
+    expect(b.sections.map((s) => s.items.length)).toEqual([1, 1]);
+    expect(b.sections[0]?.items[0]?.secondaryLinks?.length).toBe(1);
   });
 
   it("shows a document linked in two milestones in both", () => {
@@ -192,7 +197,7 @@ describe("deriveRoadmapBoard", () => {
     ]);
   });
 
-  it("puts links before the first ## in a preface section", () => {
+  it("puts links before the first ## in a preface section and omits empty prefaces", () => {
     const b = board({
       "roadmap.md": doc("SKETCH", "[a](a.md)\n\n## A\n"),
       "a.md": doc("SKETCH"),
@@ -201,5 +206,55 @@ describe("deriveRoadmapBoard", () => {
       [null, 1],
       ["A", 0],
     ]);
+
+    const emptyPreface = board({
+      "roadmap.md": doc("SKETCH", "[guide](guide.md)\n\n## A\n\n- [a](a.md)\n"),
+      "guide.md": "# Non-planning guide\n",
+      "a.md": doc("SKETCH"),
+    });
+    expect(emptyPreface.sections.map((s) => s.heading)).toEqual(["A"]);
+  });
+
+  it("classifies active, parked, and excluded sections", () => {
+    expect(classifyRoadmapSection(null)).toBe("active");
+    expect(classifyRoadmapSection("v0.9: Local storage")).toBe("active");
+    expect(classifyRoadmapSection("Icebox")).toBe("parked");
+    expect(classifyRoadmapSection("Parked, deferred, and opportunistic")).toBe(
+      "parked",
+    );
+    expect(classifyRoadmapSection("Waiting on an owner ruling")).toBe("parked");
+    expect(classifyRoadmapSection("External waits")).toBe("parked");
+    expect(classifyRoadmapSection("Ordering basis")).toBe("excluded");
+    expect(classifyRoadmapSection("Recently shipped")).toBe("excluded");
+    expect(classifyRoadmapSection("Boundaries")).toBe("excluded");
+  });
+
+  it("groups nested list links under one top-level item and tracks ### subheadings", () => {
+    const b = board({
+      "roadmap.md": doc(
+        "SKETCH",
+        "## v0.23\n\n### v0.23a: First\n\n1. [Design](a.md)\n   - [Plan](b.md)\n   - [Question](a.md#OQ-1)\n\n### v0.23b: Second\n\n2. [Third](c.md)\n",
+      ),
+      "a.md": doc("SKETCH", oq("OQ-1")),
+      "b.md": doc("DECIDED"),
+      "c.md": doc("SKETCH"),
+    });
+    const m = b.sections[0]!;
+    expect(m.items).toHaveLength(2);
+    expect(m.items[0]).toMatchObject({
+      target: "a.md",
+      subheading: "v0.23a: First",
+      openQuestions: 1,
+    });
+    expect(
+      m.items[0]?.secondaryLinks?.map((s) => [s.target, s.fragment]),
+    ).toEqual([
+      ["b.md", null],
+      ["a.md", "OQ-1"],
+    ]);
+    expect(m.items[1]).toMatchObject({
+      target: "c.md",
+      subheading: "v0.23b: Second",
+    });
   });
 });

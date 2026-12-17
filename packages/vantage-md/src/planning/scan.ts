@@ -187,6 +187,10 @@ export interface PlanningLink {
   fragment: string | null;
   /** The nearest heading above the link, flattened; `null` before any. */
   heading: string | null;
+  /** Nearest `###` heading above the link within the current `##` section, if any. */
+  subheading?: string;
+  /** 1-based file line of the enclosing top-level Markdown list item, if any. */
+  listItemLine?: number;
   /** File line. */
   line: number;
   /** Offset in the source just past the link, for `vantage-check index`. */
@@ -1079,9 +1083,20 @@ function linksOf(
 
   const links: PlanningLink[] = [];
   let heading: string | null = null;
-  const walk = (node: Nodes): void => {
+  let subheading: string | null = null;
+  const walk = (node: Nodes, topListItemLine: number | null): void => {
     if (withheld.has(node)) return;
-    if (node.type === "heading") heading = flatten(textOf(node));
+    if (node.type === "heading") {
+      heading = flatten(textOf(node));
+      if (node.depth <= 2) subheading = null;
+      else if (node.depth === 3) subheading = heading;
+    }
+    const nextListItemLine =
+      topListItemLine === null &&
+      node.type === "listItem" &&
+      node.position !== undefined
+        ? node.position.start.line + bodyLineOffset
+        : topListItemLine;
     let url: string | undefined;
     if (node.type === "link") url = node.url;
     if (node.type === "linkReference") url = definitions.get(node.identifier);
@@ -1092,16 +1107,21 @@ function linksOf(
           target: resolved.path,
           fragment: resolved.fragment,
           heading,
+          ...(subheading !== null ? { subheading } : {}),
+          ...(nextListItemLine !== null
+            ? { listItemLine: nextListItemLine }
+            : {}),
           line: node.position.start.line + bodyLineOffset,
           endOffset: (node.position.end.offset ?? 0) + bodyOffset,
         });
       }
     }
     if ("children" in node) {
-      for (const child of node.children as Nodes[]) walk(child);
+      for (const child of node.children as Nodes[])
+        walk(child, nextListItemLine);
     }
   };
-  walk(root);
+  walk(root, null);
   return links;
 }
 

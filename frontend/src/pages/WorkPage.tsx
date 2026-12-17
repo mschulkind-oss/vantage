@@ -48,6 +48,8 @@ const INITIAL_EVENTS = 5;
  */
 export const SUMMARY_FIRST_THRESHOLD = 40;
 
+const ROADMAP_SCOPE_CLAMP = 180;
+
 type OverviewView = "roadmap" | "stage";
 
 const stageCountLabel = (entry: RoadmapStageCount): string =>
@@ -75,6 +77,8 @@ interface WorkPageUi {
   roadmap: string | null;
   offRoadmapOpen: boolean;
   offRoadmapStages: ReadonlySet<string>;
+  expandedSections: ReadonlySet<string>;
+  expandedScopes: ReadonlySet<string>;
   showMoreEvents: boolean;
 }
 
@@ -89,6 +93,8 @@ function initialWorkPageUi(repoKey: string | null): WorkPageUi {
     roadmap: null,
     offRoadmapOpen: false,
     offRoadmapStages: new Set(),
+    expandedSections: new Set(),
+    expandedScopes: new Set(),
     showMoreEvents: false,
   };
 }
@@ -590,8 +596,15 @@ export const WorkPage: React.FC = () => {
               💬 {item.openQuestions} Q{item.openQuestions === 1 ? "" : "s"} →
             </AppLink>
           )}
+          {(item.secondaryLinks?.length ?? 0) > 0 && (
+            <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+              +{item.secondaryLinks!.length} linked
+            </span>
+          )}
         </div>
-        {(document.next !== null || document.planningActions === "none") && (
+        {(document.next !== null ||
+          document.planningActions === "none" ||
+          (item.secondaryLinks?.length ?? 0) > 0) && (
           <details className="mt-0.5">
             <summary className="w-fit cursor-pointer text-slate-500 dark:text-slate-300">
               Details
@@ -603,6 +616,32 @@ export const WorkPage: React.FC = () => {
             )}
             {document.planningActions === "none" && (
               <p className="mt-1">Planning actions: none</p>
+            )}
+            {(item.secondaryLinks?.length ?? 0) > 0 && (
+              <ul className="mt-1 space-y-0.5 text-slate-600 dark:text-slate-300">
+                {item.secondaryLinks!.map((sec) => (
+                  <li
+                    key={`${sec.target}:${sec.fragment ?? ""}:${sec.line}`}
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    <AppLink
+                      to={buildPath(sec.target)}
+                      className="text-blue-700 hover:underline dark:text-blue-400"
+                    >
+                      {sec.document.title}
+                      {sec.fragment !== null ? `#${sec.fragment}` : ""}
+                    </AppLink>
+                    <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                      {sec.target}
+                    </span>
+                    {sec.document.stage !== null && (
+                      <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+                        {sec.document.stage}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
           </details>
         )}
@@ -621,23 +660,83 @@ export const WorkPage: React.FC = () => {
       const key = document.stage ?? "";
       offByStage.set(key, [...(offByStage.get(key) ?? []), document]);
     }
+    const itemMatchesFilter = (item: RoadmapMilestone["items"][number]) =>
+      matchedPaths.has(item.target) ||
+      (item.secondaryLinks ?? []).some((s) => matchedPaths.has(s.target));
     return (
       <div className="space-y-2" data-testid="roadmap-view">
         {board.sections.map((section) => {
-          const items = section.items.filter((item) =>
-            matchedPaths.has(item.target),
-          );
+          if (section.kind === "excluded" && section.items.length === 0) {
+            return null;
+          }
+          const items = section.items.filter(itemMatchesFilter);
           if (filtering && items.length === 0) return null;
           const heading = section.heading;
+          const sectionKey = String(section.line);
+          const collapsible = section.kind !== "active";
+          const collapsed =
+            collapsible && !filtering && !ui.expandedSections.has(sectionKey);
+          const scopeText = section.scope;
+          const scopeLong =
+            scopeText !== null && scopeText.length > ROADMAP_SCOPE_CLAMP;
+          const scopeExpanded = ui.expandedScopes.has(sectionKey);
+          const hasSubheadings = items.some(
+            (item) => (item.subheading ?? null) !== null,
+          );
+          const subGroups: {
+            subheading: string | null;
+            entries: {
+              item: RoadmapMilestone["items"][number];
+              position: number;
+            }[];
+          }[] = [];
+          items.forEach((item, at) => {
+            const sub = item.subheading ?? null;
+            const last = subGroups[subGroups.length - 1];
+            if (last !== undefined && last.subheading === sub) {
+              last.entries.push({ item, position: at + 1 });
+            } else {
+              subGroups.push({
+                subheading: sub,
+                entries: [{ item, position: at + 1 }],
+              });
+            }
+          });
           return (
             <section
               key={section.line}
               aria-label={`Milestone: ${heading ?? "Before the first heading"}`}
-              className="rounded-lg border border-slate-200 bg-slate-100/60 p-2 dark:border-slate-700 dark:bg-slate-800/40"
+              className={`rounded-lg border p-2 ${
+                section.kind === "active"
+                  ? "border-slate-200 bg-slate-100/60 dark:border-slate-700 dark:bg-slate-800/40"
+                  : "border-slate-200/80 bg-slate-50 dark:border-slate-700/80 dark:bg-slate-900/40"
+              }`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-semibold">
-                  {heading ?? "Before the first heading"}
+                  {collapsible && !filtering ? (
+                    <button
+                      type="button"
+                      aria-expanded={!collapsed}
+                      onClick={() =>
+                        updateUi((current) => {
+                          const next = new Set(current.expandedSections);
+                          if (next.has(sectionKey)) next.delete(sectionKey);
+                          else next.add(sectionKey);
+                          return { ...current, expandedSections: next };
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-left hover:underline"
+                    >
+                      <span>{collapsed ? "▸" : "▾"}</span>
+                      <span>{heading ?? "Before the first heading"}</span>
+                      <span className="font-normal text-xs text-slate-500 dark:text-slate-400">
+                        ({items.length})
+                      </span>
+                    </button>
+                  ) : (
+                    (heading ?? "Before the first heading")
+                  )}
                 </h2>
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
                   {section.stageCounts.map((entry) => (
@@ -667,20 +766,56 @@ export const WorkPage: React.FC = () => {
                   )}
                 </div>
               </div>
-              {section.scope !== null && (
+              {!collapsed && scopeText !== null && (
                 <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                  {section.scope}
+                  {scopeLong && !scopeExpanded
+                    ? `${scopeText.slice(0, ROADMAP_SCOPE_CLAMP).trimEnd()}… `
+                    : `${scopeText} `}
+                  {scopeLong && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateUi((current) => {
+                          const next = new Set(current.expandedScopes);
+                          if (next.has(sectionKey)) next.delete(sectionKey);
+                          else next.add(sectionKey);
+                          return { ...current, expandedScopes: next };
+                        })
+                      }
+                      className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                    >
+                      {scopeExpanded ? "Show less" : "Show more"}
+                    </button>
+                  )}
                 </p>
               )}
-              {section.items.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  0 linked documents
-                </p>
-              ) : (
-                <ol className="mt-1 space-y-1">
-                  {items.map((item, at) => roadmapRow(item, at + 1, index))}
-                </ol>
-              )}
+              {!collapsed &&
+                (section.items.length === 0 ? (
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    0 linked documents
+                  </p>
+                ) : hasSubheadings ? (
+                  <div className="mt-1 space-y-2">
+                    {subGroups.map((group, groupIndex) => (
+                      <div key={`${group.subheading ?? "top"}:${groupIndex}`}>
+                        {group.subheading !== null && (
+                          <h3 className="mt-2 mb-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            {group.subheading}
+                          </h3>
+                        )}
+                        <ol className="space-y-1">
+                          {group.entries.map(({ item, position }) =>
+                            roadmapRow(item, position, index),
+                          )}
+                        </ol>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <ol className="mt-1 space-y-1">
+                    {items.map((item, at) => roadmapRow(item, at + 1, index))}
+                  </ol>
+                ))}
             </section>
           );
         })}

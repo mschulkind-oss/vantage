@@ -136,6 +136,7 @@ export type {
 } from "./guide.js";
 export { cardBlockFor } from "./cardSource.js";
 export {
+  classifyRoadmapSection,
   deriveRoadmapBoard,
   deriveWorkBoard,
   filterWorkDocuments,
@@ -146,6 +147,8 @@ export type {
   RoadmapBoardUnavailable,
   RoadmapItem,
   RoadmapMilestone,
+  RoadmapSecondaryLink,
+  RoadmapSectionKind,
   RoadmapStageCount,
   WorkBoard,
   WorkRoleGroup,

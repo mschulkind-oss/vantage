@@ -1024,3 +1024,97 @@ describe("WorkPage summary-first By stage", () => {
     expect(document.querySelectorAll("[data-work-document]")).toHaveLength(41);
   });
 });
+
+describe("WorkPage roadmap cleanup", () => {
+  const cfg = {
+    stages: { SKETCH: "open", DECIDED: "ready", BUILT: "built" },
+    roadmaps: ["roadmap.md"],
+  } as const;
+
+  it("omits empty excluded sections, collapses parked sections by default, and expands on click or filter", async () => {
+    seedIndex(
+      {
+        "roadmap.md":
+          frontmatter("SKETCH") +
+          [
+            "",
+            "## Ordering basis",
+            "",
+            "Plain prose ordering rules.",
+            "",
+            "## v0.9: Active",
+            "",
+            "1. [Alpha](docs/a.md)",
+            "",
+            "## Parked, deferred, and opportunistic",
+            "",
+            "1. [Beta](docs/b.md)",
+          ].join("\n"),
+        "docs/a.md": frontmatter("DECIDED") + "\n# Alpha\n",
+        "docs/b.md": frontmatter("SKETCH") + "\n# Beta\n",
+      },
+      1,
+      cfg,
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    expect(
+      screen.queryByRole("heading", { name: "Ordering basis" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
+    expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+
+    const parkedToggle = screen.getByRole("button", {
+      name: /Parked, deferred, and opportunistic/,
+    });
+    expect(parkedToggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(parkedToggle);
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+
+    fireEvent.click(parkedToggle);
+    expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Filter Overview"), {
+      target: { value: "Beta" },
+    });
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+  });
+
+  it("renders ### subheadings, clamps long scopes, and groups multi-link list items", async () => {
+    const longScope = "A".repeat(220);
+    seedIndex(
+      {
+        "roadmap.md":
+          frontmatter("SKETCH") +
+          [
+            "",
+            "## v0.23",
+            "",
+            longScope,
+            "",
+            "### v0.23a: Core",
+            "",
+            "1. [Alpha](docs/a.md) and [Beta](docs/b.md)",
+          ].join("\n"),
+        "docs/a.md": frontmatter("DECIDED") + "\n# Alpha\n",
+        "docs/b.md": frontmatter("SKETCH") + "\n# Beta\n",
+      },
+      1,
+      cfg,
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    expect(
+      screen.getByRole("heading", { level: 3, name: "v0.23a: Core" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("+1 linked")).toBeInTheDocument();
+    expect(screen.getByText(/Show more/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(screen.getByText(longScope)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Show less" }),
+    ).toBeInTheDocument();
+    expect(document.querySelectorAll("[data-roadmap-item]")).toHaveLength(1);
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+  });
+});

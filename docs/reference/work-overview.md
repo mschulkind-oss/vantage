@@ -98,10 +98,21 @@ one live routing roadmap:
 - For each section in document order, it collects resolved links (first-seen per
   `(target, fragment)` within the section, ignoring self-links to the roadmap
   itself and links that do not resolve to an indexed document).
+- Links inside the same top-level Markdown list item (`listItemLine`) are
+  grouped into one `RoadmapItem` (first link as primary; subsequent links in
+  `secondaryLinks`), with `openQuestions` and `blockedCount` deduplicated across
+  the grouped links.
+- Each link records its nearest `###` heading (`subheading`) within the `##`
+  section when present.
 - Each item carries its `target`, `fragment`, `line`, resolved
   `PlanningDocument`, `openQuestions` (1 if `fragment` names an open `OQ-…`, all
   open questions in `target` if bare, 0 for heading links or `done`-role
   documents), and `blockedCount` (waiting `depends-on` and `blocked-on` targets).
+- Each section is classified by `classifyRoadmapSection(heading)` as `active`,
+  `parked` (`Icebox`, `Exploration`, `Parked…`, `Waiting on…`, `External waits`),
+  or `excluded` (`Ordering basis`, `Boundaries`, `Reference`, `Recently shipped`,
+  `What this page/file does not cover`), and an empty preface (`heading === null`
+  with `0` linked planning items) is omitted.
 - Each section computes exact saved-stage counts (`stageCounts`, ordered by
   stage role, then declared order, then code-unit order, with `Missing stage`
   last), deduplicated `openQuestionCount`, and `blockedItemCount`. No completion
@@ -115,8 +126,9 @@ Degenerate cases stay explicit:
 - When no live routing roadmap exists, `deriveRoadmapBoard` returns
   `available: false`; Overview opens in **By stage** and disables **By roadmap**
   with `No roadmap with linked sections is available.`
-- Empty `##` sections remain visible with their heading, optional scope line,
-  and `0 linked documents`.
+- Empty `##` sections with `excluded` headings (`Ordering basis`, `Recently shipped`,
+  etc.) are omitted from Overview; empty `active` `##` sections remain visible
+  with their heading, optional scope line, and `0 linked documents`.
 - A document linked in two milestones appears in both sections in Overview,
   while **Questions** keeps first-link priority (`routeQuestions`).
 - A linked `done`-role document stays visible in its milestone row with its
@@ -133,9 +145,15 @@ state; repository switches reset to the default; Refresh keeps the chosen mode):
 - **By roadmap:** renders each `##` section in roadmap order with its heading,
   saved-stage count chips, open-question count, blocked count, an **Answer N
   questions →** link to Questions filtered by `section:"<heading>"` (when
-  `openQuestionCount > 0`), its scope line when present, and numbered item rows
-  with viewer links, path, stage badge, blocker cues, open-question handoff, and
-  inline details disclosure. Below the sections sits a collapsed **Not on
+  `openQuestionCount > 0`), its scope line when present (clamped above 180
+  characters with a **Show more** / **Show less** toggle, matching **Questions**),
+  and numbered item rows with viewer links, path, stage badge, blocker cues,
+  open-question handoff, grouped secondary-link chips (`+N linked`), and inline
+  details disclosure. When items carry `###` subheadings, Overview renders
+  lightweight `###` sub-group headers inside the `##` section while keeping
+  continuous numbering. `parked` and `excluded` sections (such as `Icebox`,
+  `Parked`, `Waiting on…`, `Boundaries`) start collapsed with counts visible and
+  auto-expand while filtering. Below the sections sits a collapsed **Not on
   roadmap** disclosure showing exact stage counts, stage-grouped off-roadmap
   documents when opened, and a **Switch to By stage** control.
 - **By stage:** opens summary-first with all active stage groups collapsed when

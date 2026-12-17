@@ -10387,6 +10387,22 @@ describe("Needs you under roadmap milestones", () => {
     expect(cardIds()).toEqual(["OQ-A1", "OQ-A2", "OQ-B1"]);
   });
 
+  it("clamps long milestone scope lines with Show more and Show less", async () => {
+    const longScope = "S".repeat(220);
+    const tree = milestoneTree();
+    tree["roadmap.md"] = tree["roadmap.md"]!.replace(
+      "Ship the first slice.",
+      longScope,
+    );
+    seed(tree);
+    await renderPage();
+    expect(screen.queryByText(longScope)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(screen.getByText(longScope)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show less" }));
+    expect(screen.queryByText(longScope)).toBeNull();
+  });
+
   it("keeps answers in the focused section available to Copy answers", async () => {
     const tree = milestoneTree();
     seed(tree);

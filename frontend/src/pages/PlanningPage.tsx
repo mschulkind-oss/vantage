@@ -2743,6 +2743,9 @@ export const PlanningPage: React.FC = () => {
   // below the shrink moves once and not in a jump
   // (docs/reference/planning-index.md §6.4).
   const [growing, setGrowing] = useState<ReadonlySet<string>>(new Set());
+  const [expandedScopes, setExpandedScopes] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const grown = useCallback((key: string) => {
     setGrowing((prev) => {
       if (!prev.has(key)) return prev;
@@ -3384,7 +3387,47 @@ export const PlanningPage: React.FC = () => {
           </div>
           {section.scope !== null && (
             <p className="text-[13px] text-slate-500 dark:text-slate-400">
-              {section.scope}
+              {section.scope.length > 180 &&
+              !expandedScopes.has(section.heading) ? (
+                <>
+                  {section.scope.slice(0, 180).trimEnd()}…{" "}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedScopes((prev) => {
+                        const next = new Set(prev);
+                        next.add(section.heading);
+                        return next;
+                      })
+                    }
+                    className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    Show more
+                  </button>
+                </>
+              ) : (
+                <>
+                  {section.scope}
+                  {section.scope.length > 180 && (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedScopes((prev) => {
+                            const next = new Set(prev);
+                            next.delete(section.heading);
+                            return next;
+                          })
+                        }
+                        className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        Show less
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
             </p>
           )}
           <p

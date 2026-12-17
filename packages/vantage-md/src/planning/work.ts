@@ -118,6 +118,75 @@ export interface RoadmapStageCount {
   count: number;
 }
 
+/** Classification of a roadmap `##` section by plain-English heading convention. */
+export type RoadmapSectionKind = "active" | "parked" | "excluded";
+
+const EXCLUDED_HEADING_PREFIXES = [
+  "ordering basis",
+  "boundaries",
+  "reference",
+  "recently shipped",
+  "what this page does not cover",
+  "what this file does not cover",
+];
+
+const PARKED_HEADING_PREFIXES = [
+  "icebox",
+  "exploration",
+  "parked",
+  "waiting on",
+  "external waits",
+];
+
+function matchesHeadingPrefix(
+  normalized: string,
+  prefixes: readonly string[],
+): boolean {
+  for (const prefix of prefixes) {
+    if (normalized === prefix) return true;
+    if (normalized.startsWith(prefix)) {
+      const next = normalized[prefix.length];
+      if (
+        next === " " ||
+        next === ":" ||
+        next === "\u2014" ||
+        next === "-" ||
+        next === "(" ||
+        next === ","
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Classify a roadmap `##` heading into active, parked, or excluded. */
+export function classifyRoadmapSection(
+  heading: string | null,
+): RoadmapSectionKind {
+  if (heading === null) return "active";
+  const normalized = heading.trim().toLowerCase();
+  if (matchesHeadingPrefix(normalized, EXCLUDED_HEADING_PREFIXES)) {
+    return "excluded";
+  }
+  if (matchesHeadingPrefix(normalized, PARKED_HEADING_PREFIXES)) {
+    return "parked";
+  }
+  return "active";
+}
+
+/** A secondary link grouped under the same top-level Markdown list item. */
+export interface RoadmapSecondaryLink {
+  /** Repo-relative path. */
+  target: string;
+  /** `OQ-…` id, heading slug, or `null` for a bare link. */
+  fragment: string | null;
+  /** File line of the link. */
+  line: number;
+  document: PlanningDocument;
+}
+
 /** One link a roadmap section makes to an indexed document. */
 export interface RoadmapItem {
   /** Repo-relative path. */
@@ -127,6 +196,10 @@ export interface RoadmapItem {
   /** File line of the first such link in the section. */
   line: number;
   document: PlanningDocument;
+  /** Nearest `###` heading above the item within the `##` section, if any. */
+  subheading?: string | null;
+  /** Additional links from the same top-level Markdown list item. */
+  secondaryLinks?: RoadmapSecondaryLink[];
   /** Open questions this link routes; 0 for heading links and done documents. */
   openQuestions: number;
   /** Live waiting `depends-on` / `blocked-on` entries; 0 for done documents. */
@@ -138,6 +211,7 @@ export interface RoadmapMilestone {
   heading: string | null;
   line: number;
   scope: string | null;
+  kind: RoadmapSectionKind;
   items: RoadmapItem[];
   /** Distinct linked documents. */
   documentCount: number;
@@ -230,65 +304,125 @@ export function deriveRoadmapBoard(
   }
 
   const linkedPaths = new Set<string>();
-  const milestones: RoadmapMilestone[] = sections.map(({ section, links }) => {
-    const items: RoadmapItem[] = [];
-    const seen = new Set<string>();
-    const questions = new Set<string>();
-    const documents = new Map<string, PlanningDocument>();
-    for (const link of links) {
-      if (link.target === roadmapPath) continue;
-      const document = findDocument(index, link.target);
-      if (document === undefined) continue;
-      const key = `${link.target}\u0000${link.fragment ?? ""}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      linkedPaths.add(document.path);
-      documents.set(document.path, document);
+  const milestones: RoadmapMilestone[] = sections
+    .map(({ section, links }) => {
+      const items: RoadmapItem[] = [];
+      const seen = new Set<string>();
+      const questions = new Set<string>();
+      const documents = new Map<string, PlanningDocument>();
+      const byListItem = new Map<number, RoadmapItem>();
+      const itemQuestions = new Map<RoadmapItem, Set<string>>();
+      const itemBlockers = new Map<RoadmapItem, Set<string>>();
 
-      let openQuestions = 0;
-      let blockedCount = 0;
-      if (isLive(index, document)) {
-        const byId =
-          link.fragment !== null && VANTAGE_OQ_ID.test(link.fragment)
-            ? document.questions.filter((q) => q.id === link.fragment)
-            : null;
-        const routed: PlanningQuestion[] =
-          byId ?? (link.fragment === null ? document.questions : []);
-        for (const question of routed) {
-          if (questionNeedsYou(index, question)) {
-            openQuestions++;
-            questions.add(`${question.path}\u0000${question.line}`);
+      for (const link of links) {
+        if (link.target === roadmapPath) continue;
+        const document = findDocument(index, link.target);
+        if (document === undefined) continue;
+        const key = `${link.target}\u0000${link.fragment ?? ""}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        linkedPaths.add(document.path);
+        documents.set(document.path, document);
+
+        const routedQuestionKeys: string[] = [];
+        const blockerKeys: string[] = [];
+        if (isLive(index, document)) {
+          const byId =
+            link.fragment !== null && VANTAGE_OQ_ID.test(link.fragment)
+              ? document.questions.filter((q) => q.id === link.fragment)
+              : null;
+          const routed: PlanningQuestion[] =
+            byId ?? (link.fragment === null ? document.questions : []);
+          for (const question of routed) {
+            if (questionNeedsYou(index, question)) {
+              const qKey = `${question.path}\u0000${question.line}`;
+              questions.add(qKey);
+              routedQuestionKeys.push(qKey);
+            }
+          }
+          if (byId !== null) {
+            for (const q of byId) {
+              for (const b of waitingBlockedOn(index, q)) {
+                blockerKeys.push(
+                  `q:${q.path}\u0000${q.id}\u0000${b.kind}\u0000${b.kind === "target" ? (b.target ?? b.raw) : b.name}`,
+                );
+              }
+            }
+          } else {
+            for (const d of waitingDependsOn(index, document)) {
+              blockerKeys.push(
+                `dep:${document.path}\u0000${d.target ?? d.raw}\u0000${d.fragment ?? ""}`,
+              );
+            }
+            for (const q of document.questions) {
+              for (const b of waitingBlockedOn(index, q)) {
+                blockerKeys.push(
+                  `q:${q.path}\u0000${q.id}\u0000${b.kind}\u0000${b.kind === "target" ? (b.target ?? b.raw) : b.name}`,
+                );
+              }
+            }
           }
         }
-        blockedCount =
-          byId !== null
-            ? byId.reduce((n, q) => n + waitingBlockedOn(index, q).length, 0)
-            : waitingDependsOn(index, document).length +
-              document.questions.reduce(
-                (n, q) => n + waitingBlockedOn(index, q).length,
-                0,
-              );
+
+        const existing =
+          link.listItemLine !== undefined
+            ? byListItem.get(link.listItemLine)
+            : undefined;
+        if (existing !== undefined) {
+          existing.secondaryLinks = [
+            ...(existing.secondaryLinks ?? []),
+            {
+              target: link.target,
+              fragment: link.fragment,
+              line: link.line,
+              document,
+            },
+          ];
+          const qSet = itemQuestions.get(existing)!;
+          for (const qKey of routedQuestionKeys) qSet.add(qKey);
+          existing.openQuestions = qSet.size;
+          const bSet = itemBlockers.get(existing)!;
+          for (const bKey of blockerKeys) bSet.add(bKey);
+          existing.blockedCount = bSet.size;
+          continue;
+        }
+
+        const qSet = new Set(routedQuestionKeys);
+        const bSet = new Set(blockerKeys);
+        const item: RoadmapItem = {
+          target: link.target,
+          fragment: link.fragment,
+          line: link.line,
+          document,
+          ...(link.subheading !== undefined
+            ? { subheading: link.subheading }
+            : {}),
+          openQuestions: qSet.size,
+          blockedCount: bSet.size,
+        };
+        itemQuestions.set(item, qSet);
+        itemBlockers.set(item, bSet);
+        items.push(item);
+        if (link.listItemLine !== undefined) {
+          byListItem.set(link.listItemLine, item);
+        }
       }
-      items.push({
-        target: link.target,
-        fragment: link.fragment,
-        line: link.line,
-        document,
-        openQuestions,
-        blockedCount,
-      });
-    }
-    return {
-      heading: section.heading,
-      line: section.line,
-      scope: section.scope,
-      items,
-      documentCount: documents.size,
-      stageCounts: stageCountsOf(index, [...documents.values()]),
-      openQuestionCount: questions.size,
-      blockedItemCount: items.filter((item) => item.blockedCount > 0).length,
-    };
-  });
+      return {
+        heading: section.heading,
+        line: section.line,
+        scope: section.scope,
+        kind: classifyRoadmapSection(section.heading),
+        items,
+        documentCount: documents.size,
+        stageCounts: stageCountsOf(index, [...documents.values()]),
+        openQuestionCount: questions.size,
+        blockedItemCount: items.filter((item) => item.blockedCount > 0).length,
+      };
+    })
+    .filter(
+      (milestone) =>
+        !(milestone.heading === null && milestone.items.length === 0),
+    );
 
   const unlinked = index.documents
     .filter(
