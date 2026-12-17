@@ -19,7 +19,7 @@ jobs:
           fetch-depth: 0 # buildinfo reads vcs metadata
 
       - name: Install mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
 
       - name: Install the npm workspace
         run: npm ci

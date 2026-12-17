@@ -19,11 +19,11 @@
     "format:check": "prettier --check 'src/**/*.ts' 'test/**/*.ts' 'scripts/**/*.ts'"
   },
   "dependencies": {
-    "dompurify": "^3.4.15",
+    "dompurify": "^3.4.16",
     "github-slugger": "^2.0.0",
     "katex": "^0.18.7",
     "mdast-util-to-string": "^4.0.0",
-    "mermaid": "^12.0.0",
+    "mermaid": "^12.1.0",
     "remark-gfm": "^4.0.1",
     "remark-lint-no-undefined-references": "^5.0.2",
     "remark-math": "^6.0.0",
@@ -33,7 +33,7 @@
     "unified": "^11.0.5",
     "unist-util-visit": "^5.1.0",
     "vfile": "^6.0.3",
-    "yaml": "^2.9.0"
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
