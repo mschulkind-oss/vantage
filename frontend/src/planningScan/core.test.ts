@@ -101,6 +101,7 @@ function setup(
     cache: scanCache(store, scannerId, log),
     fetch: server.fetch,
     yieldNow: async () => undefined,
+    now: () => 0,
   });
   return { server, serverOptions, core, log };
 }
