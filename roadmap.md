@@ -32,13 +32,7 @@ Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps,
 
 Fix intermittent e2e failures and track external toolchain blocks.
 
-1. Two intermittent end-to-end failures `just e2e` showed on 2026-11-20, neither from the freshness work:
-   - [`renamed_folder.spec.ts`](frontend/e2e/renamed_folder.spec.ts) _follows a document in review with its comments, the one being written, and the reader's place_ failed in the full parallel suite: the page was still at the old address when the 5 s wait ended. Run alone, serially, it passes every time, at `7a464072` and after.
-   - [`toc.spec.ts`](frontend/e2e/toc.spec.ts) _recalculates the active heading when full width changes the layout_ failed twice in the full parallel suite that day, and passes run alone, serially.
-
-   An intermittent failure is a defect: each needs its cause found, not a retry.
-
-2. TypeScript 7, blocked until [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint/releases) supports it, because the lint gate cannot run without it.
+1. TypeScript 7, blocked until [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint/releases) supports it, because the lint gate cannot run without it.
 
    TypeScript **7.0.2 is `latest` on npm**, so this is a major version behind current stable rather than a preview we are avoiding.
 

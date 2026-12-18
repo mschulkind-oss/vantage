@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 
 // The table of contents and the width toggle, in a real browser: jsdom lays
 // nothing out, so "it sits beside the text" and "clicking an entry scrolls"
@@ -228,23 +228,58 @@ test.describe("table of contents", () => {
   });
 });
 test.describe("full width", () => {
+  // The expected active heading, worked out from the page's own geometry the
+  // same way the hook does it: the last heading at or above the active band,
+  // measured from the scroll container's top. Polling the table of contents
+  // against this, rather than reading it once, waits out the scroll handler's
+  // frame and the Mermaid-free render alike.
+  const expectedActive = (scroller: Locator) =>
+    scroller.evaluate((el) => {
+      const top = el.getBoundingClientRect().top;
+      const headings = [
+        ...el.querySelectorAll<HTMLElement>(
+          "h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]",
+        ),
+      ].filter((h) => h.offsetParent !== null);
+      let active = headings[0] ?? null;
+      for (const h of headings) {
+        if (h.getBoundingClientRect().top - top > 96) break;
+        active = h;
+      }
+      return active?.textContent?.replace(/^#/, "").trim() ?? null;
+    });
+
   test("recalculates the active heading when full width changes the layout", async ({
     page,
   }) => {
-    // Wide enough that toggling full width visibly reflows the text — on a
-    // narrow viewport the fixed column and full width render identically.
-    await page.setViewportSize({ width: 1600, height: 900 });
-    await page.goto("/mermaid-diagrams-test.md");
+    // Wide enough that the column is capped by its fixed 5xl measure (1024px)
+    // and full width can widen it: 2000 - sidebar 288 - band padding 64 -
+    // contents 256 - gap 48 leaves 1344px for the column. The fixture is static
+    // wrapping prose, so widening the column reflows its headings vertically.
+    await page.setViewportSize({ width: 2000, height: 900 });
+    await page.goto("/wrapping-prose.md");
     await page.getByRole("button", { name: "Show contents" }).click();
 
     const scroller = page.locator("[data-content-scroll]");
+    const toc = page.getByTestId("table-of-contents");
+    const column = page.locator("div.flex.gap-12 > div.min-w-0");
+    const fixedWidth = (await column.boundingBox())!.width;
+
     await scroller.evaluate((el) =>
       el.scrollTo({ top: (el.scrollHeight - el.clientHeight) / 2 }),
     );
-    const before = await page
-      .getByTestId("table-of-contents")
-      .locator("[aria-current]")
-      .innerText();
+    // Settle the initial scroll state before reading anything: the active
+    // entry has to be the one the geometry names, not whichever one the
+    // outline held before the scroll was measured.
+    await expect
+      .poll(async () => {
+        const want = await expectedActive(scroller);
+        const got = await toc.locator("[aria-current]").innerText();
+        return got.trim() === want;
+      })
+      .toBe(true);
+    const before = await toc.locator("[aria-current]").innerText();
+    const scrollBefore = await scroller.evaluate((el) => el.scrollTop);
 
     // Toggling full width reflows every heading below the fold without
     // touching the DOM tree — nothing is inserted, removed or scrolled — so
@@ -253,13 +288,18 @@ test.describe("full width", () => {
     await page.getByRole("button", { name: "Use full width" }).click();
 
     await expect
-      .poll(() =>
-        page
-          .getByTestId("table-of-contents")
-          .locator("[aria-current]")
-          .innerText(),
-      )
-      .not.toBe(before);
+      .poll(async () => (await column.boundingBox())!.width)
+      .toBeGreaterThan(fixedWidth + 100);
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrollBefore);
+
+    await expect
+      .poll(async () => {
+        const got = await toc.locator("[aria-current]").innerText();
+        return (
+          got !== before && got.trim() === (await expectedActive(scroller))
+        );
+      })
+      .toBe(true);
   });
 
   test("widens the document and is remembered", async ({ page }) => {
