@@ -72,13 +72,13 @@ const STAGE_ROLE_LABELS: Record<StageRole, string> = {
 const stageBadgeClass = (role: StageRole | null | undefined): string => {
   switch (role) {
     case "open":
-      return "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/25";
+      return "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/25";
     case "ready":
       return "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-950/50 dark:text-blue-300 dark:ring-blue-400/25";
     case "built":
-      return "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-400/25";
+      return "bg-green-50 text-green-600 ring-1 ring-inset ring-green-600/20 dark:bg-green-950/50 dark:text-green-300 dark:ring-green-400/25";
     case "evergreen":
-      return "bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-600/20 dark:bg-teal-950/50 dark:text-teal-300 dark:ring-teal-400/25";
+      return "bg-purple-50 text-purple-600 ring-1 ring-inset ring-purple-600/20 dark:bg-purple-950/50 dark:text-purple-300 dark:ring-purple-400/25";
     case "done":
       return "bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-500/15 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-500/25";
     default:
@@ -737,19 +737,19 @@ export const WorkPage: React.FC = () => {
             <CheckSquare
               size={13}
               aria-label="Done task"
-              className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+              className="mt-0.5 shrink-0 text-green-600 dark:text-green-400"
             />
           ) : isTask ? (
             <Square
               size={13}
               aria-label="Open task"
-              className="mt-0.5 shrink-0 text-slate-400 dark:text-slate-500"
+              className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400"
             />
           ) : (
             <CircleDot
               size={12}
               aria-hidden="true"
-              className="mt-0.5 shrink-0 text-slate-400 dark:text-slate-500"
+              className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400"
             />
           )}
           <div className="min-w-0 flex-1">
@@ -928,7 +928,7 @@ export const WorkPage: React.FC = () => {
                     </button>
                   )}
                   {section.blockedItemCount > 0 && (
-                    <span className="rounded bg-amber-50 px-1 py-0.5 font-medium tabular-nums text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/25">
+                    <span className="rounded bg-amber-50 px-1 py-0.5 font-medium tabular-nums text-amber-700 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/25">
                       {section.blockedItemCount} blocked
                     </span>
                   )}
