@@ -44,7 +44,12 @@ describe("sections of a scanned document", () => {
     );
     expect(d.sections).toEqual([
       { heading: "One a", line: 3, scope: "First para wraps. Second." },
-      { heading: "Two", line: 16, scope: null },
+      {
+        heading: "Two",
+        line: 16,
+        scope: null,
+        inlineItems: [{ title: "list", detail: null, line: 18 }],
+      },
     ]);
   });
 
