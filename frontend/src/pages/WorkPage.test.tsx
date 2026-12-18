@@ -1191,4 +1191,102 @@ describe("WorkPage roadmap cleanup", () => {
       screen.getByRole("button", { name: "Collapse all" }),
     ).toBeInTheDocument();
   });
+
+  it("color-codes stage roles with tooltips, omits zero blocked counts, and folds done items behind Show done", async () => {
+    seedIndex(
+      {
+        "roadmap.md":
+          frontmatter("SKETCH") +
+          [
+            "",
+            "## Milestone 1",
+            "",
+            "1. [Open Doc](docs/open.md)",
+            "2. [Ready Doc](docs/ready.md)",
+            "3. [Built Doc](docs/built.md)",
+            "4. [Evergreen Ref](docs/evergreen.md)",
+            "5. [Done Doc](docs/done.md)",
+          ].join("\n"),
+        "docs/open.md": frontmatter("DESIGN") + "\n# Open Doc\n",
+        "docs/ready.md": frontmatter("DECIDED") + "\n# Ready Doc\n",
+        "docs/built.md": frontmatter("BUILT") + "\n# Built Doc\n",
+        "docs/evergreen.md": frontmatter("CURRENT") + "\n# Evergreen Ref\n",
+        "docs/done.md": frontmatter("GRADUATED") + "\n# Done Doc\n",
+      },
+      1,
+      {
+        stages: {
+          SKETCH: "open",
+          DESIGN: "open",
+          DECIDED: "ready",
+          BUILT: "built",
+          CURRENT: "evergreen",
+          GRADUATED: "done",
+        },
+        roadmaps: ["roadmap.md"],
+      },
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+
+    // Zero counts are omitted from milestone headers.
+    expect(screen.queryByText("0 blocked")).not.toBeInTheDocument();
+    expect(screen.queryByText("0 open questions")).not.toBeInTheDocument();
+
+    // Done-role item is hidden by default behind Show done (1) and +1 done.
+    expect(screen.queryByText("Done Doc")).not.toBeInTheDocument();
+    expect(screen.getByText("+1 done")).toBeInTheDocument();
+
+    // Stage badges carry semantic tooltips explaining the role.
+    const openRow = document.querySelector(
+      '[data-roadmap-item="docs/open.md"]',
+    );
+    expect(
+      openRow?.querySelector('[title="DESIGN — needs decisions"]'),
+    ).toBeInTheDocument();
+    const readyRow = document.querySelector(
+      '[data-roadmap-item="docs/ready.md"]',
+    );
+    expect(
+      readyRow?.querySelector('[title="DECIDED — ready to build"]'),
+    ).toBeInTheDocument();
+    const builtRow = document.querySelector(
+      '[data-roadmap-item="docs/built.md"]',
+    );
+    expect(
+      builtRow?.querySelector('[title="BUILT — built, awaiting graduation"]'),
+    ).toBeInTheDocument();
+    const evergreenRow = document.querySelector(
+      '[data-roadmap-item="docs/evergreen.md"]',
+    );
+    expect(
+      evergreenRow?.querySelector('[title="CURRENT — evergreen reference"]'),
+    ).toBeInTheDocument();
+
+    // Filtering reveals matching done items even while Show done is off.
+    fireEvent.change(screen.getByLabelText("Filter Overview"), {
+      target: { value: "Done Doc" },
+    });
+    expect(screen.getByText("Done Doc")).toBeInTheDocument();
+
+    // Clear filter and click Show done (1) to reveal done items explicitly.
+    fireEvent.change(screen.getByLabelText("Filter Overview"), {
+      target: { value: "" },
+    });
+    expect(screen.queryByText("Done Doc")).not.toBeInTheDocument();
+
+    const showDoneBtn = screen.getByRole("button", { name: "Show done (1)" });
+    expect(showDoneBtn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(showDoneBtn);
+    expect(screen.getByText("Done Doc")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Hide done (1)" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const doneRow = document.querySelector(
+      '[data-roadmap-item="docs/done.md"]',
+    );
+    expect(
+      doneRow?.querySelector('[title="GRADUATED — done"]'),
+    ).toBeInTheDocument();
+  });
 });

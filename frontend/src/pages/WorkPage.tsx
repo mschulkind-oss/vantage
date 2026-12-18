@@ -21,6 +21,7 @@ import {
   type PlanningIndex,
   type RoadmapMilestone,
   type RoadmapStageCount,
+  type StageRole,
 } from "vantage-md/planning";
 import { AppLink } from "../components/AppLink";
 import { PlanningViewsHeader } from "../components/PlanningViewsHeader";
@@ -56,6 +57,42 @@ type OverviewView = "roadmap" | "stage";
 const stageCountLabel = (entry: RoadmapStageCount): string =>
   `${entry.stage ?? "Missing stage"} ${entry.count}`;
 
+const STAGE_ROLE_LABELS: Record<StageRole, string> = {
+  open: "needs decisions",
+  ready: "ready to build",
+  built: "built, awaiting graduation",
+  evergreen: "evergreen reference",
+  done: "done",
+};
+
+const stageBadgeClass = (role: StageRole | null | undefined): string => {
+  switch (role) {
+    case "open":
+      return "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/25";
+    case "ready":
+      return "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-950/50 dark:text-blue-300 dark:ring-blue-400/25";
+    case "built":
+      return "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-400/25";
+    case "evergreen":
+      return "bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-600/20 dark:bg-teal-950/50 dark:text-teal-300 dark:ring-teal-400/25";
+    case "done":
+      return "bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-500/15 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-500/25";
+    default:
+      return "border border-dashed border-slate-300 bg-transparent text-slate-500 dark:border-slate-600 dark:text-slate-400";
+  }
+};
+
+const stageTitle = (
+  stage: string | null,
+  role: StageRole | null | undefined,
+): string => {
+  if (stage === null) return "No saved stage";
+  if (role !== null && role !== undefined) {
+    return `${stage} — ${STAGE_ROLE_LABELS[role]}`;
+  }
+  return stage;
+};
+
 const quotedSectionFilter = (heading: string): string => {
   const text = `section:"${heading.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
   const parsed = parsePlanningFilter(text);
@@ -81,6 +118,7 @@ interface WorkPageUi {
   collapsedSections: ReadonlySet<string>;
   expandedSections: ReadonlySet<string>;
   expandedScopes: ReadonlySet<string>;
+  showDone: boolean;
   showMoreEvents: boolean;
 }
 
@@ -98,6 +136,7 @@ function initialWorkPageUi(repoKey: string | null): WorkPageUi {
     collapsedSections: new Set(),
     expandedSections: new Set(),
     expandedScopes: new Set(),
+    showDone: false,
     showMoreEvents: false,
   };
 }
@@ -498,12 +537,20 @@ export const WorkPage: React.FC = () => {
           {document.path}
         </p>
         <div className="mt-0.5 flex min-w-0 items-center gap-1 overflow-hidden text-[10px] leading-3">
-          <span
-            className="max-w-16 shrink-0 truncate rounded bg-slate-100 px-1 py-0.5 text-slate-600 dark:bg-slate-700 dark:text-slate-200"
-            title={document.stage ?? "No saved stage"}
-          >
-            {document.stage ?? "No stage"}
-          </span>
+          {(() => {
+            const cardRole =
+              document.stage === null
+                ? null
+                : (index?.config.stages?.[document.stage] ?? null);
+            return (
+              <span
+                className={`max-w-20 shrink-0 truncate rounded px-1 py-0.5 font-medium ${stageBadgeClass(cardRole)}`}
+                title={stageTitle(document.stage, cardRole)}
+              >
+                {document.stage ?? "No stage"}
+              </span>
+            );
+          })()}
           {document.questions.length > 0 && (
             <AppLink
               to={documentQuestionsUrl(document.path)}
@@ -556,10 +603,14 @@ export const WorkPage: React.FC = () => {
       <li
         key={`${item.target}:${item.fragment ?? ""}`}
         data-roadmap-item={item.target}
-        className={`rounded border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 ${role === "done" ? "opacity-60" : ""}`}
+        className={`rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 ${
+          role === "done"
+            ? "bg-slate-50/80 text-slate-600 dark:bg-slate-800/50 dark:text-slate-400"
+            : "bg-white dark:bg-slate-800"
+        }`}
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="text-slate-500 dark:text-slate-300">
+          <span className="tabular-nums text-slate-500 dark:text-slate-400">
             {position}.
           </span>
           <AppLink
@@ -571,7 +622,10 @@ export const WorkPage: React.FC = () => {
           <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
             {document.path}
           </span>
-          <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+          <span
+            className={`rounded px-1 py-0.5 text-[10px] font-medium ${stageBadgeClass(role)}`}
+            title={stageTitle(document.stage, role)}
+          >
             {document.stage ?? "No stage"}
           </span>
           {item.blockedCount > 0 && (
@@ -637,11 +691,20 @@ export const WorkPage: React.FC = () => {
                     <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
                       {sec.target}
                     </span>
-                    {sec.document.stage !== null && (
-                      <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-                        {sec.document.stage}
-                      </span>
-                    )}
+                    {sec.document.stage !== null &&
+                      (() => {
+                        const secRole =
+                          indexForFacts.config.stages?.[sec.document.stage] ??
+                          null;
+                        return (
+                          <span
+                            className={`rounded px-1 py-0.5 text-[10px] font-medium ${stageBadgeClass(secRole)}`}
+                            title={stageTitle(sec.document.stage, secRole)}
+                          >
+                            {sec.document.stage}
+                          </span>
+                        );
+                      })()}
                   </li>
                 ))}
               </ul>
@@ -666,18 +729,28 @@ export const WorkPage: React.FC = () => {
     const itemMatchesFilter = (item: RoadmapMilestone["items"][number]) =>
       matchedPaths.has(item.target) ||
       (item.secondaryLinks ?? []).some((s) => matchedPaths.has(s.target));
+    const isDoneItem = (item: RoadmapMilestone["items"][number]) =>
+      item.document.stage !== null &&
+      index.config.stages?.[item.document.stage] === "done";
     return (
       <div className="space-y-2" data-testid="roadmap-view">
         {board.sections.map((section) => {
           if (section.kind === "excluded" && section.items.length === 0) {
             return null;
           }
-          const items = section.items.filter(itemMatchesFilter);
-          if (filtering && items.length === 0) return null;
+          const matchingItems = section.items.filter(itemMatchesFilter);
+          if (filtering && matchingItems.length === 0) return null;
+          const hiddenDoneCount =
+            !filtering && !ui.showDone
+              ? matchingItems.filter(isDoneItem).length
+              : 0;
+          const items =
+            !filtering && !ui.showDone
+              ? matchingItems.filter((item) => !isDoneItem(item))
+              : matchingItems;
           const heading = section.heading;
           const sectionKey = String(section.line);
-          const defaultOpen =
-            section.kind === "active" && section.items.length > 0;
+          const defaultOpen = section.kind === "active" && items.length > 0;
           const collapsed = filtering
             ? false
             : defaultOpen
@@ -714,7 +787,7 @@ export const WorkPage: React.FC = () => {
               key={section.line}
               aria-label={`Milestone: ${heading ?? "Before the first heading"}`}
               className={`rounded-lg border p-2 ${
-                section.kind === "active" && section.items.length > 0
+                section.kind === "active" && items.length > 0
                   ? "border-slate-200 bg-slate-100/60 dark:border-slate-700 dark:bg-slate-800/40"
                   : "border-slate-200/80 bg-slate-50 dark:border-slate-700/80 dark:bg-slate-900/40"
               }`}
@@ -743,7 +816,7 @@ export const WorkPage: React.FC = () => {
                     >
                       <span>{collapsed ? "▸" : "▾"}</span>
                       <span>{heading ?? "Before the first heading"}</span>
-                      <span className="font-normal text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-normal tabular-nums text-xs text-slate-500 dark:text-slate-400">
                         ({items.length})
                       </span>
                     </button>
@@ -755,19 +828,34 @@ export const WorkPage: React.FC = () => {
                   {section.stageCounts.map((entry) => (
                     <span
                       key={entry.stage ?? ""}
-                      className="rounded bg-white px-1 py-0.5 dark:bg-slate-700"
+                      className={`rounded px-1 py-0.5 font-medium tabular-nums ${stageBadgeClass(entry.role)}`}
+                      title={stageTitle(entry.stage, entry.role)}
                     >
                       {stageCountLabel(entry)}
                     </span>
                   ))}
-                  {section.items.length > 0 && (
-                    <>
-                      <span>
-                        {section.openQuestionCount} open question
-                        {section.openQuestionCount === 1 ? "" : "s"}
-                      </span>
-                      <span>{section.blockedItemCount} blocked</span>
-                    </>
+                  {hiddenDoneCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateUi((current) => ({ ...current, showDone: true }))
+                      }
+                      className="rounded border border-slate-200 bg-white px-1 py-0.5 text-[10px] tabular-nums text-slate-500 hover:border-blue-400 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                      title="Show done-stage items in Overview"
+                    >
+                      +{hiddenDoneCount} done
+                    </button>
+                  )}
+                  {section.blockedItemCount > 0 && (
+                    <span className="rounded bg-amber-50 px-1 py-0.5 font-medium tabular-nums text-amber-800 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/25">
+                      {section.blockedItemCount} blocked
+                    </span>
+                  )}
+                  {heading === null && section.openQuestionCount > 0 && (
+                    <span className="tabular-nums">
+                      {section.openQuestionCount} open question
+                      {section.openQuestionCount === 1 ? "" : "s"}
+                    </span>
                   )}
                   {heading !== null && section.openQuestionCount > 0 && (
                     <AppLink
@@ -775,7 +863,7 @@ export const WorkPage: React.FC = () => {
                         path: questionsPagePath,
                         roadmap: roadmaps.length >= 2 ? board.roadmap : null,
                       })}
-                      className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                      className="font-medium tabular-nums text-blue-700 hover:underline dark:text-blue-400"
                     >
                       Answer {section.openQuestionCount} question
                       {section.openQuestionCount === 1 ? "" : "s"} →
@@ -807,9 +895,11 @@ export const WorkPage: React.FC = () => {
                 </p>
               )}
               {!collapsed &&
-                (section.items.length === 0 ? (
+                (items.length === 0 ? (
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    0 linked documents
+                    {hiddenDoneCount > 0
+                      ? `${hiddenDoneCount} done item${hiddenDoneCount === 1 ? "" : "s"} hidden`
+                      : "0 linked documents"}
                   </p>
                 ) : hasSubheadings ? (
                   <div className="mt-1 space-y-2">
@@ -1034,49 +1124,91 @@ export const WorkPage: React.FC = () => {
                     const visibleSections = roadmapBoard.sections.filter(
                       (s) => !(s.kind === "excluded" && s.items.length === 0),
                     );
+                    const doneTotal = visibleSections.reduce(
+                      (sum, s) =>
+                        sum +
+                        s.items.filter(
+                          (item) =>
+                            item.document.stage !== null &&
+                            index?.config.stages?.[item.document.stage] ===
+                              "done",
+                        ).length,
+                      0,
+                    );
                     if (visibleSections.length === 0) return null;
                     const allExpanded = visibleSections.every((s) => {
                       const key = String(s.line);
-                      const def = s.kind === "active" && s.items.length > 0;
+                      const visibleCount = ui.showDone
+                        ? s.items.length
+                        : s.items.filter(
+                            (item) =>
+                              item.document.stage === null ||
+                              index?.config.stages?.[item.document.stage] !==
+                                "done",
+                          ).length;
+                      const def = s.kind === "active" && visibleCount > 0;
                       return def
                         ? !ui.collapsedSections.has(key)
                         : ui.expandedSections.has(key);
                     });
                     return (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateUi((current) => {
-                            const keys = visibleSections.map((s) =>
-                              String(s.line),
-                            );
-                            if (allExpanded) {
+                      <>
+                        {doneTotal > 0 && (
+                          <button
+                            type="button"
+                            aria-pressed={ui.showDone}
+                            onClick={() =>
+                              updateUi((current) => ({
+                                ...current,
+                                showDone: !current.showDone,
+                              }))
+                            }
+                            className={`rounded-md border px-2 py-1.5 font-medium tabular-nums ${
+                              ui.showDone
+                                ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-300"
+                                : "border-slate-300 bg-white text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                            }`}
+                          >
+                            {ui.showDone
+                              ? `Hide done (${doneTotal})`
+                              : `Show done (${doneTotal})`}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateUi((current) => {
+                              const keys = visibleSections.map((s) =>
+                                String(s.line),
+                              );
+                              if (allExpanded) {
+                                return {
+                                  ...current,
+                                  collapsedSections: new Set(keys),
+                                  expandedSections: new Set(),
+                                  expandedScopes: new Set(),
+                                };
+                              }
                               return {
                                 ...current,
-                                collapsedSections: new Set(keys),
-                                expandedSections: new Set(),
-                                expandedScopes: new Set(),
+                                collapsedSections: new Set(),
+                                expandedSections: new Set(keys),
+                                expandedScopes: new Set(keys),
                               };
-                            }
-                            return {
-                              ...current,
-                              collapsedSections: new Set(),
-                              expandedSections: new Set(keys),
-                              expandedScopes: new Set(keys),
-                            };
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
-                      >
-                        {allExpanded ? (
-                          <ChevronsDownUp size={14} aria-hidden="true" />
-                        ) : (
-                          <ChevronsUpDown size={14} aria-hidden="true" />
-                        )}
-                        <span>
-                          {allExpanded ? "Collapse all" : "Expand all"}
-                        </span>
-                      </button>
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          {allExpanded ? (
+                            <ChevronsDownUp size={14} aria-hidden="true" />
+                          ) : (
+                            <ChevronsUpDown size={14} aria-hidden="true" />
+                          )}
+                          <span>
+                            {allExpanded ? "Collapse all" : "Expand all"}
+                          </span>
+                        </button>
+                      </>
                     );
                   }
                   if (view === "stage") {
