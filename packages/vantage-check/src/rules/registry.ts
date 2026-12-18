@@ -304,6 +304,12 @@ export const RULES: readonly RuleMeta[] = [
     default: "warning",
   },
   {
+    id: "planning/open-with-answer",
+    summary:
+      "An open (💬) or blocked (🔒) question whose `**Answer:**` block already holds a non-placeholder ruling",
+    default: "warning",
+  },
+  {
     id: "planning/question-length",
     summary: `A question whose text, leaning and Answer aside, runs past \`max-words\` (${QUESTION_WORDS_DEFAULT}); off by default`,
     default: "off",

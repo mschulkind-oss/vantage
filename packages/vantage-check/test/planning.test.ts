@@ -67,7 +67,7 @@ async function messages(cwd: string, ...args: string[]): Promise<string[]> {
 }
 
 describe("the registry", () => {
-  it("registers the eight rules with their defaults", () => {
+  it("registers the nine rules with their defaults", () => {
     expect(PLANNING_RULES.map((id) => [id, ruleMeta(id)?.default])).toEqual([
       ["planning/stage-vocabulary", "error"],
       ["planning/depends-on-missing", "error"],
@@ -77,8 +77,9 @@ describe("the registry", () => {
       ["planning/question-length", "off"],
       ["planning/actions-value", "warning"],
       ["planning/empty-milestone", "warning"],
+      ["planning/open-with-answer", "warning"],
     ]);
-    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(8);
+    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(9);
   });
 
   // This repository's own .vantage.toml turns `planning/unrouted` up to a
@@ -1394,5 +1395,143 @@ describe("planning/empty-milestone", () => {
       "roadmap.md": "# Roadmap\n\n## Empty\n",
     });
     expect(await planning(root, "roadmap.md")).toEqual([]);
+  });
+});
+
+describe("planning/open-with-answer", () => {
+  it("flags an open question whose Answer blockquote or paragraph has a ruling", async () => {
+    const root = repo({
+      ".vantage.toml": STAGES_TOML,
+      "design.md": doc(
+        "stage: DESIGN",
+        [
+          "1. <!-- vantage: question id=OQ-PX1 -->",
+          "   💬 **OQ-PX1: Which scope?**",
+          "",
+          "   > **Answer:** Use per-token scope.",
+          "",
+          "2. <!-- vantage: question id=OQ-PX2 -->",
+          "   💬 **OQ-PX2: Which header?**",
+          "",
+          "   **Answer:**",
+          "",
+          "   > X-Proxy-Scope.",
+          "",
+          "3. <!-- vantage: question id=OQ-PX3 -->",
+          "   💬 **OQ-PX3: Inline paragraph answer?**",
+          "",
+          "   **Answer:** Option A.",
+        ].join("\n"),
+      ),
+    });
+    const { payload } = await check(root, "design.md");
+    const hits = payload.findings.filter(
+      (f) => f.rule === "planning/open-with-answer",
+    );
+    expect(hits.map((f) => `${f.file}:${f.line} ${f.severity}`)).toEqual([
+      "design.md:10 warning",
+      "design.md:15 warning",
+      "design.md:22 warning",
+    ]);
+    expect(hits[0]?.message).toContain("OQ-PX1");
+    expect(hits[0]?.message).toContain("Decision Ledger");
+  });
+
+  it("flags a blocked question with a populated Answer", async () => {
+    const root = repo({
+      ".vantage.toml": STAGES_TOML,
+      "design.md": doc(
+        "stage: DESIGN",
+        [
+          "1. <!-- vantage: question id=OQ-B1 blocked-on=other.md#OQ-1 -->",
+          "   🔒 **OQ-B1: Blocked but answered?**",
+          "",
+          "   > **Answer:** Decided anyway: Option B.",
+        ].join("\n"),
+      ),
+      "other.md": doc(
+        "stage: DESIGN",
+        "1. <!-- vantage: question id=OQ-1 -->\n   💬 **OQ-1: Blocker?**\n",
+      ),
+    });
+    const hits = (await check(root, "design.md")).payload.findings.filter(
+      (f) => f.rule === "planning/open-with-answer",
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.message).toContain("🔒 (blocked)");
+  });
+
+  it("stays quiet on empty placeholders, answered (✅) questions, and done-role documents", async () => {
+    const root = repo({
+      ".vantage.toml": STAGES_TOML,
+      "design.md": doc(
+        "stage: DESIGN",
+        [
+          "1. <!-- vantage: question id=OQ-1 -->",
+          "   💬 **OQ-1: Template placeholder?**",
+          "",
+          "   > **Answer:** _(empty — fill in when decided)_",
+          "",
+          "2. <!-- vantage: question id=OQ-2 -->",
+          "   💬 **OQ-2: Bare TBD?**",
+          "",
+          "   **Answer:** _TBD_",
+          "",
+          "3. <!-- vantage: question id=OQ-3 -->",
+          "   💬 **OQ-3: Empty Answer?**",
+          "",
+          "   **Answer:**",
+          "",
+          "4. <!-- vantage: question id=OQ-4 -->",
+          "   ✅ **OQ-4: Already flipped to answered?**",
+          "",
+          "   > **Answer:** Option C.",
+        ].join("\n"),
+      ),
+      "retired.md": doc(
+        "stage: RETIRED",
+        [
+          "1. <!-- vantage: question id=OQ-9 -->",
+          "   💬 **OQ-9: In a retired doc?**",
+          "",
+          "   **Answer:** Already done.",
+        ].join("\n"),
+      ),
+    });
+    const hits = (
+      await check(root, "design.md", "retired.md")
+    ).payload.findings.filter((f) => f.rule === "planning/open-with-answer");
+    expect(hits).toEqual([]);
+  });
+
+  it("can be switched off or promoted to error in .vantage.toml", async () => {
+    const body = doc(
+      "stage: DESIGN",
+      [
+        "1. <!-- vantage: question id=OQ-1 -->",
+        "   💬 **OQ-1: Answered?**",
+        "",
+        "   **Answer:** Yes.",
+      ].join("\n"),
+    );
+    const offRoot = repo({
+      ".vantage.toml": `${STAGES_TOML}\n[check.rules]\n"planning/open-with-answer" = "off"\n`,
+      "design.md": body,
+    });
+    expect(
+      (await check(offRoot, "design.md")).payload.findings.filter(
+        (f) => f.rule === "planning/open-with-answer",
+      ),
+    ).toEqual([]);
+
+    const errRoot = repo({
+      ".vantage.toml": `${STAGES_TOML}\n[check.rules]\n"planning/open-with-answer" = "error"\n`,
+      "design.md": body,
+    });
+    const hits = (await check(errRoot, "design.md")).payload.findings.filter(
+      (f) => f.rule === "planning/open-with-answer",
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.severity).toBe("error");
   });
 });

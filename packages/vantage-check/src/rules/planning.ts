@@ -38,6 +38,7 @@ import { repositoryRoot } from "../core/projectRoot.js";
 import type { Settings } from "../core/settings.js";
 import { questionName } from "../core/text.js";
 import type { EnvironmentFailure, Finding } from "../core/types.js";
+import { findPopulatedAnswer } from "./openWithAnswer.js";
 import { questionWords } from "./questionLength.js";
 
 /**
@@ -81,6 +82,7 @@ export const PLANNING_RULES = [
   "planning/question-length",
   "planning/actions-value",
   "planning/empty-milestone",
+  "planning/open-with-answer",
 ] as const;
 
 type PlanningRule = (typeof PLANNING_RULES)[number];
@@ -285,6 +287,7 @@ class PlanningPass {
       this.actionsValue(doc, report);
       this.stageDisagrees(doc, sections, report);
       this.blockedOnDisagrees(index, doc, report);
+      this.openWithAnswer(doc, rel, report);
       this.questionLength(doc, rel, report);
       this.emptyMilestones(doc, rel, report);
       for (const ref of sections.unrouted ?? []) {
@@ -366,7 +369,8 @@ class PlanningPass {
       (staged && directives && enabled("planning/stage-disagrees")) ||
       (directives && enabled("planning/blocked-on-disagrees")) ||
       (directives && enabled("planning/unrouted")) ||
-      (directives && enabled("planning/question-length"))
+      (directives && enabled("planning/question-length")) ||
+      (directives && enabled("planning/open-with-answer"))
     );
   }
 
@@ -530,6 +534,43 @@ class PlanningPass {
       doc.stageLine ?? 1,
       `Stage \`${doc.stage}\` says this document is ${role === "built" ? "built" : "decided"}, but ${open.length} question${one ? " is" : "s are"} still open${ids.length > 0 ? ` (${ids.join(", ")})` : ""}. Have ${one ? "it" : "them"} ruled, or set a stage that is still open.`,
     );
+  }
+
+  /**
+   * An open (💬) or blocked (🔒) question whose `**Answer:**` block already
+   * holds a non-placeholder ruling (`rules/openWithAnswer.ts`): usually an
+   * agent filled in the answer without flipping the marker to ✅ or compacting
+   * the question into the Decision Ledger.
+   */
+  private openWithAnswer(
+    doc: PlanningDocument,
+    rel: string,
+    report: Report,
+  ): void {
+    const rule = "planning/open-with-answer";
+    if (!this.settings.enabled(rule) || this.isDone(doc)) return;
+    const unresolved = doc.questions.filter((q) => q.state !== "answered");
+    if (unresolved.length === 0) return;
+    const text = this.texts.get(join(this.base, rel));
+    if (text === undefined || text === null || !/answer\s*:/i.test(text)) {
+      return;
+    }
+    const { body, bodyLineOffset } = parseFrontmatter(text);
+    const root = parseMarkdown(body);
+    for (const question of unresolved) {
+      const answerLine = findPopulatedAnswer(root, question, bodyLineOffset);
+      if (answerLine === null) continue;
+      const name = questionName(question.id, question.title);
+      const marker =
+        question.state === "blocked"
+          ? `${VANTAGE_OQ_STATUS.blocked} (blocked)`
+          : `${VANTAGE_OQ_STATUS.open} (open)`;
+      report(
+        rule,
+        answerLine,
+        `Question ${name} is still marked ${marker}, but its \`**Answer:**\` block already has a ruling. Flip the marker to ${VANTAGE_OQ_STATUS.settled} (answered) if it is waiting to be compacted, or resolve it completely: record the ruling in the Decision Ledger, remove the open question item and its \`<!-- vantage: question -->\` directive, and update any frontmatter open-question list.`,
+      );
+    }
   }
 
   /**

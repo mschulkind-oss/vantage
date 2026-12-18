@@ -40,7 +40,7 @@ import { LEANING_MARKER } from "../../../vantage-md/src/planning/leaning.js";
 export const QUESTION_WORDS_DEFAULT = 120;
 
 /** The convention's `**Answer:**`, read the same way. */
-const ANSWER = /^\s*answer\s*:/i;
+export const ANSWER = /^\s*answer\s*:/i;
 
 /** The node types a question's unit can be (`PlanningQuestion.unitLine`). */
 const UNIT_TYPES = new Set<string>([
@@ -68,7 +68,7 @@ const PHRASING = new Set<string>([
  * a question's title: inline text and code as written, a link by its label and
  * not its target, and nothing for a comment, an image or a definition.
  */
-function textOf(node: Nodes): string {
+export function textOf(node: Nodes): string {
   switch (node.type) {
     case "text":
     case "inlineCode":
@@ -99,7 +99,7 @@ function textOf(node: Nodes): string {
  * lines is a unit of one node, and otherwise the unit is the run of siblings
  * from the one starting on the first line to the one ending on the last.
  */
-function unitBlocks(
+export function unitBlocks(
   root: Root,
   question: Pick<PlanningQuestion, "unitLine" | "unitEndLine">,
   bodyLineOffset: number,
