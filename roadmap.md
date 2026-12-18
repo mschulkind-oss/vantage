@@ -10,11 +10,11 @@ The order is the one thing this file holds that no other document can. Each entr
 
 Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps, then settle the semantic-token vocabulary.
 
-1. [A semantic-token vocabulary](docs/reference/color-themes.md#why-its-this-way), before any component moves, because every PR after the first is a mapping onto its names.
+1. [A semantic-token vocabulary](docs/design/semantic-color-tokens.md), before any component moves, because every PR after the first is a mapping onto its names.
 
-   [`OQ-CT1`](docs/reference/color-themes.md#why-its-this-way) rules semantic tokens in as the layer above the color ramps — `--surface`, `--text-muted`, each defined over a ramp step — as a series of its own, one area of the app per PR so each diff stays reviewable.
+   [`OQ-CT1`](docs/reference/color-themes.md#why-its-this-way) rules semantic tokens in as the layer above the color ramps — `--vantage-surface`, `--vantage-text-muted`, each defined over a ramp step — as a series of its own, one area of the app per PR so each diff stays reviewable.
 
-   **The vocabulary is the work; the migration only follows from it.** 1,368 color utility classes and 193 distinct light/dark pairings have to land on token names, and every PR after the first is a mapping onto whatever those names turned out to be — so a name that moves halfway through costs every area already converted. What is ready here is therefore the design note: it has to settle the names, and how much the built-in look may shift as pairings collapse onto fewer tokens. Nothing in the app is implementable until it exists.
+   **The vocabulary is the work; the migration only follows from it.** 2,477 color utility occurrences and 197 distinct light/dark pairings have to land on token names, and every PR after the first is a mapping onto whatever those names turned out to be — so a name that moves halfway through costs every area already converted. Nothing in the app migrates until its names and shift bounds are settled.
 
    Themes written against today's contract keep working through the migration, because a token is defined in terms of the ramps rather than instead of them ([`color-themes.md`](docs/reference/color-themes.md#why-its-this-way)).
 
