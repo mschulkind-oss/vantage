@@ -1,9 +1,9 @@
 ---
 title: "Semantic color tokens — one named layer above the color ramps"
 date: 2026-12-18
-status: in-review
-stage: DESIGN
-next: "Rule OQ-ST1 and OQ-ST2 — PR 0 (token stylesheet and contrast guard) waits on them"
+status: accepted
+stage: DECIDED
+next: "Land PR 0 (foundation tokens + dual-scanner contrast guard), then migrate PRs 1–8 with before/after visual review"
 tags: [frontend, theming, design-system, contrast]
 summary: "Defines a 50-token semantic CSS vocabulary layered over Vantage's existing Tailwind color ramps, inventories all 2,477 current utility occurrences and 197 light/dark pairings, bounds built-in Slate look shifts, and sequences migration across nine PRs."
 vantage:
@@ -12,7 +12,7 @@ vantage:
 
 # Semantic color tokens — one named layer above the color ramps
 
-**Status:** 2026-12-18. Nothing built. Inventory verified against `4d93f05f`.
+**Status:** 2026-12-18. Design accepted ([`OQ-ST1`](#OQ-ST1) = A, [`OQ-ST2`](#OQ-ST2) = A). Nothing built yet. Inventory verified against `4d93f05f`.
 
 > **In short.** Components should name *what a color means* (`bg-surface-chrome`,
 > `text-muted`, `border-default`) rather than repeating light and dark Tailwind
@@ -40,7 +40,7 @@ coexist, and a policy-bounded shift on minority drifting pairings under Slate.
 **Start at [§3](#3-the-semantic-token-vocabulary)** — the 50-token vocabulary.
 The shift bounds, contrast guard, and PR sequence fall out of it.
 
-**Needs your ruling:** [OQ-ST1](#OQ-ST1), [OQ-ST2](#OQ-ST2).
+**Settled rulings:** [OQ-ST1](#decision-ledger) (A — bounded collapse to the right number of roles, verified via before/after visual review and iteration), [OQ-ST2](#decision-ledger) (A — public two-tier contract giving themes full freedom to override semantic tokens).
 
 **Reads with:** [`color-themes.md`](../reference/color-themes.md) (standing ramp
 contract and prior color-theme rulings),
@@ -55,10 +55,9 @@ contract and prior color-theme rulings),
 Standing ruling [`OQ-CT1`](../reference/color-themes.md#why-its-this-way) sets
 the direction: semantic tokens sit *above* the existing color ramps, never
 instead of them, and components migrate one area of the app per PR after the
-vocabulary is settled. The vocabulary, Tailwind v4 wiring, shift bounds, and
-migration sequence below are the **designer's proposal** under that ruling; the
-owner may overturn any choice here, and two policy calls remain open for owner
-ruling in [Open Questions](#open-questions) ([OQ-ST1](#OQ-ST1), [OQ-ST2](#OQ-ST2)).
+vocabulary is settled. Both remaining policy questions
+([OQ-ST1](#decision-ledger) and [OQ-ST2](#decision-ledger)) are now ruled by the
+owner in the [Decision Ledger](#decision-ledger).
 
 ### Defined terms
 
@@ -796,84 +795,11 @@ live in [`color-themes.md` §Why it's this way](../reference/color-themes.md#why
 | D3 | **Designer proposal:** Floor light `--vantage-warning-ink` at `amber-700` (4.59:1) and `--vantage-success-ink` at `green-700` (4.51:1), default dark `--vantage-accent-ink-strong` to `blue-400` (matching 27 existing sites), and reuse `--vantage-<h>-ink` for `border-<h>-strong`/`ring-<h>-strong` | 2026-12-18 | [§3.4](#34-semantic-hues-31-tokens-across-5-hues) | — |
 | D4 | **Designer proposal:** Exclude `packages/vantage-md/src/` from host `@theme inline` utilities to keep npm consumers self-contained; normalize its 32 `gray`/`yellow` utilities onto same-step `slate`/`amber` | 2026-12-18 | [§5.3](#53-the-packagesvantage-md-package-boundary) | — |
 | D5 | **Designer proposal:** Land a dual-scanner contrast bridge in PR 0 (all 50 tokens resolving + 45 named foreground/background role pairs in `SEMANTIC_TEXT_PAIRS` with composited wash backdrops) before migrating any component, followed by 7 area PRs covering all 51 `frontend/src/` files and 1 cleanup/guard PR | 2026-12-18 | [§5.2](#52-the-dual-scanner-bridge-during-migration), [§6](#6-pr-by-pr-migration-sequence) | — |
+| OQ-ST1 | **Owner ruling (Option A — bounded collapse with before/after visual review):** Collapse to the semantic roles we actually need (50 tokens) and no more; judge whether any Slate look shift matters by showing before/after comparisons in both light and dark modes during migration and iterating where needed. | 2026-12-18 | [§4](#4-bounding-built-in-look-shifts), [§6](#6-pr-by-pr-migration-sequence) | — |
+| OQ-ST2 | **Owner ruling (Option A — public two-tier contract):** Do not artificially limit what themes can override — keep ramp themes working unchanged and allow themes to override `--vantage-*` semantic tokens directly (documented in `userguide/guides/themes.md` in PR 8 once all migrated files have exercised the names). | 2026-12-18 | [§3.5](#35-tailwind-v4-wiring-and-layering), [§6](#6-pr-by-pr-migration-sequence) | — |
 
 ---
 
 ## Open Questions
 
-1. 💬 **OQ-ST1: How much may the built-in Slate look shift when drifting pairings collapse onto semantic tokens?**
-
-   A reader on the default Slate look updates Vantage after components move from
-   197 light/dark pairings onto named tokens. The 16 core pairings cover 740 of
-   1,151 paired sites (64.3%), while the remaining tail mixes off-diagonal
-   neutral hybrids, 37 stray minor-family utilities (`gray`/`yellow`/`emerald`/`violet`),
-   and six dark wash depths (`900/20`..`950/60`). Keeping every pairing exact
-   needs ~90+ tokens; collapsing onto 50 tokens keeps all 16 core pairings exact
-   and snaps opaque same-family pairings ≤1 step in one mode, normalizes minor
-   families at the same step, and shifts 13 deep dark washes (`950/50`–`950/60`)
-   by 1 step and 20–30 pp to unify on `900/30`.
-
-   - **A — Bounded collapse with unified `900/30` dark washes (50 tokens).** Top
-     16 pairings stay exact; same-family opaque snaps ≤1 step in one mode (never
-     below 3:1); minor families normalize at the same step; scrims ±10 pp; the
-     13 `950/50`–`950/60` washes unify on `900/30` with before/after Slate
-     screenshots.
-   - **B — Strict zero-shift on Slate (~90+ tokens).** Every existing pairing
-     gets its own token so Slate never shifts by a shade, opacity, or family.
-   - **C — Bounded collapse without the dark-wash exception (55 tokens).** Same
-     as **A**, plus five `--vantage-<h>-wash-deep` tokens (`50 / 950/50`) so the
-     13 deep dark washes also stay within ±10 pp.
-
-   <!-- vantage: question id=OQ-ST1 leaning="A (Bounded collapse with unified 900/30 dark washes) — keeps 64.3% of paired sites exact and caps the vocabulary at 50 tokens while reviewing the 13 deep dark-wash sites via screenshots." -->
-
-   _Leaning:_ A (Bounded collapse with unified `900/30` dark washes) — keeps
-   64.3% of paired sites exact and caps the vocabulary at 50 tokens while
-   reviewing the 13 deep dark-wash sites via screenshots.
-
-   **Answer:**
-   > _(empty — fill in when decided)_
-
-2. 💬 **OQ-ST2: Should themes be allowed to override semantic tokens directly, or stay limited to the color ramps?**
-
-   A theme author writes a custom stylesheet — or maintains Lila, which today
-   inverts dark `slate-800` and `slate-900` to recess its sidebar below content,
-   or Catppuccin, Gruvbox, Solarized, and Tokyo Night, which overload
-   `--color-white` for both light page canvas and button ink. Because semantic
-   tokens default to `var(--color-*)`, existing ramp-only themes keep recoloring
-   surfaces, borders, and body text unchanged either way — with one shared
-   change on solid accent/danger buttons under **both** options: because
-   `--vantage-text-on-accent` uses literal `#ffffff` rather than
-   `var(--color-white)` ([§3.2](#32-neutral-text-6-tokens)), migrated light-mode
-   solid buttons in those four `--color-white`-tinting built-ins shift from
-   their tinted light base (`#eff1f5`, `#f9f5d7`, `#fdf6e3`, `#e1e2e7`) to pure
-   `#ffffff` (raising contrast; dark mode is already `#ffffff`). The policy
-   choice is whether `--vantage-*` role names become a documented public
-   override hook.
-
-   - **A — Public two-tier contract (ramps supported, semantic overrides optional).**
-     Themes may override individual `--vantage-*` tokens directly: Lila can
-     restore monotonic dark `slate-800`/`slate-900` by setting
-     `--vantage-surface` and `--vantage-surface-chrome`; the four light-tinted
-     built-ins can stop overloading `--color-white` by setting
-     `--vantage-surface` and `--vantage-surface-chrome` to their light base
-     (and any theme that wants tinted accent-button ink can explicitly override
-     `--vantage-text-on-accent`). Cost: semantic token names freeze once
-     documented in PR 8 after migration proves them.
-   - **B — Internal-only semantic tokens.** Themes stay limited to ramps, tones,
-     code, and scrollbars so token names stay free to refactor. Lila's inverted
-     dark `slate-800`/`slate-900` workaround stays permanent; the four
-     light-tinted built-ins must keep overloading `--color-white` in `:root` to
-     tint `--vantage-surface`/`--vantage-surface-chrome` (and resetting
-     `--color-white: #ffffff` in `:root.dark` for unmigrated `text-white` sites
-     such as `packages/vantage-md`); and migrated light-mode solid accent/danger
-     buttons still shift to literal `#ffffff` (`--vantage-text-on-accent`) with
-     no theme override to re-tint them.
-
-   <!-- vantage: question id=OQ-ST2 leaning="A (Public two-tier contract) — resolves real ramp collisions in Lila and four built-ins while delaying public documentation until migration proves the names." -->
-
-   _Leaning:_ A (Public two-tier contract) — resolves real ramp collisions in
-   Lila and four built-ins while delaying public documentation until migration
-   proves the names.
-
-   **Answer:**
-   > _(empty — fill in when decided)_
+None. All policy questions are ruled in the [Decision Ledger](#decision-ledger).
