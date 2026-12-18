@@ -17,5 +17,10 @@ design = "work-then-judge@v1"
 [gate]
 checks_dir = "tools/gate/checks"
 
+[push]
+what = "after-land"
+remote = "origin"
+ref = "main"
+
 [sync]
 roadmaps = ["roadmap.md"]
