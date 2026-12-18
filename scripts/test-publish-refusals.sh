@@ -1,12 +1,12 @@
 #!/bin/sh
-# Tests that .github/workflows/publish.yml's two tag-refusal messages tell the
+# Tests that .github/workflows/release.yml's two tag-refusal messages tell the
 # maintainer to delete the tag and cut the next patch version with `just release`,
 # never to re-cut the same version (defect 13).
 
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-workflow=${1:-"$here/../.github/workflows/publish.yml"}
+workflow=${1:-"$here/../.github/workflows/release.yml"}
 
 if [ ! -f "$workflow" ]; then
     echo "FAIL: workflow not found: $workflow" >&2

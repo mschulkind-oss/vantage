@@ -1,0 +1,205 @@
+# This workflow is dispatched only from main. Its trusted source validates the
+# frozen SHA before any target code runs, prepares the tag-only frontend bundle
+# in a read-only job, and only the final job creates the immutable tag and
+# dispatches release.yml.
+name: Release request
+run-name: Release request v${{ inputs.version }} @ ${{ inputs.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Unreserved release version (X.Y.Z or X.Y.Z-pre; do not include v)"
+        required: true
+        type: string
+      sha:
+        description: "Exact full commit SHA to release; never replaced with latest main"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-request-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  eligibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install mise
+        uses: jdx/mise-action@v5
+
+      - name: Validate trusted source, immutable input, main ancestry, and exact CI
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          WORKFLOW_SHA: ${{ github.sha }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" != branch ] || [ "$GITHUB_REF_NAME" != main ]; then
+            echo "::error::release-request.yml must be dispatched from main."
+            exit 1
+          fi
+          if ! printf '%s\n' "$RELEASE_VERSION" | awk '/^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ { ok=1 } END { exit !ok }'; then
+            echo "::error::invalid release version '$RELEASE_VERSION' (want X.Y.Z or X.Y.Z-pre)."
+            exit 1
+          fi
+          if ! printf '%s\n' "$RELEASE_SHA" | awk '/^[0-9a-f]{40}$/ { ok=1 } END { exit !ok }'; then
+            echo "::error::release requires a full 40-hex commit SHA (got '$RELEASE_SHA')."
+            exit 1
+          fi
+          if ! git cat-file -e "$RELEASE_SHA^{commit}" 2>/dev/null; then
+            echo "::error::commit $RELEASE_SHA does not exist in this repository."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" HEAD; then
+            echo "::error::commit $RELEASE_SHA is not an ancestor of main."
+            exit 1
+          fi
+          refs=$(git ls-remote origin "refs/tags/v${RELEASE_VERSION}" "refs/tags/v${RELEASE_VERSION}^{}")
+          if [ -n "$refs" ]; then
+            git fetch --no-tags origin "refs/tags/v${RELEASE_VERSION}:refs/tags/v${RELEASE_VERSION}"
+            tag_parent=$(git rev-parse "refs/tags/v${RELEASE_VERSION}^" 2>/dev/null || true)
+            if [ "$tag_parent" != "$RELEASE_SHA" ] || gh release view "v${RELEASE_VERSION}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "::error::tag v${RELEASE_VERSION} already exists and cannot be resumed for $RELEASE_SHA."
+              exit 1
+            fi
+            echo "Resuming tag-only release v${RELEASE_VERSION} whose parent is $RELEASE_SHA."
+          fi
+          go run ./tools/release-gate \
+            --repo "$GITHUB_REPOSITORY" \
+            --sha "$RELEASE_SHA" \
+            --dispatch-on-missing \
+            --timeout 60m \
+            --poll-interval 15s
+
+  prepare-target:
+    needs: eligibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+          path: target
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate CHANGELOG.md section for target
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          sh target/scripts/changelog-section.sh "$RELEASE_VERSION" >/dev/null
+
+      - name: Install mise
+        uses: jdx/mise-action@v5
+        with:
+          working_directory: target
+
+      - name: Build tag-only frontend bundle
+        env:
+          VANTAGE_RELEASE: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          cd target
+          npm ci
+          just web-sync
+          test -f web/dist/index.html
+
+      - name: Upload tag-only frontend bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: target/web/dist
+          include-hidden-files: true
+          if-no-files-found: error
+
+  tag-and-release:
+    needs: [eligibility, prepare-target]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Download tag-only frontend bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: web/dist
+
+      - name: Install mise
+        uses: jdx/mise-action@v5
+
+      - name: Re-verify exact-commit CI and create immutable tag
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          go run ./tools/release-gate \
+            --repo "$GITHUB_REPOSITORY" \
+            --sha "$RELEASE_SHA" \
+            --timeout 5m \
+            --poll-interval 15s >/dev/null
+
+          refs=$(git ls-remote origin "refs/tags/v${RELEASE_VERSION}" "refs/tags/v${RELEASE_VERSION}^{}")
+          if [ -z "$refs" ]; then
+            idx=$(mktemp)
+            trap 'rm -f "$idx"' EXIT
+            GIT_INDEX_FILE="$idx" git read-tree "$RELEASE_SHA"
+            GIT_INDEX_FILE="$idx" git add --force web/dist
+            tree=$(GIT_INDEX_FILE="$idx" git write-tree)
+            tag_commit=$(
+              GIT_AUTHOR_NAME="vantage release bot" \
+              GIT_AUTHOR_EMAIL="noreply@github.com" \
+              GIT_COMMITTER_NAME="vantage release bot" \
+              GIT_COMMITTER_EMAIL="noreply@github.com" \
+              git commit-tree "$tree" -p "$RELEASE_SHA" -m "build(release): bundle frontend for v${RELEASE_VERSION}"
+            )
+            git tag "v${RELEASE_VERSION}" "$tag_commit"
+            git push origin "refs/tags/v${RELEASE_VERSION}"
+          else
+            git fetch --no-tags origin "refs/tags/v${RELEASE_VERSION}:refs/tags/v${RELEASE_VERSION}"
+            tag_parent=$(git rev-parse "refs/tags/v${RELEASE_VERSION}^" 2>/dev/null || true)
+            if [ "$tag_parent" != "$RELEASE_SHA" ]; then
+              echo "::error::existing tag v${RELEASE_VERSION} parent ($tag_parent) does not match $RELEASE_SHA."
+              exit 1
+            fi
+            tag_commit=$(git rev-parse "refs/tags/v${RELEASE_VERSION}^{commit}")
+          fi
+
+          gh workflow run release.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref main \
+            -f mode=publish \
+            -f "version=${RELEASE_VERSION}" \
+            -f "sha=${RELEASE_SHA}" \
+            -f "tag_sha=${tag_commit}" \
+            -f "request_run_id=${GITHUB_RUN_ID}"

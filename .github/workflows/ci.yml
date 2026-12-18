@@ -1,10 +1,21 @@
 name: CI
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && format('CI release {0}', inputs.sha) || github.workflow }}
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Exact commit SHA to verify for release"
+        required: false
+        type: string
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && format('CI-release-{0}', inputs.sha) || format('CI-{0}-{1}', github.workflow, github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
@@ -15,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
           fetch-depth: 0
       - name: TruffleHog secret scan
         uses: trufflesecurity/trufflehog@main
@@ -32,6 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
           fetch-depth: 0 # the range below has to be reachable
 
       - name: Check commit messages
@@ -40,8 +53,8 @@ jobs:
           # what that push added — `before` is all-zeros for a new branch and
           # unreachable after a force-push, so fall back to the tip alone
           # rather than failing the job on a range git cannot read.
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.sha != '' && format('{0}~1', inputs.sha) || github.event.before) }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || (github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || github.sha) }}
         run: |
           if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             exec scripts/check-commit-messages.sh "$BASE..$HEAD"
@@ -58,6 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
           fetch-depth: 0 # buildinfo reads vcs metadata
 
       - name: Install mise
@@ -96,6 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
           fetch-depth: 0 # the release tags name the previous release
       - name: Install mise
         uses: jdx/mise-action@v5
@@ -114,6 +129,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
           fetch-depth: 0 # buildinfo reads vcs metadata
       - name: Install mise
         uses: jdx/mise-action@v5

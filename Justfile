@@ -87,20 +87,21 @@ deploy: build cli
 
 # Format the code (Go + all three npm packages). No tests — run before committing.
 format: _deps-match
-    gofmt -w cmd internal web
+    gofmt -w cmd internal web tools
     npm run format --workspaces
 
 # Format, then lint, type-check, and test. The full local gate.
 check: format
-    go vet ./cmd/... ./internal/... ./web/...
-    staticcheck ./cmd/... ./internal/... ./web/...
-    go test ./cmd/... ./internal/... ./web/...
+    go vet ./cmd/... ./internal/... ./web/... ./tools/...
+    staticcheck ./cmd/... ./internal/... ./web/... ./tools/...
+    go test ./cmd/... ./internal/... ./web/... ./tools/...
     npm run lint -w vantage-md && npm run typecheck -w vantage-md
     just _published-package
     npm run lint -w vantage-check && npm run typecheck -w vantage-check && npm run test -w vantage-check
     npm run lint -w frontend && npx tsc --build frontend && npm run test -w frontend
     sh scripts/test-commit-messages.sh
     sh scripts/test-changelog-section.sh
+    sh scripts/test-publish-refusals.sh
     sh scripts/test-check-fast.sh
     just _self-check
 
@@ -147,17 +148,17 @@ compat-previous version="":
 check-ci: _deps-match
     #!/usr/bin/env bash
     set -euo pipefail
-    test -z "$(gofmt -l cmd internal web)" || { echo "unformatted Go (run: just format):"; gofmt -l cmd internal web; exit 1; }
+    test -z "$(gofmt -l cmd internal web tools)" || { echo "unformatted Go (run: just format):"; gofmt -l cmd internal web tools; exit 1; }
     # Target the Go source dirs explicitly: `./...` would descend into
     # packages/*/node_modules, which contains third-party Go code (flatted).
-    go vet ./cmd/... ./internal/... ./web/...
-    staticcheck ./cmd/... ./internal/... ./web/...
+    go vet ./cmd/... ./internal/... ./web/... ./tools/...
+    staticcheck ./cmd/... ./internal/... ./web/... ./tools/...
     # A tillr lane's `go` shim refuses an unsharded whole-module run: compile-check
     # there (-exec true), and let the loop's gate run the tests at landing.
     if [ -n "${TILLR_SHIM_DIR:-}" ]; then
-        go test -exec true ./cmd/... ./internal/... ./web/...
+        go test -exec true ./cmd/... ./internal/... ./web/... ./tools/...
     else
-        go test ./cmd/... ./internal/... ./web/...
+        go test ./cmd/... ./internal/... ./web/... ./tools/...
     fi
     # check-ci is one bash script, so a bare `cd` would leak into the next line
     # — each package gets its own subshell.
@@ -178,6 +179,7 @@ check-ci: _deps-match
     # publish.yml's create-release job share one script, and neither is reachable
     # from the gate — a release happens on a tag, not on a commit. Its tests are.
     sh scripts/test-changelog-section.sh
+    sh scripts/test-publish-refusals.sh
     # And for the choice `just check-fast` makes: which staged paths call for
     # which checks. A wrong entry there misses a check a local run would expect.
     sh scripts/test-check-fast.sh
@@ -383,65 +385,65 @@ web-sync:
 #
 # Architecture and invariants: docs/reference/pypi-distribution.md
 
-# Build the frontend into a tag-only commit and push the tag.
-release version:
+# Request a release of the newest dated CHANGELOG.md section at exact HEAD.
+release *args:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [ -n {{ quote(args) }} ]; then
+        if v="$(sh scripts/release-version.sh 2>/dev/null)"; then
+            echo "✗ 'just release' takes no version; it releases $v from CHANGELOG.md — run 'just release' with no argument." >&2
+        else
+            echo "✗ 'just release' takes no version; it reads it from CHANGELOG.md's newest dated section — run 'just release' with no argument." >&2
+        fi
+        exit 2
+    fi
+    if ! v="$(sh scripts/release-version.sh)"; then
+        echo "  No release request was sent." >&2
+        exit 1
+    fi
+    echo "Releasing v$v, CHANGELOG.md's newest dated section."
     if [ -n "$(git status --porcelain)" ]; then
-        echo "working tree is dirty — commit or stash first" >&2
+        echo "✗ the working tree is dirty — commit or stash first. No release request was sent." >&2
+        git status --short >&2
         exit 1
     fi
-    if git rev-parse -q --verify "refs/tags/v{{version}}" >/dev/null; then
-        echo "tag v{{version}} already exists — pick another version" >&2
+    sha="$(git rev-parse HEAD)"
+    if ! git fetch --quiet --prune origin main; then
+        echo "✗ could not refresh origin/main — restore connectivity and retry. No release request was sent." >&2
         exit 1
     fi
-    # The release notes are written before the tag exists, and this is where that
-    # is enforced. publish.yml puts exactly this section in the GitHub release —
-    # it used to be `--generate-notes`, a commit list, which is why CHANGELOG.md
-    # went stale after 0.3.1: nothing read it. The script is the only definition
-    # of "the prose exists", so what refuses here is what CI refuses.
-    #
-    # It runs before web-sync and before anything is tagged or committed, so a
-    # refusal leaves the tree exactly as it found it. Its stdout is the section;
-    # its reasons go to stderr, which is why discarding one keeps the other.
-    if ! sh scripts/changelog-section.sh "{{version}}" >/dev/null; then
-        echo "" >&2
-        echo "refusing to cut v{{version}} until its CHANGELOG.md section reads like something" >&2
-        echo "a person would want to read. Nothing has been tagged." >&2
+    if ! git merge-base --is-ancestor "$sha" FETCH_HEAD; then
+        echo "✗ HEAD ($sha) is not contained in origin/main — push/merge this exact commit first." >&2
+        echo "  No release request was sent and no newer main commit will be substituted." >&2
         exit 1
     fi
-    # P0 (docs/reference/checker-version-skew.md): a release never gives existing
-    # notation a new meaning, and once tagged its notation is frozen for good,
-    # so the previous release's viewer is asked one last time before the tag.
-    # CI runs this as the compat-previous job, but nothing ties a tag to a
-    # green run of it, and the commit being tagged may never have been pushed.
-    # CI=true makes a fetch that fails a failure rather than a skip: a tag needs
-    # the network anyway.
-    if ! CI=true just compat-previous; then
-        echo "" >&2
-        echo "refusing to cut v{{version}}: the check against the previous release failed" >&2
-        echo "(above): its viewer would misread this tree's notation, or npm could not" >&2
-        echo "install it. Nothing has been tagged." >&2
+    if ! refs="$(git ls-remote origin "refs/tags/v$v" "refs/tags/v$v^{}")"; then
+        echo "✗ could not ask origin whether v$v is already tagged — restore connectivity and retry. No release request was sent." >&2
         exit 1
     fi
-    # The bundle the tag carries is the one `go install` embeds, so it names
-    # its release for the review payload, as publish.yml's own build does
-    # (docs/reference/checker-version-skew.md §5).
-    VANTAGE_RELEASE="{{version}}" just web-sync
-    # Built with plumbing, against a scratch index, so the working tree and HEAD
-    # are never touched. Checking out a commit that tracks web/dist and then
-    # leaving it would delete the bundle from disk on the way back — and the
-    # next `just build-bin` would quietly embed nothing.
-    idx=$(mktemp)
-    GIT_INDEX_FILE="$idx" git read-tree HEAD
-    GIT_INDEX_FILE="$idx" git add --force web/dist
-    tree=$(GIT_INDEX_FILE="$idx" git write-tree)
-    rm -f "$idx"
-    # commit-tree bypasses commit-msg; pre-push still checks this subject.
-    commit=$(git commit-tree "$tree" -p HEAD -m "build(release): bundle frontend for v{{version}}")
-    git tag "v{{version}}" "$commit"
-    git push origin "v{{version}}"
-    echo "pushed v{{version}} — publish.yml takes it from here"
+    if [ -n "$refs" ]; then
+        tagged="$(printf '%s\n' "$refs" | awk -v peeled="refs/tags/v$v^{}" '$2 == peeled { print $1 }')"
+        [ -n "$tagged" ] || tagged="$(printf '%s\n' "$refs" | awk 'NR == 1 { print $1 }')"
+        if [ "$tagged" = "$sha" ]; then
+            echo "v$v is already tagged at HEAD; requesting it again, which only a tag-only release can resume (docs/reference/release-process.md#resuming-a-tag-only-release)."
+        elif [ "$(sh scripts/release-version.sh --unreleased)" = content ]; then
+            echo "✗ v$v, CHANGELOG.md's newest dated section, is already tagged at $tagged, and [Unreleased] holds the changes since — rename '## [Unreleased]' to '## [X.Y.Z] - $(date -u +%Y-%m-%d)' for the next version, commit, and run 'just release' again. No release request was sent." >&2
+            exit 1
+        else
+            echo "✗ v$v, CHANGELOG.md's newest dated section, is already tagged at $tagged, and nothing is under [Unreleased] — there is nothing new to release. No release request was sent." >&2
+            exit 1
+        fi
+    fi
+    if ! sh scripts/changelog-section.sh "$v" >/dev/null; then
+        echo "✗ CHANGELOG.md has no usable section for $v — write and commit it, then retry. No release request was sent." >&2
+        exit 1
+    fi
+    repo="$(sh scripts/github-repo-of.sh)"
+    if ! gh workflow run release-request.yml ${repo:+--repo "$repo"} --ref main -f "version=$v" -f "sha=$sha"; then
+        echo "✗ could not submit the release request — check gh authentication and Actions permissions, then retry. No tag was created by this command." >&2
+        exit 1
+    fi
+    echo "release request submitted for v$v at $sha; inspect the release-request Actions run, then release.yml and publish.yml."
 
 # Build vantage-md and check what a consumer of the result gets: its types
 # under every TypeScript version we support, and stylesheets whose every

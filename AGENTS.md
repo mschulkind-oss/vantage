@@ -156,12 +156,13 @@ Never kill it; run test instances on other ports.
   2026-09-01 removed the carve-out. The rest still holds: `npm ci` in CI and
   deploy, `npm install` only in dev, and a package manifest change lands in the
   same commit as its lockfile.
-- **Releases are cut with `just release <semver>`, not by tagging by hand.** The
-  tag has to be born carrying `web/dist`, because Go's checksum database records
-  a tag's tree hash on first fetch and re-pointing it breaks every later fetch.
-  A workflow triggered *by* the tag push is already too late to add anything, so
-  no CI job can do this — which is also why the old "assert web/dist matches its
-  sources" check existed, and why it is gone.
+- **Releases are cut with `just release`, not by tagging by hand.**
+  `just release` reads the newest dated section from [`CHANGELOG.md`](CHANGELOG.md)
+  and dispatches [`.github/workflows/release-request.yml`](.github/workflows/release-request.yml) for exact `HEAD`, which
+  gates on green `ci.yml` (`tools/release-gate`) before creating the tag-only
+  `web/dist` commit ([`docs/reference/release-process.md`](docs/reference/release-process.md)). The tag has to be
+  born carrying `web/dist`, because Go's checksum database records a tag's tree
+  hash on first fetch and re-pointing it breaks every later fetch.
 
 ## Releases
 
@@ -172,8 +173,8 @@ library to npm, and a Homebrew formula that installs both binaries. There are no
 per-package tags any more, and **no manifest decides a version** — CI stamps the
 tag into both package manifests before building, so nothing can disagree with it.
 
-**The notes are written before the tag, not after it.** `just release <semver>`
-stops before it builds anything if [`CHANGELOG.md`](CHANGELOG.md) has no section
+**The notes are written before the tag, not after it.** `just release`
+stops before it dispatches anything if [`CHANGELOG.md`](CHANGELOG.md) has no section
 for that version, or has one still carrying a placeholder. That section is lifted
 out byte for byte and becomes the body of the GitHub release — which is where
 people who follow this repository read what changed — so the prose is part of the
