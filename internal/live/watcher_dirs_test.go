@@ -686,3 +686,27 @@ func TestWatcherDoesNotPushAChmod(t *testing.T) {
 	got := awaitPushes(t, c, func(p pushes) bool { return p.paths["after.md"] })
 	require.False(t, got.paths["a.md"])
 }
+
+func TestFlushDropsRemovedDirectoryThatIsPresentAgain(t *testing.T) {
+	// One window reports both `moving/before` and `moving/after` removed, yet
+	// `moving/after` is on disk again because a rename moved a directory into
+	// that name. Only `moving/before` stays reported as gone, and the document
+	// under `moving/after` is pushed under its present address.
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "moving", "after"), 0o755))
+	m := NewManager(quietLogger(), nil)
+	c := m.newTestConn(4)
+	w, err := NewWatcher(root, "repoX", m, nil, false, quietLogger())
+	require.NoError(t, err)
+
+	w.flush([]string{"moving/after/book.md", "moving/before/", "moving/after/"})
+
+	select {
+	case data := <-c.send:
+		require.JSONEq(t,
+			`{"type":"files_changed","repo":"repoX","paths":["moving/after/book.md"],"removed_dirs":["moving/before"]}`,
+			string(data))
+	default:
+		t.Fatal("flush did not broadcast")
+	}
+}

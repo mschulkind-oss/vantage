@@ -772,6 +772,7 @@ func (w *Watcher) flush(batch []string) {
 	}
 	changes := w.noteChange()
 	paths, removedDirs := splitBatch(batch)
+	removedDirs = w.stillAbsent(removedDirs)
 
 	// Every cache below is shared by all the repositories a daemon serves,
 	// and a push changes only its own repository's entries.
@@ -860,6 +861,24 @@ func (w *Watcher) noteChange() uint64 {
 	changes := w.changes
 	w.mu.Unlock()
 	return changes
+}
+
+// stillAbsent keeps the removed directories that are still gone. A directory
+// renamed to a name another rename has just taken can be heard under that new
+// name as well, as `mv docs/a docs/b` followed by `mv docs/c docs/a` in one
+// window: `docs/a` is then removed and present at once. Whatever is under it
+// now was not moved away, and reporting it as removed would hide the new
+// location of the files under it from every consumer that holds their old one.
+func (w *Watcher) stillAbsent(dirs []string) []string {
+	kept := dirs[:0]
+	for _, dir := range dirs {
+		info, err := os.Stat(filepath.Join(w.root, filepath.FromSlash(dir)))
+		if err == nil && info.IsDir() {
+			continue
+		}
+		kept = append(kept, dir)
+	}
+	return kept
 }
 
 // removedDirSuffix marks a removed directory in the coalescer's batch, whose
