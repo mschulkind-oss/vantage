@@ -41,6 +41,7 @@ export type {
   DependsOn,
   HeaderProblem,
   PlanningDocument,
+  PlanningInlineItem,
   PlanningSection,
   PlanningLink,
   PlanningQuestion,

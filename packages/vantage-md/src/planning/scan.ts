@@ -241,6 +241,23 @@ export interface HeaderProblem {
  * Deeper headings do not split it. `heading: null` is the implicit
  * preface before the first `##`, emitted only when a link sits there.
  */
+/**
+ * A top-level Markdown list item inside a `##` section that does not link
+ * to any repo document (e.g., an inline bug fix or tactical task on a roadmap).
+ */
+export interface PlanningInlineItem {
+  /** Short display title (leading bold phrase, or the item text if unbolded). */
+  title: string;
+  /** Optional trailing detail after the bold lead, flattened to plain text. */
+  detail: string | null;
+  /** Nearest `###` subheading above this item within the `##` section, if any. */
+  subheading?: string;
+  /** GFM task-list checkbox state (`true` = `[x]`, `false` = `[ ]`), omitted for plain bullets. */
+  checked?: boolean;
+  /** 1-based file line of the list item. */
+  line: number;
+}
+
 export interface PlanningSection {
   /** Flattened plain text of the `##` heading; `null` for the preface. */
   heading: string | null;
@@ -248,6 +265,8 @@ export interface PlanningSection {
   line: number;
   /** Plain text of the paragraphs right after the heading; `null` when none. */
   scope: string | null;
+  /** Top-level Markdown list items inside this section that do not link to any repo document. */
+  inlineItems?: PlanningInlineItem[];
 }
 
 /** A planning document: what one file contributes to the index. */
@@ -1125,6 +1144,49 @@ function linksOf(
   return links;
 }
 
+function extractInlineItem(
+  item: Nodes,
+  bodyLineOffset: number,
+  subheading: string | null,
+  linkedListLines: ReadonlySet<number>,
+): PlanningInlineItem | null {
+  if (item.type !== "listItem" || item.position === undefined) return null;
+  const line = item.position.start.line + bodyLineOffset;
+  if (linkedListLines.has(line)) return null;
+
+  const firstPara = (item.children as Nodes[]).find(
+    (child) => child.type === "paragraph",
+  );
+  let title: string;
+  let detail: string | null = null;
+  if (firstPara !== undefined && "children" in firstPara) {
+    const children = firstPara.children as Nodes[];
+    const lead = children[0];
+    if (lead !== undefined && lead.type === "strong") {
+      title = flatten(textOf(lead))
+        .replace(/[:.]+$/, "")
+        .trim();
+      const rest = flatten(children.slice(1).map(textOf).join(""))
+        .replace(/^[\s:.\-–—]+/, "")
+        .trim();
+      detail = rest === "" ? null : rest;
+    } else {
+      title = flatten(textOf(firstPara));
+    }
+  } else {
+    title = flatten(textOf(item));
+  }
+  if (title === "") return null;
+
+  return {
+    title,
+    detail,
+    ...(subheading !== null ? { subheading } : {}),
+    ...(typeof item.checked === "boolean" ? { checked: item.checked } : {}),
+    line,
+  };
+}
+
 /**
  * The flat `##` sections of a document (§2.1 of the roadmap design): each
  * top-level `##` opens one, and its scope is the paragraphs straight after it.
@@ -1135,6 +1197,12 @@ function sectionsOf(
   bodyLineOffset: number,
   links: readonly PlanningLink[],
 ): PlanningSection[] {
+  const linkedListLines = new Set<number>();
+  for (const link of links) {
+    if (link.listItemLine !== undefined) {
+      linkedListLines.add(link.listItemLine);
+    }
+  }
   const sections: PlanningSection[] = [];
   const children = root.children as Nodes[];
   children.forEach((node, index) => {
@@ -1146,10 +1214,31 @@ function sectionsOf(
       const text = flatten(textOf(next));
       if (text !== "") paragraphs.push(text);
     }
+    const inlineItems: PlanningInlineItem[] = [];
+    let subheading: string | null = null;
+    for (const next of children.slice(index + 1)) {
+      if (next.type === "heading") {
+        if (next.depth <= 2) break;
+        if (next.depth === 3) subheading = flatten(textOf(next));
+        continue;
+      }
+      if (next.type === "list") {
+        for (const item of next.children as Nodes[]) {
+          const parsed = extractInlineItem(
+            item,
+            bodyLineOffset,
+            subheading,
+            linkedListLines,
+          );
+          if (parsed !== null) inlineItems.push(parsed);
+        }
+      }
+    }
     sections.push({
       heading: flatten(textOf(node)),
       line: node.position.start.line + bodyLineOffset,
       scope: paragraphs.length === 0 ? null : paragraphs.join(" "),
+      ...(inlineItems.length > 0 ? { inlineItems } : {}),
     });
   });
   const first = sections[0];

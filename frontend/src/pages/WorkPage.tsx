@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
   AlertCircle,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
+  CircleDot,
   RefreshCw,
+  Square,
 } from "lucide-react";
 import {
   deriveRoadmapBoard,
@@ -19,6 +22,7 @@ import {
   waitingDependsOn,
   type PlanningDocument,
   type PlanningIndex,
+  type PlanningInlineItem,
   type RoadmapMilestone,
   type RoadmapStageCount,
   type StageRole,
@@ -715,6 +719,59 @@ export const WorkPage: React.FC = () => {
     );
   };
 
+  const inlineRow = (item: PlanningInlineItem) => {
+    const isChecked = item.checked === true;
+    const isTask = typeof item.checked === "boolean";
+    return (
+      <li
+        key={`inline:${item.line}`}
+        data-roadmap-inline-item={item.line}
+        className={`rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 ${
+          isChecked
+            ? "bg-slate-50/80 text-slate-500 dark:bg-slate-800/50 dark:text-slate-400"
+            : "bg-white dark:bg-slate-800"
+        }`}
+      >
+        <div className="flex items-start gap-1.5">
+          {isChecked ? (
+            <CheckSquare
+              size={13}
+              aria-label="Done task"
+              className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+            />
+          ) : isTask ? (
+            <Square
+              size={13}
+              aria-label="Open task"
+              className="mt-0.5 shrink-0 text-slate-400 dark:text-slate-500"
+            />
+          ) : (
+            <CircleDot
+              size={12}
+              aria-hidden="true"
+              className="mt-0.5 shrink-0 text-slate-400 dark:text-slate-500"
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <span
+              className={`font-medium ${isChecked ? "line-through" : "text-slate-900 dark:text-slate-100"}`}
+            >
+              {item.title}
+            </span>
+            {item.detail !== null && (
+              <p
+                className="mt-0.5 line-clamp-2 break-words text-[11px] text-slate-600 dark:text-slate-300"
+                title={item.detail}
+              >
+                {item.detail}
+              </p>
+            )}
+          </div>
+        </div>
+      </li>
+    );
+  };
+
   const roadmapView = (board: NonNullable<typeof roadmapBoard>) => {
     if (index === null) return null;
     const filtering = ui.filter.trim() !== "";
@@ -732,6 +789,16 @@ export const WorkPage: React.FC = () => {
     const isDoneItem = (item: RoadmapMilestone["items"][number]) =>
       item.document.stage !== null &&
       index.config.stages?.[item.document.stage] === "done";
+    const filterTerm = ui.filter.trim().toLowerCase();
+    const inlineMatchesFilter = (item: PlanningInlineItem) => {
+      if (!filtering) return true;
+      if (filterTerm.includes(":")) return false;
+      return (
+        item.title.toLowerCase().includes(filterTerm) ||
+        (item.detail?.toLowerCase().includes(filterTerm) ?? false) ||
+        (item.subheading?.toLowerCase().includes(filterTerm) ?? false)
+      );
+    };
     return (
       <div className="space-y-2" data-testid="roadmap-view">
         {board.sections.map((section) => {
@@ -739,18 +806,32 @@ export const WorkPage: React.FC = () => {
             return null;
           }
           const matchingItems = section.items.filter(itemMatchesFilter);
-          if (filtering && matchingItems.length === 0) return null;
+          const matchingInline =
+            section.inlineItems.filter(inlineMatchesFilter);
+          if (
+            filtering &&
+            matchingItems.length === 0 &&
+            matchingInline.length === 0
+          ) {
+            return null;
+          }
           const hiddenDoneCount =
             !filtering && !ui.showDone
-              ? matchingItems.filter(isDoneItem).length
+              ? matchingItems.filter(isDoneItem).length +
+                matchingInline.filter((item) => item.checked === true).length
               : 0;
           const items =
             !filtering && !ui.showDone
               ? matchingItems.filter((item) => !isDoneItem(item))
               : matchingItems;
+          const visibleInline =
+            !filtering && !ui.showDone
+              ? matchingInline.filter((item) => item.checked !== true)
+              : matchingInline;
+          const totalVisible = items.length + visibleInline.length;
           const heading = section.heading;
           const sectionKey = String(section.line);
-          const defaultOpen = section.kind === "active" && items.length > 0;
+          const defaultOpen = section.kind === "active" && totalVisible > 0;
           const collapsed = filtering
             ? false
             : defaultOpen
@@ -787,7 +868,7 @@ export const WorkPage: React.FC = () => {
               key={section.line}
               aria-label={`Milestone: ${heading ?? "Before the first heading"}`}
               className={`rounded-lg border p-2 ${
-                section.kind === "active" && items.length > 0
+                section.kind === "active" && totalVisible > 0
                   ? "border-slate-200 bg-slate-100/60 dark:border-slate-700 dark:bg-slate-800/40"
                   : "border-slate-200/80 bg-slate-50 dark:border-slate-700/80 dark:bg-slate-900/40"
               }`}
@@ -817,7 +898,7 @@ export const WorkPage: React.FC = () => {
                       <span>{collapsed ? "▸" : "▾"}</span>
                       <span>{heading ?? "Before the first heading"}</span>
                       <span className="font-normal tabular-nums text-xs text-slate-500 dark:text-slate-400">
-                        ({items.length})
+                        ({totalVisible})
                       </span>
                     </button>
                   ) : (
@@ -895,33 +976,47 @@ export const WorkPage: React.FC = () => {
                 </p>
               )}
               {!collapsed &&
-                (items.length === 0 ? (
+                (totalVisible === 0 ? (
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {hiddenDoneCount > 0
                       ? `${hiddenDoneCount} done item${hiddenDoneCount === 1 ? "" : "s"} hidden`
                       : "0 linked documents"}
                   </p>
-                ) : hasSubheadings ? (
-                  <div className="mt-1 space-y-2">
-                    {subGroups.map((group, groupIndex) => (
-                      <div key={`${group.subheading ?? "top"}:${groupIndex}`}>
-                        {group.subheading !== null && (
-                          <h3 className="mt-2 mb-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                            {group.subheading}
-                          </h3>
-                        )}
-                        <ol className="space-y-1">
-                          {group.entries.map(({ item, position }) =>
-                            roadmapRow(item, position, index),
+                ) : (
+                  <>
+                    {items.length > 0 &&
+                      (hasSubheadings ? (
+                        <div className="mt-1 space-y-2">
+                          {subGroups.map((group, groupIndex) => (
+                            <div
+                              key={`${group.subheading ?? "top"}:${groupIndex}`}
+                            >
+                              {group.subheading !== null && (
+                                <h3 className="mt-2 mb-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                  {group.subheading}
+                                </h3>
+                              )}
+                              <ol className="space-y-1">
+                                {group.entries.map(({ item, position }) =>
+                                  roadmapRow(item, position, index),
+                                )}
+                              </ol>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <ol className="mt-1 space-y-1">
+                          {items.map((item, at) =>
+                            roadmapRow(item, at + 1, index),
                           )}
                         </ol>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <ol className="mt-1 space-y-1">
-                    {items.map((item, at) => roadmapRow(item, at + 1, index))}
-                  </ol>
+                      ))}
+                    {visibleInline.length > 0 && (
+                      <ul className="mt-1 space-y-1">
+                        {visibleInline.map(inlineRow)}
+                      </ul>
+                    )}
+                  </>
                 ))}
             </section>
           );
@@ -1132,20 +1227,24 @@ export const WorkPage: React.FC = () => {
                             item.document.stage !== null &&
                             index?.config.stages?.[item.document.stage] ===
                               "done",
-                        ).length,
+                        ).length +
+                        s.inlineItems.filter((item) => item.checked === true)
+                          .length,
                       0,
                     );
                     if (visibleSections.length === 0) return null;
                     const allExpanded = visibleSections.every((s) => {
                       const key = String(s.line);
                       const visibleCount = ui.showDone
-                        ? s.items.length
+                        ? s.items.length + s.inlineItems.length
                         : s.items.filter(
                             (item) =>
                               item.document.stage === null ||
                               index?.config.stages?.[item.document.stage] !==
                                 "done",
-                          ).length;
+                          ).length +
+                          s.inlineItems.filter((item) => item.checked !== true)
+                            .length;
                       const def = s.kind === "active" && visibleCount > 0;
                       return def
                         ? !ui.collapsedSections.has(key)

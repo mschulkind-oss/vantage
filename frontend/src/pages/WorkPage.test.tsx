@@ -1289,4 +1289,75 @@ describe("WorkPage roadmap cleanup", () => {
       doneRow?.querySelector('[title="GRADUATED — done"]'),
     ).toBeInTheDocument();
   });
+
+  it("renders inline non-doc items, folds checked tasks behind Show done, and skips excluded sections", async () => {
+    seedIndex(
+      {
+        "roadmap.md":
+          frontmatter("SKETCH") +
+          [
+            "",
+            "## Ordering basis",
+            "",
+            "1. **Ignore me:** ordering rule bullet.",
+            "",
+            "## Milestone 1: Active bugs",
+            "",
+            "- **Timeout pause:** Pause worker timer during live checks.",
+            "1. **Pool leak:** Close failed run records.",
+            "- [ ] **Open task:** Needs triage.",
+            "- [x] **Shipped task:** Already landed.",
+            "",
+            "## Milestone 2: Mixed",
+            "",
+            "- [Alpha](docs/a.md) and [Beta](docs/b.md)",
+          ].join("\n"),
+        "docs/a.md": frontmatter("DECIDED") + "\n# Alpha\n",
+        "docs/b.md": frontmatter("SKETCH") + "\n# Beta\n",
+      },
+      1,
+      {
+        stages: { SKETCH: "open", DECIDED: "ready" },
+        roadmaps: ["roadmap.md"],
+      },
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+
+    // Excluded section with only inline bullets stays omitted.
+    expect(
+      screen.queryByRole("heading", { name: "Ordering basis" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Ignore me")).not.toBeInTheDocument();
+
+    // Milestone 1 opens by default because it has 3 active inline items (checked task hidden).
+    expect(screen.getByText("Timeout pause")).toBeInTheDocument();
+    expect(
+      screen.getByText("Pause worker timer during live checks."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Pool leak")).toBeInTheDocument();
+    expect(screen.getByText("Open task")).toBeInTheDocument();
+    expect(screen.queryByText("Shipped task")).not.toBeInTheDocument();
+    expect(screen.getByText("+1 done")).toBeInTheDocument();
+
+    // Multi-link doc bullet in Milestone 2 does not duplicate as an inline item.
+    expect(
+      document.querySelectorAll("[data-roadmap-inline-item]"),
+    ).toHaveLength(3);
+
+    // Show done (1) reveals the checked inline task.
+    fireEvent.click(screen.getByRole("button", { name: "Show done (1)" }));
+    expect(screen.getByText("Shipped task")).toBeInTheDocument();
+    expect(
+      document.querySelectorAll("[data-roadmap-inline-item]"),
+    ).toHaveLength(4);
+
+    // Plain-text filter matches inline items by title or detail.
+    fireEvent.click(screen.getByRole("button", { name: "Hide done (1)" }));
+    fireEvent.change(screen.getByLabelText("Filter Overview"), {
+      target: { value: "Pool leak" },
+    });
+    expect(screen.getByText("Pool leak")).toBeInTheDocument();
+    expect(screen.queryByText("Timeout pause")).not.toBeInTheDocument();
+  });
 });

@@ -1,7 +1,11 @@
 import { VANTAGE_OQ_ID } from "../vantageDirectives.js";
 import { isRoadmapPath, type StageRole } from "./config.js";
 import { findDocument, type PlanningIndex } from "./model.js";
-import type { PlanningDocument, PlanningQuestion } from "./scan.js";
+import type {
+  PlanningDocument,
+  PlanningInlineItem,
+  PlanningQuestion,
+} from "./scan.js";
 import {
   isLive,
   questionNeedsYou,
@@ -213,6 +217,8 @@ export interface RoadmapMilestone {
   scope: string | null;
   kind: RoadmapSectionKind;
   items: RoadmapItem[];
+  /** Inline non-document list items under this milestone. */
+  inlineItems: PlanningInlineItem[];
   /** Distinct linked documents. */
   documentCount: number;
   stageCounts: RoadmapStageCount[];
@@ -413,6 +419,7 @@ export function deriveRoadmapBoard(
         scope: section.scope,
         kind: classifyRoadmapSection(section.heading),
         items,
+        inlineItems: section.inlineItems ?? [],
         documentCount: documents.size,
         stageCounts: stageCountsOf(index, [...documents.values()]),
         openQuestionCount: questions.size,
