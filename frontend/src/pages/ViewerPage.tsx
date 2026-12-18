@@ -1041,7 +1041,7 @@ export const ViewerPage: React.FC = () => {
                       {pathCopied ? (
                         <Check
                           size={RESERVED_ICON_SIZE}
-                          className="text-green-500"
+                          className="text-green-700 dark:text-green-400"
                         />
                       ) : (
                         <Copy size={RESERVED_ICON_SIZE} />
@@ -1339,9 +1339,12 @@ export const ViewerPage: React.FC = () => {
               )}
             >
               {error ? (
-                <div className="flex flex-col items-center justify-center h-64 text-red-500">
+                <div className="flex flex-col items-center justify-center h-64 text-red-700 dark:text-red-400">
                   <div className="w-16 h-16 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center mb-4">
-                    <AlertCircle size={32} className="text-red-400" />
+                    <AlertCircle
+                      size={32}
+                      className="text-red-700 dark:text-red-400"
+                    />
                   </div>
                   {/* Stepped per mode, like every other red ink in the app
                           (`DiffViewer`, `ReviewPanel`): `red-600` is 2.8:1 on
@@ -1351,7 +1354,7 @@ export const ViewerPage: React.FC = () => {
                     {error}
                   </p>
                   {currentPath && (
-                    <p className="text-sm text-red-400 mt-1 font-mono">
+                    <p className="text-sm text-red-700 dark:text-red-400 mt-1 font-mono">
                       {currentPath}
                     </p>
                   )}
@@ -1396,7 +1399,7 @@ export const ViewerPage: React.FC = () => {
                 <div className="flex flex-col items-center justify-center h-64 text-slate-500 dark:text-slate-400">
                   <Loader2
                     size={32}
-                    className="animate-spin text-blue-500 mb-4"
+                    className="animate-spin text-blue-600 dark:text-blue-400 mb-4"
                   />
                   <p className="text-sm text-slate-500 dark:text-slate-400">
                     Loading...

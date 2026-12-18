@@ -480,7 +480,7 @@ export const PlanningFilterLine: React.FC<{
           {unapplied ? (
             <AlertCircle
               size={14}
-              className="text-amber-600 dark:text-amber-400"
+              className="text-amber-700 dark:text-amber-400"
               aria-hidden="true"
             />
           ) : (
@@ -512,7 +512,7 @@ export const PlanningFilterLine: React.FC<{
             >
               <Loader2
                 size={14}
-                className="animate-spin text-blue-600"
+                className="animate-spin text-blue-600 dark:text-blue-400"
                 aria-hidden="true"
               />
             </span>

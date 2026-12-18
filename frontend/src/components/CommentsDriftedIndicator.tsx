@@ -14,7 +14,7 @@ import { FileWarning } from "lucide-react";
 export function CommentsDriftedIndicator() {
   return (
     <span
-      className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-500 px-2 py-1.5"
+      className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-500 px-2 py-1.5"
       role="status"
       aria-label="The document changed under comments awaiting a response"
       data-tip="The document changed under comments still awaiting a response — the text they were written about is no longer what's on screen. Re-read before copying them to an agent."

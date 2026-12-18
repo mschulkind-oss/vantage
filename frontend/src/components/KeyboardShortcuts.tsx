@@ -193,7 +193,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-2">
-            <Keyboard size={20} className="text-blue-500" />
+            <Keyboard size={20} className="text-blue-600 dark:text-blue-400" />
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Keyboard Shortcuts
             </h2>

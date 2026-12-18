@@ -711,7 +711,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                               className={cn(
                                 "mr-1.5 mt-0.5 shrink-0",
                                 file.untracked
-                                  ? "text-amber-400"
+                                  ? "text-amber-700 dark:text-amber-400"
                                   : "text-slate-500 dark:text-slate-400",
                               )}
                             />
@@ -828,7 +828,10 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 export const ShellLoading: React.FC = () => (
   <div className="flex h-screen bg-slate-50 dark:bg-slate-900 items-center justify-center">
     <div className="flex flex-col items-center gap-3">
-      <Loader2 size={24} className="animate-spin text-blue-500" />
+      <Loader2
+        size={24}
+        className="animate-spin text-blue-600 dark:text-blue-400"
+      />
       <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
     </div>
   </div>

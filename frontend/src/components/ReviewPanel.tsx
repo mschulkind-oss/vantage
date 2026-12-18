@@ -377,7 +377,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
             </div>
             <button
               onClick={clearCommandError}
-              className="shrink-0 p-0.5 rounded text-red-500 hover:bg-red-100 dark:hover:bg-red-900/40"
+              className="shrink-0 p-0.5 rounded text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40"
               title="Dismiss"
             >
               <X size={12} />
@@ -447,7 +447,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                         {c.resolved && (
                           <CheckCircle2
                             size={12}
-                            className="text-green-500 shrink-0"
+                            className="text-green-700 dark:text-green-400 shrink-0"
                           />
                         )}
                         <span

@@ -378,7 +378,7 @@ export const FilePicker: React.FC<FilePickerProps> = ({
           {loading ? (
             <div className="py-8 flex flex-col items-center text-sm text-slate-500 dark:text-slate-400">
               <svg
-                className="animate-spin h-5 w-5 mb-2 text-blue-500"
+                className="animate-spin h-5 w-5 mb-2 text-blue-600 dark:text-blue-400"
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
@@ -437,7 +437,7 @@ export const FilePicker: React.FC<FilePickerProps> = ({
                   className={cn(
                     "shrink-0 mr-2.5",
                     i === selected
-                      ? "text-blue-500"
+                      ? "text-blue-600 dark:text-blue-400"
                       : "text-slate-500 dark:text-slate-400",
                   )}
                 />

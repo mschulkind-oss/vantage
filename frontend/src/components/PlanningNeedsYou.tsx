@@ -384,7 +384,7 @@ export const AnsweredRow: React.FC<{
         <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
           <span
             aria-hidden="true"
-            className="shrink-0 text-green-600 dark:text-green-400"
+            className="shrink-0 text-green-700 dark:text-green-400"
           >
             ✓
           </span>

@@ -223,7 +223,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                 onChange={(e) =>
                   onKeyboardShortcutsEnabledChange(e.target.checked)
                 }
-                className="rounded border-slate-300 dark:border-slate-600 text-blue-500 focus:ring-blue-500 w-3.5 h-3.5"
+                className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
               />
               <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
                 <Keyboard size={13} />
@@ -247,7 +247,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                 type="checkbox"
                 checked={showGitMetadata}
                 onChange={(e) => onShowGitMetadataChange(e.target.checked)}
-                className="rounded border-slate-300 dark:border-slate-600 text-blue-500 focus:ring-blue-500 w-3.5 h-3.5"
+                className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
               />
               <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
                 <GitBranch size={13} />
@@ -272,7 +272,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                   type="checkbox"
                   checked={showEmptyDirs}
                   onChange={(e) => onShowEmptyDirsChange(e.target.checked)}
-                  className="rounded border-slate-300 dark:border-slate-600 text-blue-500 focus:ring-blue-500 w-3.5 h-3.5"
+                  className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
                 />
                 <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
                   <FolderOpen size={13} />
@@ -284,7 +284,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                   type="checkbox"
                   checked={showHidden}
                   onChange={(e) => onShowHiddenChange(e.target.checked)}
-                  className="rounded border-slate-300 dark:border-slate-600 text-blue-500 focus:ring-blue-500 w-3.5 h-3.5"
+                  className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
                 />
                 <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
                   <Eye size={13} />
@@ -296,7 +296,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                   type="checkbox"
                   checked={showGitignored}
                   onChange={(e) => onShowGitignoredChange(e.target.checked)}
-                  className="rounded border-slate-300 dark:border-slate-600 text-blue-500 focus:ring-blue-500 w-3.5 h-3.5"
+                  className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
                 />
                 <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
                   <FileX size={13} />

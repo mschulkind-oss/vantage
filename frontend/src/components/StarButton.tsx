@@ -46,7 +46,7 @@ export const StarButton: React.FC<StarButtonProps> = ({
       className={cn(
         "p-1.5 rounded-md shrink-0 transition-colors cursor-pointer",
         starred
-          ? "text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20"
+          ? "text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20"
           : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700",
       )}
       aria-label={label}

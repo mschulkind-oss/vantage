@@ -4396,7 +4396,7 @@ export const PlanningPage: React.FC = () => {
                       size={RESERVED_ICON_SIZE}
                       aria-hidden="true"
                       data-testid="reviews-failed"
-                      className="text-amber-600 dark:text-amber-400"
+                      className="text-amber-700 dark:text-amber-400"
                     />
                   ) : (
                     <ClipboardCopy
@@ -4774,7 +4774,7 @@ export const PlanningPage: React.FC = () => {
                         <div className="flex items-center justify-center py-20">
                           <Loader2
                             size={32}
-                            className="animate-spin text-blue-600"
+                            className="animate-spin text-blue-600 dark:text-blue-400"
                             aria-label="Loading this page's cards"
                           />
                         </div>

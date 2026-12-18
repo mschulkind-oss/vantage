@@ -18,14 +18,6 @@ Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps,
 
    Themes written against today's contract keep working through the migration, because a token is defined in terms of the ramps rather than instead of them ([`color-themes.md`](docs/reference/color-themes.md#why-its-this-way)).
 
-2. [The rest of the app's accent glyphs onto per-mode ink](frontend/src/lib/contrast.ts), because each is unreadable in one mode and no guard can catch it.
-
-   A handful of glyphs are painted in one accent shade for both modes, so each is chosen against one surface and unreadable on the other. Measured by the contrast guard, worst first: the folder icon for a directory containing changes and [`StarButton`](frontend/src/components/StarButton.tsx)'s star are `text-amber-400` at **1.57:1** on the light chrome, collapsed folder icons are `text-blue-400` at 2.41:1, four check marks are `text-green-500` at 2.02:1, [`RecentsPage`](frontend/src/pages/RecentsPage.tsx)'s untracked marker is `text-amber-500` at 1.95:1, and two spinners are `text-blue-600` at 2.79:1 on the dark panel.
-
-   **Nothing catches these and nothing can.** [`contrast.ts`](frontend/src/lib/contrast.ts) holds them in the tier it does not floor, because the built-in look misses the floor on them itself — flooring the tier would fail Slate, and no palette can fix a shade the app never steps. The fix is the one [`FileTree`](frontend/src/components/FileTree.tsx)'s git icons already had: a `dark:` half, so each mode's ink is chosen for its own surface, which moves each glyph in one mode only.
-
-   It changes the built-in look in a dozen small places at once, which is [`OQ-CT2`](docs/reference/color-themes.md#why-its-this-way)'s shape rather than a fix to fold into something else: a PR of its own, before/after in both modes. The guard's skip list is the work list, and each site's target ratio is in its output.
-
 ---
 
 ## Reliability, Performance & Toolchain

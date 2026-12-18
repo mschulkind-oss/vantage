@@ -27,7 +27,7 @@ export const ConnectionBanner: React.FC = () => {
   if (connected || !disconnectedAt) return null;
 
   return (
-    <div className="bg-red-600 text-white px-4 py-2 flex items-center justify-center gap-3 text-sm font-medium shrink-0 z-50">
+    <div className="bg-red-600 dark:bg-red-700 text-white px-4 py-2 flex items-center justify-center gap-3 text-sm font-medium shrink-0 z-50">
       <WifiOff size={16} className="shrink-0" />
       <span>
         Disconnected from backend
@@ -35,7 +35,7 @@ export const ConnectionBanner: React.FC = () => {
         {" — "}
         content may be out of date.
       </span>
-      <span className="text-red-200 text-xs">
+      <span className="text-red-100 text-xs">
         Check that the server is running, then reload the page.
       </span>
     </div>

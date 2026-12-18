@@ -235,7 +235,10 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
 
           {isRecentLoading && recentFiles.length === 0 ? (
             <div className="flex items-center justify-center py-20">
-              <Loader2 size={32} className="animate-spin text-blue-600" />
+              <Loader2
+                size={32}
+                className="animate-spin text-blue-600 dark:text-blue-400"
+              />
             </div>
           ) : recentFiles.length === 0 && !recentFilesError ? (
             <div className="text-center py-20 text-slate-500 dark:text-slate-400">
@@ -316,7 +319,7 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
                     {/* Row 3: Metadata line */}
                     <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                       {file.untracked ? (
-                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                        <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
                           <FileQuestion size={11} className="shrink-0" />
                           Untracked
                         </span>

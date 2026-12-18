@@ -450,7 +450,7 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
               size={14}
               aria-hidden="true"
               data-testid="roadmap-spinner"
-              className="animate-spin text-blue-600"
+              className="animate-spin text-blue-600 dark:text-blue-400"
             />
           )}
         </span>

@@ -170,7 +170,7 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
   // status you cannot see; `green-700`/`amber-700` are 4.5:1 there, and the
   // `400`s are 8:1 on the dark sidebar.
   const fileIconColor = isSymlinkError
-    ? "text-red-400"
+    ? "text-red-700 dark:text-red-400"
     : isSymlink
       ? "text-slate-500 dark:text-slate-400"
       : hasGitChange
@@ -179,18 +179,18 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
           : "text-amber-700 dark:text-amber-400"
         : "text-slate-500 dark:text-slate-400";
   const folderIconColor = isSymlinkError
-    ? "text-red-400"
+    ? "text-red-700 dark:text-red-400"
     : isSymlink
       ? "text-slate-500 dark:text-slate-400"
       : isDimmed
         ? "text-slate-500 dark:text-slate-400"
         : dirHasChanges
-          ? "text-amber-400"
+          ? "text-amber-700 dark:text-amber-400"
           : isExpanded
-            ? "text-blue-500"
-            : "text-blue-400";
+            ? "text-blue-600 dark:text-blue-400"
+            : "text-blue-600 dark:text-blue-400";
   const nameColor = isSymlinkError
-    ? "text-red-400 line-through"
+    ? "text-red-700 dark:text-red-400 line-through"
     : isSymlink
       ? "text-slate-500 dark:text-slate-400 italic"
       : isDimmed
@@ -278,7 +278,10 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
           {isSymlink && (
             <span className="absolute -bottom-0.5 -right-1">
               {isSymlinkError ? (
-                <AlertTriangle size={8} className="text-red-500" />
+                <AlertTriangle
+                  size={8}
+                  className="text-red-700 dark:text-red-400"
+                />
               ) : (
                 <Link size={7} className="text-slate-500 dark:text-slate-400" />
               )}

@@ -126,7 +126,10 @@ export const RecentsPage: React.FC = () => {
 
         {isRecentLoading && recentFiles.length === 0 ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2 size={32} className="animate-spin text-blue-600" />
+            <Loader2
+              size={32}
+              className="animate-spin text-blue-600 dark:text-blue-400"
+            />
           </div>
         ) : recentFiles.length === 0 && !recentFilesError ? (
           <div className="text-center py-20 text-slate-500 dark:text-slate-400">
@@ -164,7 +167,10 @@ export const RecentsPage: React.FC = () => {
                     )}
                   >
                     {file.untracked ? (
-                      <FileQuestion size={20} className="text-amber-500" />
+                      <FileQuestion
+                        size={20}
+                        className="text-amber-700 dark:text-amber-400"
+                      />
                     ) : (
                       <File
                         size={20}
@@ -187,7 +193,7 @@ export const RecentsPage: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
                       {file.untracked ? (
-                        <span className="text-amber-600 dark:text-amber-400 font-medium">
+                        <span className="text-amber-700 dark:text-amber-400 font-medium">
                           Untracked
                         </span>
                       ) : (

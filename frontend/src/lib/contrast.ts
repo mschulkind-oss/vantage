@@ -94,13 +94,20 @@ export const TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
   light: [
     ["amber-600", "amber-50"],
     ["amber-700", "amber-50"],
+    ["amber-700", "slate-100"],
     ["blue-600", "blue-50"],
+    ["blue-500", "slate-100"],
+    ["blue-600", "slate-100"],
     ["blue-700", "blue-100"],
     ["blue-700", "blue-50"],
+    ["blue-700", "slate-100"],
     ["blue-900", "blue-50"],
     ["green-600", "green-50"],
+    ["green-700", "slate-100"],
     ["purple-600", "purple-50"],
     ["red-600", "red-50"],
+    ["red-600", "slate-100"],
+    ["red-700", "slate-100"],
     ["slate-500", "slate-100"],
     ["slate-500", "slate-50"],
     ["slate-500", "white"],
@@ -116,6 +123,12 @@ export const TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
     ["slate-900", "slate-50"],
   ],
   dark: [
+    ["amber-400", "slate-800"],
+    ["amber-500", "slate-800"],
+    ["blue-400", "slate-800"],
+    ["green-400", "slate-800"],
+    ["red-300", "slate-800"],
+    ["red-400", "slate-800"],
     ["slate-100", "slate-800"],
     ["slate-100", "slate-900"],
     ["slate-200", "slate-600"],
@@ -133,57 +146,31 @@ export const TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
 };
 
 /**
- * Accent ink the app paints with no background of its own: status glyphs in the
- * tree, spinners, check marks, the file picker's matched characters, a diff
- * gutter's `+`/`−`. Their surface is the mode's chrome, so the pair is
- * measurable — but the floor cannot be applied to them, because **the reference
- * palette itself misses it in ten of these pairs**, `amber-400` on light chrome
- * reading 1.57:1 and `blue-600` on dark chrome 2.79:1.
+ * Accent ink the app paints with no background of its own and one shade in both
+ * modes. Each such site has been given a `dark:` shade chosen for the chrome it
+ * sits on, so each is floored and lives in `TEXT_PAIRS`; the list is empty.
  *
- * That is real debt, and it is the app's, not a theme's: it lives in the class
- * names (`text-amber-500` with no `dark:` half and no darker light half), so no
- * palette can fix it and a floor here would fail the default look — the one
- * thing a theme guard must never do. What the browser guard asks of these
- * instead is that **no theme be the one that breaks them**: where the reference
- * palette clears the floor, every theme must too. A theme that flattens an
- * accent into a wash fails; a theme that inherits the app's own debt does not.
- *
- * Scanned, like the pairs above, so a new accent the app inks lands here rather
- * than going unmeasured.
+ * It stays exported, and `textContrast.test.ts` keeps it honest: a new accent
+ * ink on the chrome that is not given a `dark:` shade fails there, rather than
+ * landing here unfloored. The browser guard still reads it, so an entry added
+ * back is checked against every theme.
  */
 export const ACCENT_ON_CHROME: Record<ContrastMode, readonly TextPair[]> = {
-  light: [
-    ["amber-400", "slate-100"],
-    ["amber-500", "slate-100"],
-    ["amber-600", "slate-100"],
-    ["amber-700", "slate-100"],
-    ["blue-400", "slate-100"],
-    ["blue-500", "slate-100"],
-    ["blue-600", "slate-100"],
-    ["blue-700", "slate-100"],
-    ["green-400", "slate-100"],
-    ["green-500", "slate-100"],
-    ["green-600", "slate-100"],
-    ["green-700", "slate-100"],
-    ["red-200", "slate-100"],
-    ["red-400", "slate-100"],
-    ["red-500", "slate-100"],
-    ["red-600", "slate-100"],
-    ["red-700", "slate-100"],
-  ],
-  dark: [
-    ["amber-400", "slate-800"],
-    ["amber-500", "slate-800"],
-    ["blue-400", "slate-800"],
-    ["blue-500", "slate-800"],
-    ["blue-600", "slate-800"],
-    ["green-400", "slate-800"],
-    ["green-500", "slate-800"],
-    ["red-200", "slate-800"],
-    ["red-300", "slate-800"],
-    ["red-400", "slate-800"],
-    ["red-500", "slate-800"],
-  ],
+  light: [],
+  dark: [],
+};
+
+/**
+ * The text a banner paints on its own red surface, per mode. The surface is the
+ * banner's red in light and a darker red in dark, and the ink is the pale red
+ * helper line in `ConnectionBanner.tsx`. These sit on no
+ * line the usage scanner in `textContrast.test.ts` can name a surface for, so
+ * they are listed here and measured by the browser guard across every theme.
+ * `textContrast.test.ts` holds the banner's classes to these values.
+ */
+export const BANNER_TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
+  light: [["red-100", "red-600"]],
+  dark: [["red-100", "red-700"]],
 };
 
 /**
@@ -230,6 +217,7 @@ export const REFERENCE_COLORS: Record<ColorToken, string> = {
   "purple-50": "#faf5ff",
   "purple-600": "#9810fa",
   "red-50": "#fef2f2",
+  "red-100": "#ffe2e2",
   "red-200": "#ffc9c9",
   "red-300": "#ffa2a2",
   "red-400": "#ff6467",
@@ -245,6 +233,7 @@ export function measuredTokens(): ColorToken[] {
     for (const [ink, surface] of [
       ...TEXT_PAIRS[mode],
       ...ACCENT_ON_CHROME[mode],
+      ...BANNER_TEXT_PAIRS[mode],
     ]) {
       tokens.add(ink);
       tokens.add(surface);

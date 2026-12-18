@@ -39,7 +39,10 @@ export const StyleGuideModal: React.FC<StyleGuideModalProps> = ({
           >
             {copied ? (
               <>
-                <Check size={12} className="text-green-500" />
+                <Check
+                  size={12}
+                  className="text-green-700 dark:text-green-400"
+                />
                 Copied!
               </>
             ) : (

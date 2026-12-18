@@ -148,7 +148,7 @@ export const ReviewControls: React.FC<ReviewControlsProps> = ({
                   copied ? (
                     <Check
                       size={RESERVED_ICON_SIZE}
-                      className="text-green-500"
+                      className="text-green-700 dark:text-green-400"
                     />
                   ) : (
                     <ClipboardCopy size={RESERVED_ICON_SIZE} />

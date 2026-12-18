@@ -737,7 +737,7 @@ export const WorkPage: React.FC = () => {
             <CheckSquare
               size={13}
               aria-label="Done task"
-              className="mt-0.5 shrink-0 text-green-600 dark:text-green-400"
+              className="mt-0.5 shrink-0 text-green-700 dark:text-green-400"
             />
           ) : isTask ? (
             <Square

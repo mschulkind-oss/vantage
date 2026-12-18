@@ -232,7 +232,7 @@ export const ProjectPicker: React.FC<ProjectPickerProps> = ({
                   className={cn(
                     "shrink-0 mr-3",
                     i === selectedIndex
-                      ? "text-blue-500"
+                      ? "text-blue-600 dark:text-blue-400"
                       : "text-slate-500 dark:text-slate-400",
                   )}
                 />

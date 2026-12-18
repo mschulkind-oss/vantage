@@ -114,7 +114,10 @@ export const DirectoryViewer: React.FC<DirectoryViewerProps> = ({ nodes }) => {
                     className="flex items-center space-x-3 no-underline"
                   >
                     {node.is_dir ? (
-                      <Folder size={18} className="text-blue-400 shrink-0" />
+                      <Folder
+                        size={18}
+                        className="text-blue-600 dark:text-blue-400 shrink-0"
+                      />
                     ) : (
                       <File
                         size={18}

@@ -65,6 +65,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ACCENT_ON_CHROME,
+  BANNER_TEXT_PAIRS,
   CONTRAST_FLOOR,
   CONTRAST_MODES,
   REFERENCE_COLORS,
@@ -112,6 +113,8 @@ interface Usage {
   surface: ColorToken;
   /** Whether the line names the background itself, rather than inheriting the chrome. */
   named: boolean;
+  /** Whether the line gives this ink its own `dark:text-…` shade. */
+  perMode: boolean;
   text: string;
 }
 
@@ -162,6 +165,9 @@ function surfaceOf(
 function textUsages(): Usage[] {
   const usages: Usage[] = [];
   for (const file of sources(SRC_ROOT)) {
+    // The banner's helper line has no surface on its own line; it is measured
+    // in `BANNER_TEXT_PAIRS` and checked by the banner test below instead.
+    if (file.endsWith("/ConnectionBanner.tsx")) continue;
     const lines = readFileSync(file, "utf8").split("\n");
     lines.forEach((text, index) => {
       const add = (mode: ContrastMode, ink: ColorToken) => {
@@ -174,6 +180,7 @@ function textUsages(): Usage[] {
           ink,
           surface: surface.token,
           named: surface.named,
+          perMode: /(?<![-\w])dark:text-/.test(text),
           text: text.trim(),
         });
       };
@@ -196,12 +203,14 @@ function family(token: ColorToken): string {
 }
 
 /**
- * A usage the floor applies to: its surface is either named beside the ink or,
- * for a gray, guaranteed by the app's own layout. The rest is accent ink on the
- * chrome, which is measured but not floored — see `ACCENT_ON_CHROME`.
+ * A usage the floor applies to: its surface is either named beside the ink, or
+ * for a gray or for a line that gives its ink a per-mode shade, the chrome the
+ * app's own layout guarantees. The rest is accent ink on the chrome in one
+ * shade for both modes — measured but not floored, see `ACCENT_ON_CHROME`,
+ * which is the list of such sites still owed a `dark:` shade.
  */
 function floored(usage: Usage): boolean {
-  return usage.named || family(usage.ink) === "slate";
+  return usage.named || usage.perMode || family(usage.ink) === "slate";
 }
 
 /** The distinct pairs of a set of usages, as `TEXT_PAIRS` writes them. */
@@ -291,6 +300,46 @@ describe("text against the surface it sits on", () => {
         pairsOf(usages, mode, (usage) => !floored(usage)),
         `${mode}: accent ink on the chrome`,
       ).toEqual(declared(ACCENT_ON_CHROME[mode]));
+    }
+  });
+
+  it("gives every accent glyph on the chrome its own shade per mode", () => {
+    // An accent ink with no background of its own and one shade in both modes
+    // cannot clear the floor in both. Each such site owes a `dark:` shade, so
+    // its light and dark ink are each chosen for their own surface.
+    const oneShade = textUsages()
+      .filter((usage) => !usage.named && family(usage.ink) !== "slate")
+      .filter((usage) => !usage.perMode)
+      .map(
+        (usage) =>
+          `${usage.file.replace(/.*\/src\//, "src/")}:${usage.line} ${usage.text.slice(0, 64)}`,
+      );
+
+    expect(oneShade).toEqual([]);
+  });
+
+  it("measures the connection banner's helper ink on its banner", () => {
+    // The helper line sits on the banner's own red, which no line in the
+    // scanner can name, so its ink is listed in `BANNER_TEXT_PAIRS` and pinned
+    // here to the classes the banner actually paints. The browser guard then
+    // measures each pair in every theme.
+    const source = readFileSync(
+      join(SRC_ROOT, "components/ConnectionBanner.tsx"),
+      "utf8",
+    );
+    expect(source).toContain("bg-red-600 dark:bg-red-700 text-white");
+    expect(source).toContain("text-red-100 text-xs");
+    expect(BANNER_TEXT_PAIRS).toEqual({
+      light: [["red-100", "red-600"]],
+      dark: [["red-100", "red-700"]],
+    });
+    for (const mode of CONTRAST_MODES) {
+      for (const [ink, surface] of BANNER_TEXT_PAIRS[mode]) {
+        expect(
+          contrast(REFERENCE_COLORS[ink], REFERENCE_COLORS[surface]),
+          `${mode} ${pairKey([ink, surface])}`,
+        ).toBeGreaterThanOrEqual(CONTRAST_FLOOR);
+      }
     }
   });
 

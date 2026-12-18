@@ -16,7 +16,9 @@ const LineNumber: React.FC<{ num: number | null; side: "old" | "new" }> = ({
   <span
     className={cn(
       "inline-block w-10 text-right pr-2 text-xs select-none",
-      side === "old" ? "text-red-400" : "text-green-400",
+      side === "old"
+        ? "text-red-700 dark:text-red-400"
+        : "text-green-700 dark:text-green-400",
       num === null && "opacity-0",
     )}
   >
@@ -38,7 +40,7 @@ const DiffLineComponent: React.FC<{ line: DiffLine }> = ({ line }) => {
   // their own dark values. The 600 shades are tuned against a white page and
   // land at 3.6:1 or less on the tinted rows here; the 400 shades clear 4.5:1.
   const prefixClasses = {
-    add: "text-green-600 dark:text-green-400",
+    add: "text-green-700 dark:text-green-400",
     delete: "text-red-600 dark:text-red-400",
     context: "text-slate-500 dark:text-slate-400",
     header: "text-blue-600 dark:text-blue-400",

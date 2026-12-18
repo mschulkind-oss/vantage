@@ -46,6 +46,7 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import {
   ACCENT_ON_CHROME,
+  BANNER_TEXT_PAIRS,
   CONTRAST_FLOOR,
   CONTRAST_MODES,
   REFERENCE_COLORS,
@@ -331,10 +332,11 @@ test.describe("every color theme keeps the app's text legible", () => {
     const failures: string[] = [];
     for (const theme of palettes) {
       for (const mode of CONTRAST_MODES) {
-        table.push(summarize(theme, mode, TEXT_PAIRS[mode]));
+        const pairs = [...TEXT_PAIRS[mode], ...BANNER_TEXT_PAIRS[mode]];
+        table.push(summarize(theme, mode, pairs));
         const measured = theme.modes[mode];
         if (!measured) continue;
-        for (const pair of TEXT_PAIRS[mode]) {
+        for (const pair of pairs) {
           const ratio = ratioOf(measured, pair);
           if (ratio !== null && ratio >= CONTRAST_FLOOR) continue;
           // The theme and the mode lead, because the fix is in one palette's
