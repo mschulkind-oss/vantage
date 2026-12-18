@@ -273,6 +273,15 @@ export class CommentSession {
     }
   }
 
+  /** Test only: cancel scheduled retries and stop acting on any in-flight reply. */
+  retireForTest(): void {
+    if (this.beginTimer !== null) clearTimeout(this.beginTimer);
+    if (this.restoreTimer !== null) clearTimeout(this.restoreTimer);
+    this.beginTimer = null;
+    this.restoreTimer = null;
+    if (this.phaseValue === "beginning") this.phaseValue = "closed";
+  }
+
   private rejectWaiting(e: unknown): void {
     for (const w of this.waiting.splice(0)) w.reject(e);
   }
@@ -516,6 +525,9 @@ export function sessionsNeedGuard(): boolean {
 
 /** For tests: forget every session. */
 export function resetSessionsForTest(): void {
+  // Retired, not just forgotten: a begin or restore retry scheduled by a
+  // session would otherwise fire into whichever test runs next.
+  for (const s of [...live]) s.retireForTest();
   live.clear();
   notifyRegistry();
 }

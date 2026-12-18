@@ -214,6 +214,18 @@ describe("CommentSession", () => {
     expect(s.phase).toBe("closed");
   });
 
+  it("a begin retry scheduled before a reset never fires into the next test", async () => {
+    const { api, calls, script } = fakeApi();
+    script.begin.push(() => Promise.reject(new Error("Network Error")));
+    const s = make(api);
+    s.begin();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.phase).toBe("beginning");
+    resetSessionsForTest();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(calls.filter((c) => c.startsWith("begin"))).toHaveLength(1);
+  });
+
   it("retries a restore 1s growing to 30s with no end, and offers Retry now", async () => {
     const { api, calls, script } = fakeApi();
     for (let i = 0; i < 8; i++) {

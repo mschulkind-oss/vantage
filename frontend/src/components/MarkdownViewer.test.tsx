@@ -22,9 +22,14 @@ import { layout, place } from "../test/layout";
 import type { CommentReaction, ReviewComment } from "../types";
 import { installReviewServer } from "../test/reviewServer";
 import { resetBoxesForTest } from "../lib/commentAutosave";
+import { resetSessionsForTest } from "../lib/commentSession";
 
-// A box left open by one test must not count as open in the next.
-afterEach(() => resetBoxesForTest());
+// A box left open by one test must not count as open in the next, and a
+// session's begin retry must not fire into the next one either.
+afterEach(() => {
+  resetBoxesForTest();
+  resetSessionsForTest();
+});
 
 // Store writes (resolve, dismiss, reply, …) fire command requests via axios.
 vi.mock("axios");
