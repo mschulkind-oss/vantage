@@ -1,16 +1,8 @@
 # Roadmap
 
-**Updated:** 2026-12-16
+**Updated:** 2026-12-18
 
 The order is the one thing this file holds that no other document can. Each entry is a link and the reason it sits where it does. What the linked document owns, its status, its stage and its open questions, is not copied here: Vantage shows it in a badge beside the link, and on GitHub it is one click away in that document's frontmatter. Prose beneath an entry holds only what has no other home. What a link here routes, and how `vantage-check index` finds the questions this file misses: [Planning Documents](userguide/guides/planning.md#the-roadmap).
-
----
-
-## 0.8.0 — Planning Index & Question State
-
-Ship 0.8.0 with forward-compatible notation, real scale measurements, and reliable planning question and answer state.
-
-1. [Document evidence for recorded answers](docs/design/answer-publication.md#OQ-AP1), before changing how an agent reply affects what the user owes, because an acknowledgment can currently turn an already-given answer back into work owed by the user. Ownership repairs and explicit review actions do not choose that reply-outcome contract.
 
 ---
 
@@ -44,29 +36,17 @@ Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps,
 
 ---
 
-## Agent Onboarding
-
-Turn the first review payload into proactive agent setup via `vantage-check` so authoring conventions stick across future documents.
-
-1. [Bootstrapping an agent: the one channel we get](docs/design/agent-bootstrap.md), built and retired: `vantage-check init` (`--format agents-md|skill`, stdout default, human-invoked `--write`) and the one-sentence read-only proactive pointer in `respondingInstructions` have shipped.
-
----
-
 ## Reliability, Performance & Toolchain
 
-Close known reference-vs-code defects, settle the background activity-scan questions, fix intermittent e2e failures, and track external toolchain blocks.
+Fix intermittent e2e failures and track external toolchain blocks.
 
-1. [Defects found verifying seven references](docs/design/as-built-defects.md), already decided, because each entry is a concrete mismatch between a graduated reference and the current code.
-
-2. [Background activity-scan efficiency](docs/design/activity-scan-efficiency.md), to settle whether the 30-second timer survives and what `last_activity` means after the bounded warm.
-
-3. Two intermittent end-to-end failures `just e2e` showed on 2026-11-20, neither from the freshness work:
+1. Two intermittent end-to-end failures `just e2e` showed on 2026-11-20, neither from the freshness work:
    - [`renamed_folder.spec.ts`](frontend/e2e/renamed_folder.spec.ts) _follows a document in review with its comments, the one being written, and the reader's place_ failed in the full parallel suite: the page was still at the old address when the 5 s wait ended. Run alone, serially, it passes every time, at `7a464072` and after.
    - [`toc.spec.ts`](frontend/e2e/toc.spec.ts) _recalculates the active heading when full width changes the layout_ failed twice in the full parallel suite that day, and passes run alone, serially.
 
    An intermittent failure is a defect: each needs its cause found, not a retry.
 
-4. TypeScript 7, blocked until [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint/releases) supports it, because the lint gate cannot run without it.
+2. TypeScript 7, blocked until [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint/releases) supports it, because the lint gate cannot run without it.
 
    TypeScript **7.0.2 is `latest` on npm**, so this is a major version behind current stable rather than a preview we are avoiding.
 

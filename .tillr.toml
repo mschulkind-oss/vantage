@@ -1,8 +1,18 @@
+[charter]
+name = "git-lean"
+
 [drain]
-lanes = 5
+max_agents = 5
 
 [lanes]
 express = 2
+
+[workflows.default]
+build = "work-then-judge@v1"
+docs = "work-then-judge@v1"
+tricky = "work-then-judge@v1"
+plan = "work-then-judge@v1"
+design = "work-then-judge@v1"
 
 [gate]
 checks_dir = "tools/gate/checks"
