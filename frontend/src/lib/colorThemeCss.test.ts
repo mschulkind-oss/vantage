@@ -469,3 +469,38 @@ describe("the built-in Lila theme", () => {
     expect(light["--color-blue-500"]).toBe("#8839ef");
   });
 });
+
+describe("the review UI's colors", () => {
+  // The review UI, the heading anchors, the #L42 highlight and the content
+  // flashes are the literal colors that ignored every theme. Each must read a
+  // ramp variable, so a theme that sets the ramps recolors them too.
+  const raw = read("../index.css");
+  const section = (start: string, end: string) =>
+    stripComments(raw.slice(raw.indexOf(start), raw.indexOf(end)));
+
+  it.each([
+    ["the content flashes", "@keyframes flash-update {", "planning-reveal {"],
+    [
+      "the heading anchors",
+      "Heading anchor links",
+      "Maximized mermaid diagram",
+    ],
+    ["the review mode section", "   Review mode", "   Planning badges"],
+  ])("%s has no rgb() or hex literal left", (_, start, end) => {
+    const region = section(start, end);
+    expect(region).not.toMatch(/rgba?\(/);
+    expect(region).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+  });
+
+  it("reads the Tailwind ramps for the review colors", () => {
+    expect(ruleFor(indexCss, ".heading-anchor").body).toContain(
+      "var(--color-blue-500)",
+    );
+    expect(ruleFor(indexCss, ".line-anchor-highlight").body).toContain(
+      "var(--color-blue-500)",
+    );
+    expect(ruleFor(indexCss, ".review-status-badge--declined").body).toContain(
+      "var(--color-amber-700)",
+    );
+  });
+});

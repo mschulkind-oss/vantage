@@ -774,7 +774,11 @@ code {
 /* Flash animation for content that just changed */
 @keyframes flash-update {
   0% {
-    background-color: rgb(251 191 36 / 0.18);
+    background-color: color-mix(
+      in oklab,
+      var(--color-amber-400) 18%,
+      transparent
+    );
   }
   100% {
     background-color: transparent;
@@ -791,7 +795,11 @@ code {
 
 @keyframes flash-update-dark {
   0% {
-    background-color: rgb(251 191 36 / 0.1);
+    background-color: color-mix(
+      in oklab,
+      var(--color-amber-400) 10%,
+      transparent
+    );
   }
   100% {
     background-color: transparent;
@@ -863,7 +871,7 @@ code {
   top: 0;
   width: 1.5em;
   text-align: center;
-  color: rgb(59 130 246 / 0.6);
+  color: color-mix(in oklab, var(--color-blue-500) 60%, transparent);
   text-decoration: none !important;
   font-weight: 400;
   opacity: 0;
@@ -871,7 +879,7 @@ code {
   scroll-margin-top: 32px;
 }
 .heading-anchor:hover {
-  color: rgb(59 130 246 / 1);
+  color: var(--color-blue-500);
   text-decoration: none !important;
 }
 h1:hover > .heading-anchor,
@@ -888,8 +896,9 @@ h6:hover > .heading-anchor,
    Line anchor highlights (#L42, #L42-L50)
    ────────────────────────────────────────── */
 .line-anchor-highlight {
-  background: rgb(59 130 246 / 0.08);
-  border-left: 3px solid rgb(59 130 246 / 0.5);
+  background: color-mix(in oklab, var(--color-blue-500) 8%, transparent);
+  border-left: 3px solid
+    color-mix(in oklab, var(--color-blue-500) 50%, transparent);
   padding-left: 12px;
   border-radius: 4px;
   cursor: pointer;
@@ -897,14 +906,18 @@ h6:hover > .heading-anchor,
   scroll-margin-top: 32px;
 }
 .line-anchor-highlight:hover {
-  background: rgb(59 130 246 / 0.12);
+  background: color-mix(in oklab, var(--color-blue-500) 12%, transparent);
 }
 .dark .line-anchor-highlight {
-  background: rgb(59 130 246 / 0.1);
-  border-left-color: rgb(96 165 250 / 0.5);
+  background: color-mix(in oklab, var(--color-blue-500) 10%, transparent);
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-blue-400) 50%,
+    transparent
+  );
 }
 .dark .line-anchor-highlight:hover {
-  background: rgb(59 130 246 / 0.16);
+  background: color-mix(in oklab, var(--color-blue-500) 16%, transparent);
 }
 
 /* ──────────────────────────────────────────
@@ -931,13 +944,26 @@ h6:hover > .heading-anchor,
    COMMENT_HIGHLIGHT). A highlight takes no border or padding, so the
    underline stands in for the old bottom border. */
 ::highlight(review-comment) {
-  background-color: rgb(250 204 21 / 0.35); /* yellow-400/35 */
-  text-decoration: underline 2px rgb(234 179 8 / 0.6);
+  background-color: color-mix(
+    in oklab,
+    var(--color-yellow-400) 35%,
+    transparent
+  ); /* yellow-400/35 */
+  text-decoration: underline 2px
+    color-mix(in oklab, var(--color-yellow-500) 60%, transparent);
   text-underline-offset: 2px;
 }
 .dark ::highlight(review-comment) {
-  background-color: rgb(234 179 8 / 0.2);
-  text-decoration-color: rgb(234 179 8 / 0.4);
+  background-color: color-mix(
+    in oklab,
+    var(--color-yellow-500) 20%,
+    transparent
+  );
+  text-decoration-color: color-mix(
+    in oklab,
+    var(--color-yellow-500) 40%,
+    transparent
+  );
 }
 
 /* Inline comment block inserted after the paragraph */
@@ -965,17 +991,22 @@ h6:hover > .heading-anchor,
   align-items: flex-start;
   gap: 8px;
   padding: 10px 14px;
-  border-left: 3px solid rgb(59 130 246 / 0.6); /* blue-500 */
-  background: rgb(59 130 246 / 0.05);
+  border-left: 3px solid
+    color-mix(in oklab, var(--color-blue-500) 60%, transparent); /* blue-500 */
+  background: color-mix(in oklab, var(--color-blue-500) 5%, transparent);
   border-radius: 0 6px 6px 0;
   font-size: 13px;
   line-height: 1.5;
-  color: rgb(71 85 105); /* slate-600 */
+  color: var(--color-slate-600); /* slate-600 */
 }
 .dark .review-inline-comment-body {
-  border-left-color: rgb(96 165 250 / 0.5); /* blue-400 */
-  background: rgb(59 130 246 / 0.08);
-  color: rgb(203 213 225); /* slate-300 */
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-blue-400) 50%,
+    transparent
+  ); /* blue-400 */
+  background: color-mix(in oklab, var(--color-blue-500) 8%, transparent);
+  color: var(--color-slate-300); /* slate-300 */
 }
 .review-inline-comment-icon {
   flex-shrink: 0;
@@ -989,21 +1020,21 @@ h6:hover > .heading-anchor,
   word-break: break-word;
 }
 .review-inline-comment-text code {
-  background: rgb(241 245 249);
+  background: var(--color-slate-100);
   padding: 0.15em 0.35em;
   border-radius: 3px;
   font-size: 0.85em;
   font-family: "JetBrains Mono", "Fira Code", monospace;
 }
 .dark .review-inline-comment-text code {
-  background: rgb(30 41 59);
+  background: var(--color-slate-800);
 }
 .review-inline-comment-text a {
-  color: rgb(37 99 235);
+  color: var(--color-blue-600);
   text-decoration: underline;
 }
 .dark .review-inline-comment-text a {
-  color: rgb(96 165 250);
+  color: var(--color-blue-400);
 }
 .review-inline-comment-text p {
   margin: 0.25em 0;
@@ -1020,7 +1051,7 @@ h6:hover > .heading-anchor,
   padding-left: 1.4em;
 }
 .review-inline-comment-text pre {
-  background: rgb(241 245 249);
+  background: var(--color-slate-100);
   padding: 0.4em 0.6em;
   border-radius: 4px;
   font-size: 0.85em;
@@ -1028,19 +1059,19 @@ h6:hover > .heading-anchor,
   margin: 0.3em 0;
 }
 .dark .review-inline-comment-text pre {
-  background: rgb(30 41 59);
+  background: var(--color-slate-800);
 }
 .review-inline-comment-text code a,
 .review-inline-comment-text pre a,
 .review-inline-comment-text a code {
-  color: rgb(37 99 235);
+  color: var(--color-blue-600);
   text-decoration: underline;
   text-decoration-style: dotted;
 }
 .dark .review-inline-comment-text code a,
 .dark .review-inline-comment-text pre a,
 .dark .review-inline-comment-text a code {
-  color: rgb(96 165 250);
+  color: var(--color-blue-400);
 }
 .review-inline-comment-delete {
   flex-shrink: 0;
@@ -1052,7 +1083,7 @@ h6:hover > .heading-anchor,
   border-radius: 6px;
   font-size: 18px;
   line-height: 1;
-  color: rgb(148 163 184); /* slate-400 */
+  color: var(--color-slate-400); /* slate-400 */
   cursor: pointer;
   transition:
     color 0.15s,
@@ -1062,28 +1093,36 @@ h6:hover > .heading-anchor,
   padding: 0;
 }
 .review-inline-comment-delete:hover {
-  color: rgb(239 68 68); /* red-500 */
-  background: rgb(239 68 68 / 0.1);
+  color: var(--color-red-500); /* red-500 */
+  background: color-mix(in oklab, var(--color-red-500) 10%, transparent);
 }
 
 /* Outdated comment blocks (text no longer matches) — amber/yellow theme */
 .review-inline-comment--outdated {
-  border: 1px solid rgb(245 158 11 / 0.3);
+  border: 1px solid color-mix(in oklab, var(--color-amber-500) 30%, transparent);
   border-radius: 6px;
-  background: rgb(245 158 11 / 0.04);
+  background: color-mix(in oklab, var(--color-amber-500) 4%, transparent);
 }
 .dark .review-inline-comment--outdated {
-  border-color: rgb(245 158 11 / 0.2);
-  background: rgb(245 158 11 / 0.06);
+  border-color: color-mix(in oklab, var(--color-amber-500) 20%, transparent);
+  background: color-mix(in oklab, var(--color-amber-500) 6%, transparent);
 }
 .review-inline-comment-body--outdated {
-  border-left-color: rgb(245 158 11 / 0.6) !important;
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-amber-500) 60%,
+    transparent
+  ) !important;
   background: transparent !important;
   flex-direction: row;
   gap: 10px;
 }
 .dark .review-inline-comment-body--outdated {
-  border-left-color: rgb(245 158 11 / 0.5) !important;
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-amber-500) 50%,
+    transparent
+  ) !important;
 }
 .review-inline-comment-content {
   /* The basis is the readable-width floor that decides when the action row
@@ -1106,28 +1145,28 @@ h6:hover > .heading-anchor,
   padding: 1px 8px;
   border-radius: 4px;
   margin-bottom: 6px;
-  color: rgb(71 85 105); /* slate-600 */
-  background: rgb(100 116 139 / 0.12);
+  color: var(--color-slate-600); /* slate-600 */
+  background: color-mix(in oklab, var(--color-slate-500) 12%, transparent);
 }
 .review-status-badge--addressed {
-  color: rgb(21 128 61); /* green-700 */
-  background: rgb(22 163 74 / 0.12);
+  color: var(--color-green-700); /* green-700 */
+  background: color-mix(in oklab, var(--color-green-600) 12%, transparent);
 }
 .review-status-badge--declined {
-  color: rgb(180 83 9); /* amber-700 */
-  background: rgb(245 158 11 / 0.12);
+  color: var(--color-amber-700); /* amber-700 */
+  background: color-mix(in oklab, var(--color-amber-500) 12%, transparent);
 }
 .dark .review-status-badge {
-  color: rgb(148 163 184); /* slate-400 */
-  background: rgb(100 116 139 / 0.18);
+  color: var(--color-slate-400); /* slate-400 */
+  background: color-mix(in oklab, var(--color-slate-500) 18%, transparent);
 }
 .dark .review-status-badge--addressed {
-  color: rgb(74 222 128); /* green-400 */
-  background: rgb(74 222 128 / 0.14);
+  color: var(--color-green-400); /* green-400 */
+  background: color-mix(in oklab, var(--color-green-400) 14%, transparent);
 }
 .dark .review-status-badge--declined {
-  color: rgb(251 191 36); /* amber-400 */
-  background: rgb(245 158 11 / 0.15);
+  color: var(--color-amber-400); /* amber-400 */
+  background: color-mix(in oklab, var(--color-amber-500) 15%, transparent);
 }
 /*
  * Anchor state — where this comment used to live. Placement alone is a
@@ -1135,11 +1174,11 @@ h6:hover > .heading-anchor,
  */
 .review-detached-locator {
   font-size: 11px;
-  color: rgb(148 163 184); /* slate-400 */
+  color: var(--color-slate-400); /* slate-400 */
   margin-bottom: 4px;
 }
 .dark .review-detached-locator {
-  color: rgb(100 116 139); /* slate-500 */
+  color: var(--color-slate-500); /* slate-500 */
 }
 /*
  * The reviewer's selected text. No strikethrough: this is the record of what
@@ -1149,16 +1188,21 @@ h6:hover > .heading-anchor,
 .review-outdated-quote {
   font-size: 12px;
   line-height: 1.5;
-  color: rgb(100 116 139); /* slate-500 */
-  border-left: 2px solid rgb(203 213 225 / 0.6); /* slate-300 */
+  color: var(--color-slate-500); /* slate-500 */
+  border-left: 2px solid
+    color-mix(in oklab, var(--color-slate-300) 60%, transparent); /* slate-300 */
   padding-left: 10px;
   margin: 4px 0 8px 0;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .dark .review-outdated-quote {
-  color: rgb(148 163 184); /* slate-400 */
-  border-left-color: rgb(71 85 105 / 0.6);
+  color: var(--color-slate-400); /* slate-400 */
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-slate-600) 60%,
+    transparent
+  );
 }
 .review-inline-comment-actions {
   display: flex;
@@ -1176,27 +1220,31 @@ h6:hover > .heading-anchor,
    (selection_length=0) or when a hash check matched but the substring
    couldn't be wrapped (e.g. crosses inline element boundaries). */
 .review-highlight-block {
-  background: rgb(250 204 21 / 0.18);
-  box-shadow: inset 3px 0 0 rgb(234 179 8 / 0.5);
+  background: color-mix(in oklab, var(--color-yellow-400) 18%, transparent);
+  box-shadow: inset 3px 0 0
+    color-mix(in oklab, var(--color-yellow-500) 50%, transparent);
   border-radius: 4px;
   transition: background 0.2s;
 }
 .dark .review-highlight-block {
-  background: rgb(234 179 8 / 0.12);
-  box-shadow: inset 3px 0 0 rgb(234 179 8 / 0.4);
+  background: color-mix(in oklab, var(--color-yellow-500) 12%, transparent);
+  box-shadow: inset 3px 0 0
+    color-mix(in oklab, var(--color-yellow-500) 40%, transparent);
 }
 
 /* Block whose source-line still matches but content has changed — faint
    amber tint communicates "the comment lives here, but the text moved." */
 .review-highlight-block-divergent {
-  background: rgb(245 158 11 / 0.08);
-  box-shadow: inset 3px 0 0 rgb(245 158 11 / 0.45);
+  background: color-mix(in oklab, var(--color-amber-500) 8%, transparent);
+  box-shadow: inset 3px 0 0
+    color-mix(in oklab, var(--color-amber-500) 45%, transparent);
   border-radius: 4px;
   transition: background 0.2s;
 }
 .dark .review-highlight-block-divergent {
-  background: rgb(245 158 11 / 0.1);
-  box-shadow: inset 3px 0 0 rgb(245 158 11 / 0.4);
+  background: color-mix(in oklab, var(--color-amber-500) 10%, transparent);
+  box-shadow: inset 3px 0 0
+    color-mix(in oklab, var(--color-amber-500) 40%, transparent);
 }
 
 /* Toast — shared between PR1 multi-block hint and any future ad-hoc hints */
@@ -1206,20 +1254,24 @@ h6:hover > .heading-anchor,
   z-index: 100;
   font-size: 12px;
   font-weight: 500;
-  color: rgb(180 83 9); /* amber-700 */
-  background: rgb(254 243 199); /* amber-100 */
-  border: 1px solid rgb(245 158 11 / 0.4);
+  color: var(--color-amber-700); /* amber-700 */
+  background: var(--color-amber-100); /* amber-100 */
+  border: 1px solid color-mix(in oklab, var(--color-amber-500) 40%, transparent);
   padding: 4px 12px;
   border-radius: 6px;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--color-black) 10%, transparent);
   pointer-events: none;
   animation: toast-fade 2.5s ease-out forwards;
 }
 .dark .review-blocked-toast {
-  color: rgb(251 191 36); /* amber-400 */
-  background: rgb(120 53 15 / 0.8); /* amber-900 */
-  border-color: rgb(245 158 11 / 0.3);
+  color: var(--color-amber-400); /* amber-400 */
+  background: color-mix(
+    in oklab,
+    var(--color-amber-900) 80%,
+    transparent
+  ); /* amber-900 */
+  border-color: color-mix(in oklab, var(--color-amber-500) 30%, transparent);
 }
 @keyframes toast-fade {
   0% {
@@ -1245,19 +1297,24 @@ h6:hover > .heading-anchor,
   font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
-  color: rgb(180 83 9); /* amber-700 */
-  background: rgb(254 243 199); /* amber-100 */
-  border: 1px solid rgb(245 158 11 / 0.4);
+  color: var(--color-amber-700); /* amber-700 */
+  background: var(--color-amber-100); /* amber-100 */
+  border: 1px solid color-mix(in oklab, var(--color-amber-500) 40%, transparent);
   padding: 10px 16px;
   border-radius: 8px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  box-shadow: 0 4px 16px
+    color-mix(in oklab, var(--color-black) 15%, transparent);
   pointer-events: none;
   animation: toast-fade 6s ease-out forwards;
 }
 .dark .copy-error-toast {
-  color: rgb(251 191 36); /* amber-400 */
-  background: rgb(120 53 15 / 0.9); /* amber-900 */
-  border-color: rgb(245 158 11 / 0.3);
+  color: var(--color-amber-400); /* amber-400 */
+  background: color-mix(
+    in oklab,
+    var(--color-amber-900) 90%,
+    transparent
+  ); /* amber-900 */
+  border-color: color-mix(in oklab, var(--color-amber-500) 30%, transparent);
 }
 
 /* Hover-to-comment: highlight the whole block whose vertical span the
@@ -1266,16 +1323,26 @@ h6:hover > .heading-anchor,
    works — the click handler defers to any active selection. */
 .review-block-hovered {
   cursor: pointer;
-  background: rgb(59 130 246 / 0.08); /* blue-500/8 */
-  box-shadow: inset 2px 0 0 rgb(59 130 246 / 0.5);
+  background: color-mix(
+    in oklab,
+    var(--color-blue-500) 8%,
+    transparent
+  ); /* blue-500/8 */
+  box-shadow: inset 2px 0 0
+    color-mix(in oklab, var(--color-blue-500) 50%, transparent);
   border-radius: 4px;
   transition:
     background 0.12s,
     box-shadow 0.12s;
 }
 .dark .review-block-hovered {
-  background: rgb(96 165 250 / 0.1); /* blue-400/10 */
-  box-shadow: inset 2px 0 0 rgb(96 165 250 / 0.5);
+  background: color-mix(
+    in oklab,
+    var(--color-blue-400) 10%,
+    transparent
+  ); /* blue-400/10 */
+  box-shadow: inset 2px 0 0
+    color-mix(in oklab, var(--color-blue-400) 50%, transparent);
 }
 
 /* Tables and their cells as comment targets.
@@ -1294,32 +1361,38 @@ h6:hover > .heading-anchor,
 table.review-highlight-block,
 td.review-highlight-block,
 th.review-highlight-block {
-  box-shadow: inset 0 0 0 2px rgb(234 179 8 / 0.6);
+  box-shadow: inset 0 0 0 2px
+    color-mix(in oklab, var(--color-yellow-500) 60%, transparent);
 }
 .dark table.review-highlight-block,
 .dark td.review-highlight-block,
 .dark th.review-highlight-block {
-  box-shadow: inset 0 0 0 2px rgb(234 179 8 / 0.5);
+  box-shadow: inset 0 0 0 2px
+    color-mix(in oklab, var(--color-yellow-500) 50%, transparent);
 }
 table.review-highlight-block-divergent,
 td.review-highlight-block-divergent,
 th.review-highlight-block-divergent {
-  box-shadow: inset 0 0 0 2px rgb(245 158 11 / 0.5);
+  box-shadow: inset 0 0 0 2px
+    color-mix(in oklab, var(--color-amber-500) 50%, transparent);
 }
 .dark table.review-highlight-block-divergent,
 .dark td.review-highlight-block-divergent,
 .dark th.review-highlight-block-divergent {
-  box-shadow: inset 0 0 0 2px rgb(245 158 11 / 0.45);
+  box-shadow: inset 0 0 0 2px
+    color-mix(in oklab, var(--color-amber-500) 45%, transparent);
 }
 table.review-block-hovered,
 td.review-block-hovered,
 th.review-block-hovered {
-  box-shadow: inset 0 0 0 2px rgb(59 130 246 / 0.55);
+  box-shadow: inset 0 0 0 2px
+    color-mix(in oklab, var(--color-blue-500) 55%, transparent);
 }
 .dark table.review-block-hovered,
 .dark td.review-block-hovered,
 .dark th.review-block-hovered {
-  box-shadow: inset 0 0 0 2px rgb(96 165 250 / 0.55);
+  box-shadow: inset 0 0 0 2px
+    color-mix(in oklab, var(--color-blue-400) 55%, transparent);
 }
 
 /* Collapsed resolved-comment indicator */
@@ -1330,18 +1403,19 @@ th.review-block-hovered {
   padding: 4px 12px;
   margin: 8px 0;
   border-radius: 6px;
-  background: rgb(34 197 94 / 0.06);
-  border: 1px dashed rgb(34 197 94 / 0.25);
+  background: color-mix(in oklab, var(--color-green-500) 6%, transparent);
+  border: 1px dashed
+    color-mix(in oklab, var(--color-green-500) 25%, transparent);
   font-size: 12px;
   font-weight: 500;
-  color: rgb(22 163 74); /* green-600 */
+  color: var(--color-green-600); /* green-600 */
   cursor: pointer;
   font-style: normal;
   width: 100%;
   text-align: left;
 }
 .review-resolved-indicator:hover {
-  background: rgb(34 197 94 / 0.12);
+  background: color-mix(in oklab, var(--color-green-500) 12%, transparent);
 }
 .review-resolved-indicator-caret {
   margin-left: auto;
@@ -1354,12 +1428,16 @@ th.review-block-hovered {
 /* Resolved threads read as archive, not as open work. */
 .review-inline-comment--resolved .review-inline-comment-body {
   opacity: 0.75;
-  border-left-color: rgb(148 163 184 / 0.5);
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-slate-400) 50%,
+    transparent
+  );
 }
 .dark .review-resolved-indicator {
-  background: rgb(34 197 94 / 0.08);
-  border-color: rgb(74 222 128 / 0.2);
-  color: rgb(74 222 128); /* green-400 */
+  background: color-mix(in oklab, var(--color-green-500) 8%, transparent);
+  border-color: color-mix(in oklab, var(--color-green-400) 20%, transparent);
+  color: var(--color-green-400); /* green-400 */
 }
 .review-resolved-indicator-icon {
   font-size: 13px;
@@ -1377,7 +1455,7 @@ th.review-block-hovered {
   border-radius: 6px;
   font-size: 15px;
   line-height: 1;
-  color: rgb(148 163 184); /* slate-400 */
+  color: var(--color-slate-400); /* slate-400 */
   cursor: pointer;
   transition:
     color 0.15s,
@@ -1387,8 +1465,8 @@ th.review-block-hovered {
   padding: 0;
 }
 .review-inline-comment-edit:hover {
-  color: rgb(59 130 246); /* blue-500 */
-  background: rgb(59 130 246 / 0.1);
+  color: var(--color-blue-500); /* blue-500 */
+  background: color-mix(in oklab, var(--color-blue-500) 10%, transparent);
 }
 
 /* Inline edit textarea + buttons */
@@ -1397,10 +1475,10 @@ th.review-block-hovered {
   font-size: 13px;
   line-height: 1.5;
   padding: 6px 8px;
-  border: 1px solid rgb(59 130 246 / 0.4);
+  border: 1px solid color-mix(in oklab, var(--color-blue-500) 40%, transparent);
   border-radius: 4px;
-  background: rgb(255 255 255);
-  color: rgb(71 85 105);
+  background: var(--color-white);
+  color: var(--color-slate-600);
   resize: vertical;
   min-height: 48px;
   margin-top: 4px;
@@ -1408,17 +1486,19 @@ th.review-block-hovered {
   outline: none;
 }
 .review-inline-edit-area:focus {
-  border-color: rgb(59 130 246);
-  box-shadow: 0 0 0 2px rgb(59 130 246 / 0.15);
+  border-color: var(--color-blue-500);
+  box-shadow: 0 0 0 2px
+    color-mix(in oklab, var(--color-blue-500) 15%, transparent);
 }
 .dark .review-inline-edit-area {
-  background: rgb(15 23 42);
-  color: rgb(203 213 225);
-  border-color: rgb(96 165 250 / 0.4);
+  background: var(--color-slate-900);
+  color: var(--color-slate-300);
+  border-color: color-mix(in oklab, var(--color-blue-400) 40%, transparent);
 }
 .dark .review-inline-edit-area:focus {
-  border-color: rgb(96 165 250);
-  box-shadow: 0 0 0 2px rgb(96 165 250 / 0.15);
+  border-color: var(--color-blue-400);
+  box-shadow: 0 0 0 2px
+    color-mix(in oklab, var(--color-blue-400) 15%, transparent);
 }
 /* A comment box's foot (docs/reference/comment-autosave.md §3.4): the hint,
    then where the box's saves stand, beside its one button, Close. Shared by
@@ -1431,30 +1511,30 @@ th.review-block-hovered {
   font-size: 11px;
 }
 .comment-box-hint {
-  color: rgb(100 116 139); /* slate-500 */
+  color: var(--color-slate-500); /* slate-500 */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
 }
 .dark .comment-box-hint {
-  color: rgb(148 163 184);
+  color: var(--color-slate-400);
 }
 .comment-box-status {
   margin-left: auto;
-  color: rgb(100 116 139);
+  color: var(--color-slate-500);
   white-space: nowrap;
   border-radius: 4px;
   padding: 0 4px;
 }
 .dark .comment-box-status {
-  color: rgb(148 163 184);
+  color: var(--color-slate-400);
 }
 .comment-box-status--retrying {
-  color: rgb(180 83 9); /* amber-700 */
+  color: var(--color-amber-700); /* amber-700 */
 }
 .dark .comment-box-status--retrying {
-  color: rgb(252 211 77); /* amber-300 */
+  color: var(--color-amber-300); /* amber-300 */
 }
 .comment-box-close {
   font-size: 11px;
@@ -1463,19 +1543,19 @@ th.review-block-hovered {
   border-radius: 4px;
   cursor: pointer;
   background: none;
-  color: rgb(71 85 105);
-  border: 1px solid rgb(203 213 225 / 0.8);
+  color: var(--color-slate-600);
+  border: 1px solid color-mix(in oklab, var(--color-slate-300) 80%, transparent);
   flex-shrink: 0;
 }
 .comment-box-close:hover {
-  background: rgb(241 245 249);
+  background: var(--color-slate-100);
 }
 .dark .comment-box-close {
-  border-color: rgb(71 85 105 / 0.8);
-  color: rgb(203 213 225);
+  border-color: color-mix(in oklab, var(--color-slate-600) 80%, transparent);
+  color: var(--color-slate-300);
 }
 .dark .comment-box-close:hover {
-  background: rgb(30 41 59);
+  background: var(--color-slate-800);
 }
 
 /* Reaction sub-block (rendered inside the inline comment for items that
@@ -1484,15 +1564,20 @@ th.review-block-hovered {
 .review-reaction {
   margin-top: 8px;
   padding: 6px 8px;
-  border-left: 2px solid rgb(59 130 246 / 0.5);
-  background: rgb(59 130 246 / 0.04);
+  border-left: 2px solid
+    color-mix(in oklab, var(--color-blue-500) 50%, transparent);
+  background: color-mix(in oklab, var(--color-blue-500) 4%, transparent);
   border-radius: 0 4px 4px 0;
   font-size: 12px;
   line-height: 1.45;
 }
 .dark .review-reaction {
-  border-left-color: rgb(96 165 250 / 0.45);
-  background: rgb(59 130 246 / 0.08);
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-blue-400) 45%,
+    transparent
+  );
+  background: color-mix(in oklab, var(--color-blue-500) 8%, transparent);
 }
 .review-reaction-header {
   display: flex;
@@ -1506,33 +1591,33 @@ th.review-block-hovered {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: rgb(37 99 235);
-  background: rgb(59 130 246 / 0.12);
+  color: var(--color-blue-600);
+  background: color-mix(in oklab, var(--color-blue-500) 12%, transparent);
   padding: 1px 6px;
   border-radius: 4px;
 }
 .dark .review-reaction-badge {
-  color: rgb(147 197 253);
-  background: rgb(59 130 246 / 0.22);
+  color: var(--color-blue-300);
+  background: color-mix(in oklab, var(--color-blue-500) 22%, transparent);
 }
 /* Per-actor badge tints in the sidebar thread, mirroring the inline ones. */
 .review-reaction-badge--reviewer {
-  color: rgb(22 163 74);
-  background: rgb(34 197 94 / 0.12);
+  color: var(--color-green-600);
+  background: color-mix(in oklab, var(--color-green-500) 12%, transparent);
 }
 .dark .review-reaction-badge--reviewer {
-  color: rgb(134 239 172);
-  background: rgb(34 197 94 / 0.22);
+  color: var(--color-green-300);
+  background: color-mix(in oklab, var(--color-green-500) 22%, transparent);
 }
 .review-reaction-badge--noted,
 .review-reaction-badge--declined {
-  color: rgb(100 116 139);
-  background: rgb(148 163 184 / 0.16);
+  color: var(--color-slate-500);
+  background: color-mix(in oklab, var(--color-slate-400) 16%, transparent);
 }
 .dark .review-reaction-badge--noted,
 .dark .review-reaction-badge--declined {
-  color: rgb(203 213 225);
-  background: rgb(148 163 184 / 0.22);
+  color: var(--color-slate-300);
+  background: color-mix(in oklab, var(--color-slate-400) 22%, transparent);
 }
 .review-stripe-tooltip-actor {
   font-weight: 600;
@@ -1545,10 +1630,10 @@ th.review-block-hovered {
 .review-reaction-summary {
   flex: 1;
   font-weight: 500;
-  color: rgb(51 65 85);
+  color: var(--color-slate-700);
 }
 .review-reaction-summary code {
-  background: rgb(241 245 249);
+  background: var(--color-slate-100);
   padding: 0.1em 0.3em;
   border-radius: 3px;
   font-size: 0.85em;
@@ -1556,7 +1641,7 @@ th.review-block-hovered {
   font-weight: 400;
 }
 .review-reaction-summary a {
-  color: rgb(37 99 235);
+  color: var(--color-blue-600);
   text-decoration: underline;
 }
 .review-reaction-summary p {
@@ -1574,7 +1659,7 @@ th.review-block-hovered {
   padding-left: 1.4em;
 }
 .review-reaction-summary pre {
-  background: rgb(241 245 249);
+  background: var(--color-slate-100);
   padding: 0.3em 0.5em;
   border-radius: 4px;
   font-size: 0.82em;
@@ -1585,26 +1670,26 @@ th.review-block-hovered {
 .review-reaction-summary code a,
 .review-reaction-summary pre a,
 .review-reaction-summary a code {
-  color: rgb(37 99 235);
+  color: var(--color-blue-600);
   text-decoration: underline;
   text-decoration-style: dotted;
 }
 .dark .review-reaction-summary {
-  color: rgb(203 213 225);
+  color: var(--color-slate-300);
 }
 .dark .review-reaction-summary code {
-  background: rgb(30 41 59);
+  background: var(--color-slate-800);
 }
 .dark .review-reaction-summary a {
-  color: rgb(96 165 250);
+  color: var(--color-blue-400);
 }
 .dark .review-reaction-summary pre {
-  background: rgb(30 41 59);
+  background: var(--color-slate-800);
 }
 .dark .review-reaction-summary code a,
 .dark .review-reaction-summary pre a,
 .dark .review-reaction-summary a code {
-  color: rgb(96 165 250);
+  color: var(--color-blue-400);
 }
 
 /* Thread: conversation-style stacked replies below the original comment. */
@@ -1619,15 +1704,20 @@ th.review-block-hovered {
   gap: 6px;
   align-items: baseline;
   padding: 4px 8px;
-  border-left: 2px solid rgb(148 163 184 / 0.3);
+  border-left: 2px solid
+    color-mix(in oklab, var(--color-slate-400) 30%, transparent);
   border-radius: 0 4px 4px 0;
   font-size: 12px;
   line-height: 1.45;
-  background: rgb(241 245 249 / 0.5);
+  background: color-mix(in oklab, var(--color-slate-100) 50%, transparent);
 }
 .dark .review-thread-entry {
-  border-left-color: rgb(100 116 139 / 0.4);
-  background: rgb(30 41 59 / 0.5);
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-slate-500) 40%,
+    transparent
+  );
+  background: color-mix(in oklab, var(--color-slate-800) 50%, transparent);
 }
 .review-thread-badge {
   display: inline-block;
@@ -1640,59 +1730,59 @@ th.review-block-hovered {
   flex-shrink: 0;
 }
 .review-thread-badge--agent {
-  color: rgb(37 99 235);
-  background: rgb(59 130 246 / 0.12);
+  color: var(--color-blue-600);
+  background: color-mix(in oklab, var(--color-blue-500) 12%, transparent);
 }
 .dark .review-thread-badge--agent {
-  color: rgb(147 197 253);
-  background: rgb(59 130 246 / 0.22);
+  color: var(--color-blue-300);
+  background: color-mix(in oklab, var(--color-blue-500) 22%, transparent);
 }
 .review-thread-badge--reviewer {
-  color: rgb(22 163 74);
-  background: rgb(34 197 94 / 0.12);
+  color: var(--color-green-600);
+  background: color-mix(in oklab, var(--color-green-500) 12%, transparent);
 }
 .dark .review-thread-badge--reviewer {
-  color: rgb(134 239 172);
-  background: rgb(34 197 94 / 0.22);
+  color: var(--color-green-300);
+  background: color-mix(in oklab, var(--color-green-500) 22%, transparent);
 }
 /* Terminal turns (accepted / declined) are muted — they close a round rather
    than asking for another one. */
 .review-thread-badge--noted,
 .review-thread-badge--declined {
-  color: rgb(100 116 139);
-  background: rgb(148 163 184 / 0.16);
+  color: var(--color-slate-500);
+  background: color-mix(in oklab, var(--color-slate-400) 16%, transparent);
 }
 .dark .review-thread-badge--noted,
 .dark .review-thread-badge--declined {
-  color: rgb(203 213 225);
-  background: rgb(148 163 184 / 0.22);
+  color: var(--color-slate-300);
+  background: color-mix(in oklab, var(--color-slate-400) 22%, transparent);
 }
 .review-thread-text {
   flex: 1;
   font-weight: 400;
-  color: rgb(51 65 85);
+  color: var(--color-slate-700);
 }
 .dark .review-thread-text {
-  color: rgb(203 213 225);
+  color: var(--color-slate-300);
 }
 .review-thread-text code {
-  background: rgb(241 245 249);
+  background: var(--color-slate-100);
   padding: 0.1em 0.3em;
   border-radius: 3px;
   font-size: 0.85em;
   font-family: "JetBrains Mono", "Fira Code", monospace;
 }
 .dark .review-thread-text code {
-  background: rgb(30 41 59);
+  background: var(--color-slate-800);
 }
 
 /* Reply button in inline comment actions */
 .review-inline-comment-reply {
   font-size: 11px;
   font-weight: 500;
-  color: rgb(37 99 235);
+  color: var(--color-blue-600);
   background: none;
-  border: 1px solid rgb(59 130 246 / 0.4);
+  border: 1px solid color-mix(in oklab, var(--color-blue-500) 40%, transparent);
   border-radius: 4px;
   padding: 2px 10px;
   cursor: pointer;
@@ -1703,16 +1793,16 @@ th.review-block-hovered {
     background 0.15s;
 }
 .review-inline-comment-reply:hover {
-  background: rgb(59 130 246 / 0.08);
-  border-color: rgb(59 130 246 / 0.6);
+  background: color-mix(in oklab, var(--color-blue-500) 8%, transparent);
+  border-color: color-mix(in oklab, var(--color-blue-500) 60%, transparent);
 }
 .dark .review-inline-comment-reply {
-  color: rgb(96 165 250);
-  border-color: rgb(96 165 250 / 0.4);
+  color: var(--color-blue-400);
+  border-color: color-mix(in oklab, var(--color-blue-400) 40%, transparent);
 }
 .dark .review-inline-comment-reply:hover {
-  background: rgb(59 130 246 / 0.15);
-  border-color: rgb(96 165 250 / 0.7);
+  background: color-mix(in oklab, var(--color-blue-500) 15%, transparent);
+  border-color: color-mix(in oklab, var(--color-blue-400) 70%, transparent);
 }
 
 /* Copy and Reopen share the Reply button's outline treatment: they are all
@@ -1721,9 +1811,9 @@ th.review-block-hovered {
 .review-inline-comment-reopen {
   font-size: 11px;
   font-weight: 500;
-  color: rgb(37 99 235);
+  color: var(--color-blue-600);
   background: none;
-  border: 1px solid rgb(59 130 246 / 0.4);
+  border: 1px solid color-mix(in oklab, var(--color-blue-500) 40%, transparent);
   border-radius: 4px;
   padding: 2px 10px;
   cursor: pointer;
@@ -1735,22 +1825,22 @@ th.review-block-hovered {
 }
 .review-inline-comment-copy:hover,
 .review-inline-comment-reopen:hover {
-  background: rgb(59 130 246 / 0.08);
-  border-color: rgb(59 130 246 / 0.6);
+  background: color-mix(in oklab, var(--color-blue-500) 8%, transparent);
+  border-color: color-mix(in oklab, var(--color-blue-500) 60%, transparent);
 }
 .dark .review-inline-comment-copy,
 .dark .review-inline-comment-reopen {
-  color: rgb(96 165 250);
-  border-color: rgb(96 165 250 / 0.4);
+  color: var(--color-blue-400);
+  border-color: color-mix(in oklab, var(--color-blue-400) 40%, transparent);
 }
 .dark .review-inline-comment-copy:hover,
 .dark .review-inline-comment-reopen:hover {
-  background: rgb(59 130 246 / 0.15);
-  border-color: rgb(96 165 250 / 0.7);
+  background: color-mix(in oklab, var(--color-blue-500) 15%, transparent);
+  border-color: color-mix(in oklab, var(--color-blue-400) 70%, transparent);
 }
 .review-inline-comment-copy--done {
-  color: rgb(22 163 74);
-  border-color: rgb(34 197 94 / 0.5);
+  color: var(--color-green-600);
+  border-color: color-mix(in oklab, var(--color-green-500) 50%, transparent);
 }
 /* Armed delete: reads as the destructive commit it is. */
 .review-inline-comment-delete--armed {
@@ -1759,13 +1849,13 @@ th.review-block-hovered {
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 4px;
-  color: rgb(255 255 255);
-  background: rgb(220 38 38);
+  color: var(--color-white);
+  background: var(--color-red-600);
   opacity: 1;
 }
 .dark .review-inline-comment-copy--done {
-  color: rgb(74 222 128);
-  border-color: rgb(74 222 128 / 0.5);
+  color: var(--color-green-400);
+  border-color: color-mix(in oklab, var(--color-green-400) 50%, transparent);
 }
 
 /* The one-click Open Question answer (design §5.2).
@@ -1810,9 +1900,9 @@ th.review-block-hovered {
   gap: 4px;
   font-size: 11px;
   font-weight: 500;
-  color: rgb(71 85 105);
+  color: var(--color-slate-600);
   background: none;
-  border: 1px solid rgb(203 213 225);
+  border: 1px solid var(--color-slate-300);
   border-radius: 4px;
   padding: 2px 10px;
   cursor: pointer;
@@ -1823,18 +1913,18 @@ th.review-block-hovered {
     background 0.15s;
 }
 .review-oq-answer:hover {
-  background: rgb(241 245 249);
+  background: var(--color-slate-100);
 }
 .review-oq-answer:disabled {
   cursor: default;
   opacity: 0.6;
 }
 .dark .review-oq-answer {
-  color: rgb(203 213 225);
-  border-color: rgb(71 85 105);
+  color: var(--color-slate-300);
+  border-color: var(--color-slate-600);
 }
 .dark .review-oq-answer:hover {
-  background: rgb(51 65 85);
+  background: var(--color-slate-700);
 }
 .review-oq-answer > svg {
   flex-shrink: 0;
@@ -1844,9 +1934,9 @@ th.review-block-hovered {
 .review-oq-take {
   font-size: 11px;
   font-weight: 500;
-  color: rgb(37 99 235);
+  color: var(--color-blue-600);
   background: none;
-  border: 1px solid rgb(59 130 246 / 0.4);
+  border: 1px solid color-mix(in oklab, var(--color-blue-500) 40%, transparent);
   border-radius: 4px;
   padding: 2px 10px;
   cursor: pointer;
@@ -1857,20 +1947,20 @@ th.review-block-hovered {
     background 0.15s;
 }
 .review-oq-take:hover {
-  background: rgb(59 130 246 / 0.08);
-  border-color: rgb(59 130 246 / 0.6);
+  background: color-mix(in oklab, var(--color-blue-500) 8%, transparent);
+  border-color: color-mix(in oklab, var(--color-blue-500) 60%, transparent);
 }
 .review-oq-take:disabled {
   cursor: default;
   opacity: 0.6;
 }
 .dark .review-oq-take {
-  color: rgb(96 165 250);
-  border-color: rgb(96 165 250 / 0.4);
+  color: var(--color-blue-400);
+  border-color: color-mix(in oklab, var(--color-blue-400) 40%, transparent);
 }
 .dark .review-oq-take:hover {
-  background: rgb(59 130 246 / 0.15);
-  border-color: rgb(96 165 250 / 0.7);
+  background: color-mix(in oklab, var(--color-blue-500) 15%, transparent);
+  border-color: color-mix(in oklab, var(--color-blue-400) 70%, transparent);
 }
 /* Already taken, or answered by another comment on the question: the human's
    part is done either way, so one chip says both. A chip rather than a
@@ -1881,8 +1971,8 @@ th.review-block-hovered {
 .review-oq-answered {
   font-size: 11px;
   font-weight: 500;
-  color: rgb(21 128 61);
-  border: 1px solid rgb(34 197 94 / 0.5);
+  color: var(--color-green-700);
+  border: 1px solid color-mix(in oklab, var(--color-green-500) 50%, transparent);
   border-radius: 4px;
   padding: 2px 10px;
   white-space: nowrap;
@@ -1890,19 +1980,19 @@ th.review-block-hovered {
 }
 .dark .review-oq-taken,
 .dark .review-oq-answered {
-  color: rgb(74 222 128);
-  border-color: rgb(74 222 128 / 0.5);
+  color: var(--color-green-400);
+  border-color: color-mix(in oklab, var(--color-green-400) 50%, transparent);
 }
 /* A take that no longer answers the question — the agent replied, or the
    reviewer dismissed it — says what became of it in the quiet ink of a past
    event, beside the Answer… that the question offers again. */
 .review-oq-taken.review-oq-taken--past {
-  color: rgb(71 85 105);
-  border-color: rgb(203 213 225);
+  color: var(--color-slate-600);
+  border-color: var(--color-slate-300);
 }
 .dark .review-oq-taken.review-oq-taken--past {
-  color: rgb(203 213 225);
-  border-color: rgb(71 85 105);
+  color: var(--color-slate-300);
+  border-color: var(--color-slate-600);
 }
 /* Undo, beside the chip. Deliberately quieter than both the take button and the
    chip: it is the way back out of a one-click action, not a peer of it, and it
@@ -1911,7 +2001,7 @@ th.review-block-hovered {
 .review-oq-undo {
   font-size: 11px;
   font-weight: 500;
-  color: rgb(100 116 139);
+  color: var(--color-slate-500);
   background: none;
   border: none;
   border-radius: 4px;
@@ -1923,15 +2013,15 @@ th.review-block-hovered {
     background 0.15s;
 }
 .review-oq-undo:hover {
-  color: rgb(185 28 28);
-  background: rgb(220 38 38 / 0.08);
+  color: var(--color-red-700);
+  background: color-mix(in oklab, var(--color-red-600) 8%, transparent);
 }
 .dark .review-oq-undo {
-  color: rgb(148 163 184);
+  color: var(--color-slate-400);
 }
 .dark .review-oq-undo:hover {
-  color: rgb(252 165 165);
-  background: rgb(248 113 113 / 0.12);
+  color: var(--color-red-300);
+  background: color-mix(in oklab, var(--color-red-400) 12%, transparent);
 }
 /* Edit, beside a pending comment: the leaning's Undo's peer, and the same
    quiet borderless treatment, so an answered row reads as one object with a
@@ -1940,7 +2030,7 @@ th.review-block-hovered {
 .review-oq-edit {
   font-size: 11px;
   font-weight: 500;
-  color: rgb(100 116 139);
+  color: var(--color-slate-500);
   background: none;
   border: none;
   border-radius: 4px;
@@ -1952,15 +2042,15 @@ th.review-block-hovered {
     background 0.15s;
 }
 .review-oq-edit:hover {
-  color: rgb(37 99 235);
-  background: rgb(59 130 246 / 0.08);
+  color: var(--color-blue-600);
+  background: color-mix(in oklab, var(--color-blue-500) 8%, transparent);
 }
 .dark .review-oq-edit {
-  color: rgb(148 163 184);
+  color: var(--color-slate-400);
 }
 .dark .review-oq-edit:hover {
-  color: rgb(96 165 250);
-  background: rgb(59 130 246 / 0.15);
+  color: var(--color-blue-400);
+  background: color-mix(in oklab, var(--color-blue-500) 15%, transparent);
 }
 
 /* Flash used when jumping to a comment from the sidebar. */
@@ -1970,7 +2060,7 @@ th.review-block-hovered {
 @keyframes review-comment-flash {
   0%,
   40% {
-    background: rgb(59 130 246 / 0.18);
+    background: color-mix(in oklab, var(--color-blue-500) 18%, transparent);
   }
   100% {
     background: transparent;
@@ -1983,28 +2073,30 @@ th.review-block-hovered {
   width: 100%;
   margin-top: 8px;
   padding: 6px 8px;
-  border: 1px solid rgb(59 130 246 / 0.4);
+  border: 1px solid color-mix(in oklab, var(--color-blue-500) 40%, transparent);
   border-radius: 6px;
   font-size: 12px;
   font-family: inherit;
   line-height: 1.4;
   resize: vertical;
-  background: rgb(255 255 255);
-  color: rgb(30 41 59);
+  background: var(--color-white);
+  color: var(--color-slate-800);
 }
 .review-inline-reply-area:focus {
   outline: none;
-  border-color: rgb(59 130 246 / 0.7);
-  box-shadow: 0 0 0 2px rgb(59 130 246 / 0.12);
+  border-color: color-mix(in oklab, var(--color-blue-500) 70%, transparent);
+  box-shadow: 0 0 0 2px
+    color-mix(in oklab, var(--color-blue-500) 12%, transparent);
 }
 .dark .review-inline-reply-area {
-  background: rgb(30 41 59);
-  color: rgb(226 232 240);
-  border-color: rgb(96 165 250 / 0.4);
+  background: var(--color-slate-800);
+  color: var(--color-slate-200);
+  border-color: color-mix(in oklab, var(--color-blue-400) 40%, transparent);
 }
 .dark .review-inline-reply-area:focus {
-  border-color: rgb(96 165 250 / 0.7);
-  box-shadow: 0 0 0 2px rgb(96 165 250 / 0.15);
+  border-color: color-mix(in oklab, var(--color-blue-400) 70%, transparent);
+  box-shadow: 0 0 0 2px
+    color-mix(in oklab, var(--color-blue-400) 15%, transparent);
 }
 
 /* Dismiss button: same shape as resolve, slate-toned to communicate
@@ -2012,9 +2104,9 @@ th.review-block-hovered {
 .review-inline-comment-dismiss {
   font-size: 11px;
   font-weight: 500;
-  color: rgb(148 163 184);
+  color: var(--color-slate-400);
   background: none;
-  border: 1px solid rgb(203 213 225 / 0.5);
+  border: 1px solid color-mix(in oklab, var(--color-slate-300) 50%, transparent);
   border-radius: 4px;
   padding: 2px 10px;
   cursor: pointer;
@@ -2025,27 +2117,35 @@ th.review-block-hovered {
     border-color 0.15s;
 }
 .review-inline-comment-dismiss:hover {
-  color: rgb(71 85 105);
-  background: rgb(148 163 184 / 0.12);
-  border-color: rgb(148 163 184 / 0.5);
+  color: var(--color-slate-600);
+  background: color-mix(in oklab, var(--color-slate-400) 12%, transparent);
+  border-color: color-mix(in oklab, var(--color-slate-400) 50%, transparent);
 }
 .dark .review-inline-comment-dismiss {
-  border-color: rgb(71 85 105 / 0.5);
+  border-color: color-mix(in oklab, var(--color-slate-600) 50%, transparent);
 }
 .dark .review-inline-comment-dismiss:hover {
-  color: rgb(203 213 225);
-  background: rgb(71 85 105 / 0.3);
+  color: var(--color-slate-300);
+  background: color-mix(in oklab, var(--color-slate-600) 30%, transparent);
 }
 
 /* Faint outline on the inline comment block when its block has diverged.
    Visual signal that "the comment is here, but the block changed." */
 .review-inline-comment--divergent .review-inline-comment-body {
-  border-left-color: rgb(245 158 11 / 0.6);
-  background: rgb(245 158 11 / 0.04);
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-amber-500) 60%,
+    transparent
+  );
+  background: color-mix(in oklab, var(--color-amber-500) 4%, transparent);
 }
 .dark .review-inline-comment--divergent .review-inline-comment-body {
-  border-left-color: rgb(245 158 11 / 0.45);
-  background: rgb(245 158 11 / 0.08);
+  border-left-color: color-mix(
+    in oklab,
+    var(--color-amber-500) 45%,
+    transparent
+  );
+  background: color-mix(in oklab, var(--color-amber-500) 8%, transparent);
 }
 
 /* ──────────────────────────────────────────

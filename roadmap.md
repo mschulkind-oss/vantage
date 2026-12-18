@@ -26,14 +26,6 @@ Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps,
 
    It changes the built-in look in a dozen small places at once, which is [`OQ-CT2`](docs/reference/color-themes.md#why-its-this-way)'s shape rather than a fix to fold into something else: a PR of its own, before/after in both modes. The guard's skip list is the work list, and each site's target ratio is in its output.
 
-3. [The review UI's literal colors onto the ramps](docs/reference/color-themes.md#5-known-gaps-and-boundaries), as a PR of its own, because it shifts the built-in look.
-
-   About 300 fixed colors in [`frontend/src/index.css`](frontend/src/index.css) — comment highlights, the inline comment cards, their hover and outdated states — ignore every color theme, so under a dark theme whose surfaces are not Tailwind's slate they are the parts that look wrong. [`OQ-CT2`](docs/reference/color-themes.md#why-its-this-way) rules the conversion in and accepts what it costs.
-
-   **It shifts the built-in look, which is the whole reason it is a PR of its own.** Of the 342 literals counted in that file, 301 are Tailwind v3 palette steps written as `rgb()`, and v4 defines the same steps in `oklch()` — different in the last digits. Snapping each literal to its nearest ramp step therefore moves some of them by a shade with no theme selected at all, which is the one thing the theme system promised not to do ([`color-themes.md` §4](docs/reference/color-themes.md#4-the-zero-change-guarantee)). So the PR does only this, and carries before/after screenshots in both modes, so that the shift is what gets reviewed rather than a side effect of something larger. The `¶` heading anchors, the `#L42` line highlight and the two amber flashes go in the same pass.
-
-   Self-contained: nothing waits on it and it waits on nothing.
-
 ---
 
 ## Reliability, Performance & Toolchain
