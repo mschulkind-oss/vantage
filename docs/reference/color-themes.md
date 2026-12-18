@@ -359,8 +359,9 @@ dark).
 
 ## 4. The zero-change guarantee
 
-With the built-in look (**Slate**, id `default`) selected, the app is
-pixel-identical to the pre-theming interface by construction:
+With the built-in look (**Slate**, id `default`) selected, the initial theme
+system left the app pixel-identical to the pre-theming interface by
+construction:
 
 | Piece | Why the built-in look is unchanged |
 | :--- | :--- |
@@ -370,24 +371,35 @@ pixel-identical to the pre-theming interface by construction:
 | Invert re-assertion | Restores the plugin's existing invert mapping |
 | Scrollbars | Variables are unset, so the old hex fallbacks apply |
 | Mermaid | `currentMermaidPalette()` returns the bare mode key (`default` or `dark`), using the exact hard-coded hex variables with no DOM read or conversion |
-| Tones, print styles, review UI | Untouched |
+| Tones, print styles, review UI | Untouched in the initial rollout (review UI and non-review `index.css` accents are ruled in for standalone conversion by [OQ-CT2](#why-its-this-way)) |
+
+That guarantee governed the initial theme-system rollout so a Slate shift would
+not hide inside a larger change. Converting the Tailwind v3 `rgb()` literals in
+[`frontend/src/index.css`](../../frontend/src/index.css) onto Tailwind v4's
+`oklch()` theme ramp variables — accepting the slight shift under Slate — is
+explicitly ruled in as its own follow-up PR by [OQ-CT2](#why-its-this-way).
 
 ---
 
 ## 5. Known gaps and boundaries
 
-- **Review UI literals (~300 colors)** in
+- **Review UI literals** in
   [`frontend/src/index.css`](../../frontend/src/index.css) — highlights, inline
-  comment cards, and their states — remain literal `rgb()` / hex values (mostly
-  Tailwind v3 steps, which differ from v4's `oklch()` in the last digits). Under
-  dark themes whose surfaces differ strongly from Tailwind's slate, these areas
-  do not follow the theme. They stay literal to preserve the zero-change
-  guarantee under Slate ([§4](#4-the-zero-change-guarantee),
-  [OQ-CT2](#why-its-this-way)).
-- **Non-review accents in `index.css`**: heading `¶` anchors and `#L42`
-  line-anchor highlights (v3 blue), plus content-changed flash and copy-error
-  toast (v3 amber), stay literal for the same zero-change reason
-  ([OQ-CT2](#why-its-this-way)).
+  comment cards, and their states — currently remain literal `rgb()` values
+  (Tailwind v3 palette steps, which differ from v4's `oklch()` in the last
+  digits). Under dark themes whose surfaces differ strongly from Tailwind's
+  slate, these areas do not follow the theme. They were kept out of the initial
+  theme-system rollout to preserve [§4](#4-the-zero-change-guarantee)'s
+  zero-change guarantee, and [OQ-CT2](#why-its-this-way) explicitly rules their
+  conversion onto theme ramp variables in as a standalone follow-up PR that
+  accepts the slight v3-to-v4 Slate shift.
+- **Non-review accents in `index.css`**: heading `¶` anchors
+  (`.heading-anchor`) and `#L42` line-anchor highlights
+  (`.line-anchor-highlight`, v3 blue), plus the content-changed flashes
+  (`@keyframes flash-update`, `@keyframes flash-update-dark`) and copy-error
+  toast (`.copy-error-toast`, v3 amber), currently remain literal for the same
+  initial-rollout reason and move in the same [OQ-CT2](#why-its-this-way)
+  conversion pass.
 - **Per-mode accent glyphs**: a small set of icons painted in a single accent
   shade for both modes sit in `contrast.ts`'s `ACCENT_ON_CHROME` list — pairs
   measured against chrome without an unconditional 3:1 floor because Slate
@@ -444,7 +456,7 @@ documents and roadmaps.
 | ID | Ruling | Date |
 | :--- | :--- | :--- |
 | OQ-CT1 | **Ramps first, semantic tokens above them.** The system recolors Tailwind's existing color ramps directly rather than rewriting components onto semantic tokens first; semantic tokens are ruled as a separate layer defined over the ramps so existing ramp-based themes keep working ([§1](#1-the-color-contract), [§4](#4-the-zero-change-guarantee)) | 2026-09-21 |
-| OQ-CT2 | **Review UI literals kept out of the initial theme system.** Converting the ~300 Tailwind v3 literals in `index.css` shifts the built-in Slate look slightly, so they remain untouched here rather than breaking the zero-change guarantee ([§4](#4-the-zero-change-guarantee), [§5](#5-known-gaps-and-boundaries)) | 2026-09-21 |
+| OQ-CT2 | **Convert the review UI's literals**, accepting the slight shift in the built-in look, in a PR that does only that and carries before/after screenshots — so the shift is reviewed on its own rather than hidden inside a larger change ([§4](#4-the-zero-change-guarantee), [§5](#5-known-gaps-and-boundaries)) | 2026-09-21 |
 | OQ-CT3 | The settings control stays **Colors**, avoiding collision with Light/Dark, which the user guide already calls themes ([§2.1](#21-built-ins-user-files-and-the-managed-element)) | 2026-09-21 |
 | OQ-CT4 | **Repository default narrowed to an offer.** A repository may name a default in `.vantage.toml` but never overrides the reader; precedence is browser choice → user `config.toml` → repository `.vantage.toml` → Slate ([§2.5](#25-repository-offered-defaults)) | 2026-09-21 |
 | OQ-CT5 | **Ship maintained built-in palettes** (originally Catppuccin and Lila, now six) so the project exercises its own contract and keeps the user guide's worked example honest ([§2.1](#21-built-ins-user-files-and-the-managed-element)) | 2026-09-21 |
