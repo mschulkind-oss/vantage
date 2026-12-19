@@ -393,7 +393,11 @@ against the workspace's `tailwindcss@4.3.3` compiler and `tailwind-merge`):
 
 - **Decorative brand/diff gradients (19 utilities):** the four
   `from-blue-500 to-indigo-600` app badges (`AppShell.tsx:527`,
-  `RecentsModal.tsx:182`, `HistoryPage.tsx:108`, `RecentsPage.tsx:86`), two
+  `RecentsModal.tsx:182`, `HistoryPage.tsx:108`, `RecentsPage.tsx:86` —
+  including the inner `<GitBranch className="text-white" />` icon at
+  `AppShell.tsx:528`, which stays on `text-white` so the static semantic
+  scanner does not measure `text-on-accent` against `SEMANTIC_SURFACE` on a
+  background-less line), two
   diff-header gradients (`DiffViewer.tsx:99-100`), and one purple review accent
   rule (`ViewerPage.tsx`) stay on ramp utilities rather than minting single-use
   gradient tokens.
@@ -473,7 +477,10 @@ policy (**A — bounded collapse with unified dark washes**).
      toasts (`DegradedBanner.tsx:144` and `CommentSessionViews.tsx:209`),
      composing `bg-warning-wash dark:bg-surface-chrome` and
      `text-warning dark:text-primary` / `dark:text-body` preserves opaque dark
-     backgrounds over scrolled text with zero cross-family shift.
+     backgrounds over scrolled text with zero cross-family shift (and
+     `DegradedBanner.tsx:152`'s `hover:text-amber-900 dark:hover:text-white`
+     plus `DegradedBanner.tsx:165`'s `hover:bg-black/5 dark:hover:bg-white/10`
+     stay on their existing utilities alongside the allowlisted border).
 3. **Cross-family shift bound (minor/unthemed families only, same step).**
    Cross-family shifts between primary role families (`slate`, `blue`, `purple`,
    `red`, `amber`, `green`) are **forbidden**. The **only** permitted
@@ -562,6 +569,8 @@ same-step minor-family normalizations second, opacity normalizations last).
 | `bg-<f>-50 / dark:bg-<f>-900/20` (8), `950/30` (2), `950/40` (3) | `bg-<h>-wash` (`50 / 900/30`) | Light exact; dark ≤1 step and ≤10 pp opacity |
 | `bg-<f>-50 / dark:bg-<f>-950/50` (8), `950/60` (5) | `bg-<h>-wash` (`50 / 900/30`) | Light exact; dark 1 step (`950→900`) and -20 to -30 pp opacity (**explicit exception in [OQ-ST1](#OQ-ST1)**) |
 | `bg-blue-600 / dark:bg-blue-500` (2, `PlanningPage.tsx:956, 4222`) | `bg-accent-solid` (`600 / 600`) | Light exact; dark +1 step darker (raises Slate contrast `3.76:1 → 5.25:1` and clears `3:1` on 5 of 6 built-in dark ramps; `lila.css` clears `3:1` via its `:root.dark` override to `blue-700`, `3.70:1`) |
+| `bg-red-600 / dark:bg-red-700` (1, `ConnectionBanner.tsx:30`) | `bg-danger-solid` (`600 / 600`) | Light exact; dark -1 step lighter (within [§4.1](#41-hard-invariants-hold-under-every-pr) Invariant 2; `4.77:1` with `text-on-accent` on Slate, clears `3:1` across all 6 built-in themes) |
+| `text-red-100` helper line on solid danger banner (1, `ConnectionBanner.tsx:38`) | Inherit `text-on-accent` (`#ffffff`) from parent banner (`<span className="text-xs">`) | Replaces pale `red-100` with `#ffffff` (`3.91:1 → 4.77:1` light Slate, `5.27:1 → 4.77:1` dark Slate); required by P4 because `red-100` on dark `red-600` fails `3:1` in `lila.css` (`2.43:1`), `nord.css` (`2.50:1`), and `solarized.css` (`2.94:1`), and 90%-opacity `#ffffff` still fails in `lila.css` (`2.83:1`), whereas full-opacity `text-on-accent` clears `3:1` on Slate and all 6 built-in themes while avoiding `text-on-accent` on a line without a semantic `bg-*` |
 | `bg-blue-100 / dark:bg-blue-900/40` (resting/hover) | `bg-accent-wash-hover` (`100 / 900/45`) | Light exact; dark +5 pp opacity |
 
 ### 4.3 Degenerate and edge-case behaviors
@@ -613,8 +622,9 @@ checkable assertions before any component moves:
    Chrome to a valid computed RGBA color (with alpha > 0 for translucent tokens
    such as `--vantage-surface-scrim`, `--vantage-surface-hover-subtle`,
    `--vantage-<h>-wash`, and `--vantage-<h>-wash-hover`).
-2. **Contrast floor check (45 named foreground/background role pairs in
-   `SEMANTIC_TEXT_PAIRS`).** WCAG contrast is defined on foreground/background
+2. **Contrast floor check (45 baseline foreground/background role pairs in
+   `SEMANTIC_TEXT_PAIRS`, growing as migration PRs paint text on additional
+   surfaces).** WCAG contrast is defined on foreground/background
    pairs, never on standalone tokens. [`contrast.ts`](../../frontend/src/lib/contrast.ts)
    exports `SEMANTIC_SURFACE` (`{ light: "--vantage-surface-subtle", dark: "--vantage-surface-chrome" }`,
    matching existing `SURFACE` `slate-100` / `slate-800`) and
@@ -646,9 +656,19 @@ checkable assertions before any component moves:
      `--vantage-danger-solid-hover`, `--vantage-warning-solid`,
      `--vantage-success-solid`, `--vantage-focus-ring`) — checked for valid
      resolution in PR 0; whenever a migrated component paints text directly on
-     one of these surfaces (for example `text-body` on `bg-surface-strong`),
-     `textContrast.test.ts` flags it until that pair is added to
-     `SEMANTIC_TEXT_PAIRS`.
+     one of these surfaces (for example `text-primary` on
+     `bg-surface-backdrop` at `AppShell.tsx:495` in PR 1, or `text-body` on
+     `bg-surface-strong` in later PRs), `textContrast.test.ts` flags it until
+     that pair is added to `SEMANTIC_TEXT_PAIRS`. The PR 0 count of **45** is a
+     starting floor, not a fixed ceiling: starting in PR 1 (which appends
+     `{ ink: "--vantage-text-primary", surface: "--vantage-surface-backdrop" }`,
+     raising the count to 46), the length checks in
+     [`textContrast.test.ts`](../../frontend/src/lib/textContrast.test.ts#L513)
+     and
+     [`color_theme_contrast.spec.ts`](../../frontend/e2e/color_theme_contrast.spec.ts#L623)
+     assert `SEMANTIC_TEXT_PAIRS.length >= 45` (`toBeGreaterThanOrEqual(45)`)
+     rather than an exact `toHaveLength(45)` so subsequent migration PRs can
+     record newly exercised surface pairs without count churn.
 3. **Static drift scanner (`textContrast.test.ts`).** Keeps scanning legacy
    `text-<family>-<step>` tokens (so `TEXT_PAIRS` shrinks PR by PR as files
    migrate, never silently drifting) *and* adds a second scanner pass matching
@@ -657,7 +677,19 @@ checkable assertions before any component moves:
    `text-{accent,review,danger,warning,success}(-strong)?`) paired with any
    semantic `bg-*` on the same element (or defaulting to `SEMANTIC_SURFACE`).
    Any unrecorded semantic ink/surface pair fails Vitest until added to
-   `SEMANTIC_TEXT_PAIRS`.
+   `SEMANTIC_TEXT_PAIRS`. When PR 1 migrates
+   [`ConnectionBanner.tsx`](../../frontend/src/components/ConnectionBanner.tsx#L30)
+   to `bg-danger-solid text-on-accent` and its helper span
+   ([`ConnectionBanner.tsx`](../../frontend/src/components/ConnectionBanner.tsx#L38))
+   to `<span className="text-xs">` inheriting `text-on-accent`, the banner's
+   contrast is guarded by `{ ink: "--vantage-text-on-accent", surface: "--vantage-danger-solid" }`
+   in `SEMANTIC_TEXT_PAIRS`; PR 1 empties `BANNER_TEXT_PAIRS` to
+   `{ light: [], dark: [] }` in [`contrast.ts`](../../frontend/src/lib/contrast.ts)
+   (keeping the export for `color_theme_contrast.spec.ts`, matching
+   `ACCENT_ON_CHROME`) and updates the banner test in
+   [`textContrast.test.ts`](../../frontend/src/lib/textContrast.test.ts#L325)
+   to pin the semantic classes, empty `BANNER_TEXT_PAIRS`, and the
+   `SEMANTIC_TEXT_PAIRS` entry.
 4. **CSS wiring guard (`colorThemeCss.test.ts`).** Asserts every semantic
    variable in `SEMANTIC_TOKENS` is declared on both `:root` and `.dark` inside
    `@layer theme` with `.dark` declared after `:root` (required because both
@@ -722,8 +754,8 @@ consumers (`2,359 + 32 + 86 = 2,477`).
 
 | PR | Area & scope (files) | Utilities | Depends on | Done condition |
 | :--- | :--- | ---: | :--- | :--- |
-| **PR 0** | **Foundation (0 JSX files):** add 50 `--vantage-*` defaults (`@layer theme`) and property-scoped `@theme inline` bindings in `frontend/src/index.css`; add the `--vantage-accent-solid` / `--vantage-accent-solid-hover` semantic overrides to `frontend/src/themes/lila.css` (`:root` and `:root.dark` under [OQ-ST2](#decision-ledger) = A); add `SEMANTIC_TOKENS`, `SEMANTIC_SURFACE`, `SEMANTIC_TEXT_PAIRS` (45 role pairs), and the dual-scanner bridge to `contrast.ts`, `textContrast.test.ts`, `colorThemeCss.test.ts`, `utils.test.ts` (`cn()` merge checks), and `color_theme_contrast.spec.ts` | 0 | Rulings on [OQ-ST1](#OQ-ST1), [OQ-ST2](#OQ-ST2) | Zero visual change; all 50 `--vantage-*` tokens resolve to valid colors in both modes, and all 45 role pairs in `SEMANTIC_TEXT_PAIRS` (with translucent `-wash` surfaces composited over `--vantage-surface-chrome` and `--vantage-surface`) clear 3:1 across Slate + 6 built-in themes in Playwright; unit + CSS tests pass |
-| **PR 1** | **Shell & global chrome (5):** `AppShell.tsx`, `TooltipLayer.tsx`, `ConnectionBanner.tsx`, `DegradedBanner.tsx`, `HeaderOverflow.tsx` | 134 | PR 0 | Sidebar, header, canvas, tooltips, and banners use semantic classes; before/after Slate screenshots reviewed |
+| **PR 0** | **Foundation (0 JSX files):** add 50 `--vantage-*` defaults (`@layer theme`) and property-scoped `@theme inline` bindings in `frontend/src/index.css`; add the `--vantage-accent-solid` / `--vantage-accent-solid-hover` semantic overrides to `frontend/src/themes/lila.css` (`:root` and `:root.dark` under [OQ-ST2](#decision-ledger) = A); add `SEMANTIC_TOKENS`, `SEMANTIC_SURFACE`, `SEMANTIC_TEXT_PAIRS` (45 baseline role pairs), and the dual-scanner bridge to `contrast.ts`, `textContrast.test.ts`, `colorThemeCss.test.ts`, `utils.test.ts` (`cn()` merge checks), and `color_theme_contrast.spec.ts` | 0 | Rulings on [OQ-ST1](#OQ-ST1), [OQ-ST2](#OQ-ST2) | Zero visual change; all 50 `--vantage-*` tokens resolve to valid colors in both modes, and all 45 baseline role pairs in `SEMANTIC_TEXT_PAIRS` (with translucent `-wash` surfaces composited over `--vantage-surface-chrome` and `--vantage-surface`) clear 3:1 across Slate + 6 built-in themes in Playwright; unit + CSS tests pass |
+| **PR 1** | **Shell & global chrome (5):** `AppShell.tsx`, `TooltipLayer.tsx`, `ConnectionBanner.tsx`, `DegradedBanner.tsx`, `HeaderOverflow.tsx`; plus contrast-guard updates in `contrast.ts`, `textContrast.test.ts`, and `color_theme_contrast.spec.ts` | 134 | PR 0 | Sidebar, header, canvas, tooltips, and banners use semantic classes; `{ ink: "--vantage-text-primary", surface: "--vantage-surface-backdrop" }` added to `SEMANTIC_TEXT_PAIRS` (`>= 45` length floor in unit & Playwright specs); `ConnectionBanner.tsx` inherits `text-on-accent` on `bg-danger-solid` and empties `BANNER_TEXT_PAIRS`; before/after Slate screenshots reviewed |
 | **PR 2** | **Modals, pickers & settings (9):** `SettingsDropdown.tsx`, `RoadmapPicker.tsx`, `RecentsModal.tsx`, `FilePicker.tsx`, `KeyboardShortcuts.tsx`, `ProjectPicker.tsx`, `StyleGuideModal.tsx`, `Modal.tsx`, `AnchoredMenu.tsx` | 404 | PR 0 | All dialogs, menus, and pickers use semantic classes (normalizes `Modal.tsx:67`'s stray `gray-100`); `SettingsDropdown.test.tsx` and contrast guards pass |
 | **PR 3** | **Viewer, directory & outline chrome (11):** `ViewerPage.tsx`, `DirectoryViewer.tsx`, `MarkdownViewer.tsx` (app wrapper), `StarredSection.tsx`, `ReferencedBy.tsx`, `CollapsedFolders.tsx`, `TableOfContents.tsx`, `StarButton.tsx`, `RecentFilePopover.tsx`, `RemoveBookmarkButton.tsx`, `CopyRequestButton.tsx` | 351 | PR 0 | Document viewer chrome, directory listings, and TOC use semantic classes; `prose-*` utilities remain untouched |
 | **PR 4** | **Git, history, diff & file tree (3):** `HistoryPage.tsx`, `DiffViewer.tsx`, `FileTree.tsx` | 228 | PR 0 | Tree rows, commit list, and diff hunks use semantic classes; 2 decorative gradients stay on ramps |
@@ -820,7 +852,7 @@ live in [`color-themes.md` §Why it's this way](../reference/color-themes.md#why
 | D2 | **Designer proposal:** Decouple `--vantage-surface` (canvas) from `--vantage-surface-chrome` (sidebar/bars/menus) and `--vantage-text-on-accent` (`#ffffff`) from `--color-white` | 2026-12-18 | [§2.3](#23-structural-role-collisions-hurting-built-in-themes-today), [§3.1](#31-neutral-surfaces-9-tokens), [§3.2](#32-neutral-text-6-tokens) | — |
 | D3 | **Designer proposal (revised 2026-12-19, overturnable by owner):** Floor light `--vantage-warning-ink` at `amber-700` (4.59:1) and `--vantage-success-ink` at `green-700` (4.51:1), default dark `--vantage-accent-ink-strong` to `blue-400` (matching 27 existing sites), reuse `--vantage-<h>-ink` for `border-<h>-strong`/`ring-<h>-strong`, and default dark `--vantage-accent-solid` / `--vantage-accent-solid-hover` to `blue-600` / `blue-700` (clearing 3:1 with `#ffffff` across Slate and 5 of 6 built-in themes; `lila.css` overrides to `blue-700` / `blue-800` in `:root.dark` and `blue-600` / `blue-700` in `:root` under [OQ-ST2](#decision-ledger) = A) | 2026-12-19 | [§3.2](#32-neutral-text-6-tokens), [§3.4](#34-semantic-hues-31-tokens-across-5-hues), [§4.2](#42-canonical-collapse-map-for-the-drifting-tail), [§6](#6-pr-by-pr-migration-sequence) | — |
 | D4 | **Designer proposal:** Exclude `packages/vantage-md/src/` from host `@theme inline` utilities to keep npm consumers self-contained; normalize its 32 `gray`/`yellow` utilities onto same-step `slate`/`amber` | 2026-12-18 | [§5.3](#53-the-packagesvantage-md-package-boundary) | — |
-| D5 | **Designer proposal:** Land a dual-scanner contrast bridge in PR 0 (all 50 tokens resolving + 45 named foreground/background role pairs in `SEMANTIC_TEXT_PAIRS` with composited wash backdrops) before migrating any component, followed by 7 area PRs covering all 51 `frontend/src/` files and 1 cleanup/guard PR | 2026-12-18 | [§5.2](#52-the-dual-scanner-bridge-during-migration), [§6](#6-pr-by-pr-migration-sequence) | — |
+| D5 | **Designer proposal (revised 2026-12-19, overturnable by owner):** Land a dual-scanner contrast bridge in PR 0 (all 50 tokens resolving + 45 baseline foreground/background role pairs in `SEMANTIC_TEXT_PAIRS` with composited wash backdrops) before migrating any component, followed by 7 area PRs covering all 51 `frontend/src/` files and 1 cleanup/guard PR; grow `SEMANTIC_TEXT_PAIRS` beyond the 45-pair PR 0 floor as migration PRs paint text directly on previously unrecorded surfaces (PR 1 appends `--vantage-text-primary` on `--vantage-surface-backdrop` for `AppShell.tsx:495` and relaxes the `toHaveLength(45)` checks in `textContrast.test.ts` and `color_theme_contrast.spec.ts` to `>= 45`), and migrate `ConnectionBanner.tsx:30,38` to `bg-danger-solid text-on-accent` with `<span className="text-xs">` inheriting `text-on-accent` (clearing `3:1` across all built-in themes and emptying `BANNER_TEXT_PAIRS`) | 2026-12-19 | [§4.2](#42-canonical-collapse-map-for-the-drifting-tail), [§5.2](#52-the-dual-scanner-bridge-during-migration), [§6](#6-pr-by-pr-migration-sequence) | — |
 | OQ-ST1 | **Owner ruling (Option A — bounded collapse with before/after visual review):** Collapse to the semantic roles we actually need (50 tokens) and no more; judge whether any Slate look shift matters by showing before/after comparisons in both light and dark modes during migration and iterating where needed. | 2026-12-18 | [§4](#4-bounding-built-in-look-shifts), [§6](#6-pr-by-pr-migration-sequence) | — |
 | OQ-ST2 | **Owner ruling (Option A — public two-tier contract):** Do not artificially limit what themes can override — keep ramp themes working unchanged and allow themes to override `--vantage-*` semantic tokens directly (documented in `userguide/guides/themes.md` in PR 8 once all migrated files have exercised the names). | 2026-12-18 | [§3.5](#35-tailwind-v4-wiring-and-layering), [§6](#6-pr-by-pr-migration-sequence) | — |
 
