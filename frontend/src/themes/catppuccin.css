@@ -40,6 +40,7 @@
 
   /* Light mode paints content on white and text in the 500–900 steps. */
   --color-white: var(--ctp-base);
+  --vantage-text-on-accent: #ffffff; /* accent-button ink, decoupled from --color-white */
   --color-slate-50: var(--ctp-mantle);
   --color-slate-100: var(--ctp-crust);
   --color-slate-200: var(--ctp-surface0);
@@ -254,8 +255,9 @@
 
   /* Dark mode paints surfaces in the 700–950 steps and text in 100–400:
      content on base (900), chrome one step up on surface0 (800). White stays
-     white — it is the ink on accent buttons in both modes. */
+     white stays the text color. Accent-button ink is --vantage-text-on-accent. */
   --color-white: #ffffff;
+  --vantage-text-on-accent: #ffffff; /* accent-button ink, decoupled from --color-white */
   --color-slate-50: color-mix(in oklab, var(--ctp-text) 60%, white);
   --color-slate-100: var(--ctp-text);
   --color-slate-200: var(--ctp-subtext1);

@@ -2,8 +2,8 @@
 title: "Semantic color tokens — one named layer above the color ramps"
 date: 2026-12-18
 status: accepted
-stage: DECIDED
-next: "Land PR 0 (foundation tokens + dual-scanner contrast guard), then migrate PRs 1–8 with before/after visual review"
+stage: BUILT
+next: "Graduate the built vocabulary into docs/reference/color-themes.md; new components paint through --vantage-* roles"
 tags: [frontend, theming, design-system, contrast]
 summary: "Defines a 50-token semantic CSS vocabulary layered over Vantage's existing Tailwind color ramps, inventories all 2,477 current utility occurrences and 197 light/dark pairings, bounds built-in Slate look shifts, and sequences migration across nine PRs."
 vantage:
@@ -12,7 +12,7 @@ vantage:
 
 # Semantic color tokens — one named layer above the color ramps
 
-**Status:** 2026-12-18. Design accepted ([`OQ-ST1`](#OQ-ST1) = A, [`OQ-ST2`](#OQ-ST2) = A). Nothing built yet. Inventory verified against `4d93f05f`.
+**Status:** 2026-12-18. Design accepted ([`OQ-ST1`](#OQ-ST1) = A, [`OQ-ST2`](#OQ-ST2) = A). Built: PRs 0–8 are in the tree. Inventory verified against `4d93f05f`.
 
 > **In short.** Components should name *what a color means* (`bg-surface-chrome`,
 > `text-muted`, `border-default`) rather than repeating light and dark Tailwind

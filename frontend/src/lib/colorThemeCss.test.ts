@@ -361,6 +361,34 @@ describe("the scrollbar", () => {
   });
 });
 
+describe("accent-button ink on the --color-white built-ins", () => {
+  // These four used to take their accent-button ink from `--color-white`, which
+  // is a page color in light mode and must not be reused for ink. Each now sets
+  // `--vantage-text-on-accent` in both modes, and never as `var(--color-white)`.
+  const WHITE_BUILT_INS = ["catppuccin", "gruvbox", "solarized", "tokyo-night"];
+  const declaredIn = (css: string, selector: string) =>
+    Object.assign(
+      {},
+      ...rules(css)
+        .filter((r) => r.selectors.includes(selector))
+        .map((r) => declarations(r.body)),
+    ) as CssMap;
+
+  it.each(WHITE_BUILT_INS)(
+    "%s sets --vantage-text-on-accent in both modes",
+    (id) => {
+      const css = builtInThemes.find(([name]) => name === id)?.[1];
+      expect(css, `${id}.css`).toBeTruthy();
+      const light = declaredIn(css as string, ":root");
+      const dark = declaredIn(css as string, ":root.dark");
+      expect(light["--vantage-text-on-accent"]).toBeTruthy();
+      expect(dark["--vantage-text-on-accent"]).toBeTruthy();
+      expect(light["--vantage-text-on-accent"]).not.toBe("var(--color-white)");
+      expect(dark["--vantage-text-on-accent"]).not.toBe("var(--color-white)");
+    },
+  );
+});
+
 describe("the built-ins' dark halves", () => {
   // `colorTheme.ts` hardcodes `hasDark: true` for every built-in: it links to
   // their stylesheets rather than reading them, and a theme that declares only
@@ -457,12 +485,16 @@ describe("the built-in Lila theme", () => {
     expect(Object.keys(light).length).toBeGreaterThan(20);
   });
 
-  it("recesses the dark chrome into mantle, below the content", () => {
-    // The one deliberate break from Tailwind's order: `dark:bg-slate-800`
-    // paints the sidebar, top bar and menus, `dark:bg-slate-900` the content,
-    // and Lila puts the chrome *below* the content, as terminal panes sit.
-    expect(dark["--color-slate-800"]).toBe("#181825");
+  it("keeps the dark ramp monotonic and recesses the chrome by override", () => {
+    // Tailwind's order holds: 700 > 800 > 900 in lightness. The chrome sits
+    // below the content through `--vantage-surface-chrome`, not a broken step.
+    expect(dark["--color-slate-700"]).toBe("#313244");
+    expect(dark["--color-slate-800"]).toBe("#272739");
     expect(dark["--color-slate-900"]).toBe("#1e1e2e");
+    expect(dark["--vantage-surface"]).toBe("#1e1e2e");
+    expect(dark["--vantage-surface-chrome"]).toBe("#181825");
+    expect(light["--vantage-surface"]).toBe("var(--color-white)");
+    expect(light["--vantage-surface-chrome"]).toBe("var(--color-white)");
   });
 
   it("uses mauve for the accent family in both modes", () => {

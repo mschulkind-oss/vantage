@@ -13,6 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render as renderComponent, screen } from "@testing-library/react";
 import { createElement } from "react";
+import { readFileSync } from "node:fs";
 
 const initialize = vi.fn();
 const render = vi.fn<(id: string, code: string) => Promise<{ svg: string }>>();
@@ -64,5 +65,33 @@ describe("a diagram whose render fails", () => {
     // every step of it has run.
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(logged).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The diagram's toolbar, fullscreen modal and error box paint neutrals through
+ * the Tailwind palette, and `packages/vantage-md` ships to npm, so it is outside
+ * the frontend's raw-neutral guard. This pins its neutrals to `slate` and
+ * `amber` at the same steps, so a reverted `gray-*` or `yellow-*` fails here.
+ */
+/** A literal `new URL(path, import.meta.url)` is rewritten by Vite; see colorThemeCss. */
+function at(path: string): URL {
+  return new URL(path, import.meta.url);
+}
+
+describe("MermaidDiagram neutrals", () => {
+  const source = readFileSync(
+    at("../../../packages/vantage-md/src/MermaidDiagram.tsx"),
+    "utf8",
+  );
+
+  it("paints no gray-* or yellow-* utilities", () => {
+    expect(source.match(/\b(?:gray|yellow)-\d{2,3}\b/g) ?? []).toEqual([]);
+  });
+
+  it("paints its neutrals with slate-* and its warning with amber-*", () => {
+    expect(source).toMatch(/\bbg-slate-\d{2,3}\b/);
+    expect(source).toMatch(/\btext-slate-\d{2,3}\b/);
+    expect(source).toMatch(/\bborder-amber-\d{2,3}\b/);
   });
 });

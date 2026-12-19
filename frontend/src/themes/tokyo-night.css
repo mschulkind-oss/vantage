@@ -34,6 +34,7 @@
 /* ── light: Day ── */
 :root {
   --color-white: #e1e2e7; /* bg — the page */
+  --vantage-text-on-accent: #ffffff; /* accent-button ink, decoupled from --color-white */
 
   --color-slate-50: #e1e2e7; /* bg; Day has nothing lighter */
   --color-slate-100: #d0d5e3; /* bg_dark */
@@ -96,7 +97,8 @@
 
 /* ── dark: Night ── */
 :root.dark {
-  --color-white: #ffffff; /* back to white: it is the ink on accent buttons */
+  --color-white: #ffffff; /* back to white for dark text-white; accent-button ink is --vantage-text-on-accent */
+  --vantage-text-on-accent: #ffffff; /* accent-button ink, decoupled from --color-white */
 
   --color-slate-50: #e1e2e7; /* Day's bg — brightest ink */
   --color-slate-100: #c0caf5; /* fg */

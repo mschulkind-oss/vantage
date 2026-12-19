@@ -7,10 +7,11 @@
  *
  *   1. The accent (Tailwind's `blue` family, which paints links, selection and
  *      focus) is mauve, not blue.
- *   2. In dark mode the chrome is RECESSED, not raised: `slate-800`, which the
- *      app uses for the sidebar, top bar and menus, is mantle — darker than
- *      `slate-900` (base), the content. This breaks Tailwind's ramp order at
- *      those two steps on purpose; every other step stays in order.
+ *   2. In dark mode the chrome is RECESSED, not raised: the sidebar, top bar
+ *      and menus paint `--vantage-surface-chrome`, which is mantle — darker than
+ *      `--vantage-surface` (base), the content. The ramp itself stays monotonic:
+ *      `slate-800` sits between `slate-700` and `slate-900`, and the recess is a
+ *      semantic override rather than a broken step (OQ-ST2 = A).
  *   3. In light mode the mid ramp starts one member lower than Latte's own order
  *      suggests: `slate-500` is overlay2 and `slate-600` subtext0, where the
  *      obvious reading would be overlay0 and overlay2. `slate-500` is the token
@@ -89,6 +90,9 @@
    * ramp. Nothing paints these yet, so no existing component changes color. */
   --vantage-accent-solid: var(--color-blue-600);
   --vantage-accent-solid-hover: var(--color-blue-700);
+  /* Light surface and chrome are the default white; restated for key parity with dark. */
+  --vantage-surface: var(--color-white);
+  --vantage-surface-chrome: var(--color-white);
 }
 
 /* ── dark: Mocha ── */
@@ -99,18 +103,16 @@
   --color-slate-300: #9399b2;
   --color-slate-400: #7f849c;
   --color-slate-500: #6c7086;
-  /* Chrome is RECESSED, not raised. Vantage paints its bars with
-     dark:bg-slate-800 (35 uses) and its content with dark:bg-slate-900 (20), and
-     Tailwind's scale makes 800 LIGHTER than 900 — so the sidebar and top bar read
-     as washed-out rather than separate. Mapping 800 to mantle puts them BELOW the
-     content, which is the same language the terminal uses for jail panes. */
+  /* slate-800 is the step between surface0 and base, where Mocha has no member:
+     the midpoint of the two keeps the ramp monotonic (700 > 800 > 900). The
+     recessed chrome is set by --vantage-surface-chrome below, not by this step. */
   /* surface1, not surface2: Mocha's subtext0 is `slate-200`, and the app writes
      it on this step (a raised row's label), where surface2 left it at 2.99:1 —
      a hair under. surface1 is the member one step down, and the gap Mocha left
      in this ramp, so filling it costs nothing: 4.09:1. */
   --color-slate-600: #45475a; /* surface1 — borders, dividers */
   --color-slate-700: #313244; /* surface0 — hover / raised rows */
-  --color-slate-800: #181825; /* mantle   — sidebar, top bar, menus */
+  --color-slate-800: #272739; /* surface0 ↔ base midpoint — see above */
   --color-slate-900: #1e1e2e; /* base     — the content surface */
   --color-slate-950: #11111b; /* crust    — deepest wells */
 
@@ -144,7 +146,10 @@
   --color-amber-500: #ebd391;
   --color-yellow-500: #ebd391;
 
-  /* Semantic overrides (OQ-ST2 = A): see the light block. */
+  /* Semantic overrides (OQ-ST2 = A): see the light block. The recessed chrome
+   * is mantle, below the content (--vantage-surface, slate-900 = base). */
   --vantage-accent-solid: var(--color-blue-700);
   --vantage-accent-solid-hover: var(--color-blue-800);
+  --vantage-surface: #1e1e2e;
+  --vantage-surface-chrome: #181825;
 }

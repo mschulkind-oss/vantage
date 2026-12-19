@@ -37,6 +37,7 @@
 /* ── light ── */
 :root {
   --color-white: #fdf6e3; /* base3 — the page */
+  --vantage-text-on-accent: #ffffff; /* accent-button ink, decoupled from --color-white */
 
   --color-slate-50: #fdf6e3; /* base3; Solarized has nothing between it and base2 */
   --color-slate-100: #eee8d5; /* base2 */
@@ -97,7 +98,8 @@
 
 /* ── dark ── */
 :root.dark {
-  --color-white: #ffffff; /* back to white: it is the ink on accent buttons */
+  --color-white: #ffffff; /* back to white for dark text-white; accent-button ink is --vantage-text-on-accent */
+  --vantage-text-on-accent: #ffffff; /* accent-button ink, decoupled from --color-white */
 
   --color-slate-50: #fdf6e3; /* base3 — brightest ink */
   --color-slate-100: #eee8d5; /* base2 */

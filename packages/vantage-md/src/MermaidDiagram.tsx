@@ -84,7 +84,7 @@ const MaximizeIcon = () => (
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className="block w-4 h-4 text-gray-600 dark:text-slate-200"
+    className="block w-4 h-4 text-slate-600 dark:text-slate-200"
   >
     <polyline points="15 3 21 3 21 9" />
     <polyline points="9 21 3 21 3 15" />
@@ -277,10 +277,10 @@ function ZoomableSvg({ svg }: { svg: string }) {
       {/* The controls float over the diagram, so they carry their own surface
           in both themes — a white bar over a dark page was the one piece of
           chrome that never followed the theme. */}
-      <div className="absolute bottom-4 right-4 flex items-center gap-1 rounded-lg bg-white/95 dark:bg-slate-800/95 shadow-md border border-gray-200 dark:border-slate-600 px-1.5 py-1">
+      <div className="absolute bottom-4 right-4 flex items-center gap-1 rounded-lg bg-white/95 dark:bg-slate-800/95 shadow-md border border-slate-200 dark:border-slate-600 px-1.5 py-1">
         <button
           onClick={() => zoomBy(1 / 1.3)}
-          className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-200"
+          className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200"
           aria-label="Zoom out"
           title="Zoom out"
         >
@@ -288,23 +288,23 @@ function ZoomableSvg({ svg }: { svg: string }) {
         </button>
         <button
           onClick={reset}
-          className="px-2 py-1 text-xs font-medium rounded hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-200 min-w-[3rem]"
+          className="px-2 py-1 text-xs font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200 min-w-[3rem]"
           title="Reset zoom (or double-click)"
         >
           {Math.round(scale * 100)}%
         </button>
         <button
           onClick={() => zoomBy(1.3)}
-          className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-200"
+          className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200"
           aria-label="Zoom in"
           title="Zoom in"
         >
           <PlusIcon />
         </button>
-        <div className="w-px h-5 bg-gray-200 dark:bg-slate-600 mx-0.5" />
+        <div className="w-px h-5 bg-slate-200 dark:bg-slate-600 mx-0.5" />
         <button
           onClick={reset}
-          className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-200"
+          className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200"
           aria-label="Reset view"
           title="Reset view"
         >
@@ -369,17 +369,17 @@ function DiagramModal({
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-slate-700 shrink-0">
+        <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700 shrink-0">
           <h2 className="text-lg font-semibold">Mermaid Diagram</h2>
           <button
             onClick={onClose}
-            className="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full transition-colors"
+            className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
             aria-label="Close modal"
           >
             <CloseIcon />
           </button>
         </div>
-        <div className="flex-1 overflow-hidden bg-gray-50 dark:bg-slate-800">
+        <div className="flex-1 overflow-hidden bg-slate-50 dark:bg-slate-800">
           {children}
         </div>
       </div>
@@ -514,25 +514,25 @@ const MermaidDiagramInner: React.FC<MermaidDiagramProps> = ({ code }) => {
     return (
       <div
         data-testid="mermaid-container"
-        className="my-4 rounded-md border border-yellow-300/40 bg-yellow-50/50 dark:border-yellow-700/40 dark:bg-yellow-950/20 overflow-hidden"
+        className="my-4 rounded-md border border-amber-300/40 bg-amber-50/50 dark:border-amber-700/40 dark:bg-amber-950/20 overflow-hidden"
       >
-        <div className="flex items-center gap-2 px-4 py-2.5 text-sm text-yellow-800 dark:text-yellow-200">
+        <div className="flex items-center gap-2 px-4 py-2.5 text-sm text-amber-800 dark:text-amber-200">
           <AlertTriangleIcon />
           <span className="font-medium">Diagram syntax error</span>
-          <span className="text-yellow-700/70 dark:text-yellow-300/60">
+          <span className="text-amber-700/70 dark:text-amber-300/60">
             — {errorMessage}
           </span>
         </div>
-        <div className="border-t border-yellow-300/30 dark:border-yellow-700/30">
+        <div className="border-t border-amber-300/30 dark:border-amber-700/30">
           <button
             onClick={() => setShowSource(!showSource)}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-xs text-yellow-700/60 dark:text-yellow-400/50 hover:text-yellow-800 dark:hover:text-yellow-300 transition-colors w-full"
+            className="flex items-center gap-1.5 px-4 py-1.5 text-xs text-amber-700/60 dark:text-amber-400/50 hover:text-amber-800 dark:hover:text-amber-300 transition-colors w-full"
           >
             {showSource ? <ChevronUpIcon /> : <ChevronDownIcon />}
             {showSource ? "Hide source" : "Show source"}
           </button>
           {showSource && (
-            <pre className="px-4 pb-3 text-xs font-mono text-yellow-800/70 dark:text-yellow-200/60 overflow-auto whitespace-pre-wrap">
+            <pre className="px-4 pb-3 text-xs font-mono text-amber-800/70 dark:text-amber-200/60 overflow-auto whitespace-pre-wrap">
               {code}
             </pre>
           )}
@@ -556,7 +556,7 @@ const MermaidDiagramInner: React.FC<MermaidDiagramProps> = ({ code }) => {
         {svg && (
           <button
             onClick={() => setIsModalOpen(true)}
-            className="absolute top-2 right-2 p-2 bg-white/90 dark:bg-slate-800/90 shadow-sm border border-gray-200 dark:border-slate-600 rounded-md opacity-0 group-hover:opacity-100 transition-opacity hover:bg-gray-50 dark:hover:bg-slate-700"
+            className="absolute top-2 right-2 p-2 bg-white/90 dark:bg-slate-800/90 shadow-sm border border-slate-200 dark:border-slate-600 rounded-md opacity-0 group-hover:opacity-100 transition-opacity hover:bg-slate-50 dark:hover:bg-slate-700"
             aria-label="Maximize diagram"
           >
             <MaximizeIcon />

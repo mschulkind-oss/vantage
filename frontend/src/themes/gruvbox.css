@@ -36,6 +36,7 @@
 /* ── light ── */
 :root {
   --color-white: #f9f5d7; /* bg0_h — the page */
+  --vantage-text-on-accent: #ffffff; /* accent-button ink, decoupled from --color-white */
 
   --color-slate-50: #fbf1c7; /* bg0 */
   --color-slate-100: #f2e5bc; /* bg0_s */
@@ -102,7 +103,8 @@
 
 /* ── dark ── */
 :root.dark {
-  --color-white: #ffffff; /* back to white: it is the ink on accent buttons */
+  --color-white: #ffffff; /* back to white for dark text-white; accent-button ink is --vantage-text-on-accent */
+  --vantage-text-on-accent: #ffffff; /* accent-button ink, decoupled from --color-white */
 
   --color-slate-50: #fbf1c7; /* fg0 — brightest ink */
   --color-slate-100: #ebdbb2; /* fg1 */

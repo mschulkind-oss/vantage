@@ -6,14 +6,14 @@ A **color theme** is the palette both of those modes are drawn in. The
 built-in look is called **Slate**, after the gray ramp it is built on, and
 Vantage ships six palettes beside it:
 
-| Theme | Light | Dark |
-| --- | --- | --- |
-| **Catppuccin** | Latte | Mocha |
-| **Gruvbox** | Gruvbox light | Gruvbox dark |
-| **Lila** | Latte with a mauve accent | Mocha, chrome recessed below the content |
-| **Nord** | Snow Storm over Polar Night | Polar Night |
-| **Solarized** | Solarized Light | Solarized Dark |
-| **Tokyo Night** | Tokyo Night Day | Tokyo Night |
+| Theme           | Light                       | Dark                                     |
+| --------------- | --------------------------- | ---------------------------------------- |
+| **Catppuccin**  | Latte                       | Mocha                                    |
+| **Gruvbox**     | Gruvbox light               | Gruvbox dark                             |
+| **Lila**        | Latte with a mauve accent   | Mocha, chrome recessed below the content |
+| **Nord**        | Snow Storm over Polar Night | Polar Night                              |
+| **Solarized**   | Solarized Light             | Solarized Dark                           |
+| **Tokyo Night** | Tokyo Night Day             | Tokyo Night                              |
 
 Each uses its palette's own light and dark variants, except Nord, which has no
 official light one — its light half is built from Snow Storm surfaces over Polar
@@ -192,19 +192,21 @@ Vantage's interface is drawn with Tailwind's color families, and every one of
 them is a variable a theme can set: `--color-<family>-<step>`, for the steps
 `50`, `100`, `200` … `900`, `950`. Each family has a role:
 
-| Family | Role |
-| --- | --- |
-| `slate` | Neutral surfaces, borders and text — nearly the whole interface, and the document body |
-| `blue` | The accent: links, selection, primary buttons, focus |
-| `purple` | Review mode and the secondary accent |
-| `red` | Danger and errors |
-| `amber` | Warnings |
-| `green` | Success |
-| `gray`, `indigo`, `emerald`, `yellow`, `orange` | Used in a handful of places; point them at a main family, as Catppuccin does |
+| Family                                          | Role                                                                                   |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `slate`                                         | Neutral surfaces, borders and text — nearly the whole interface, and the document body |
+| `blue`                                          | The accent: links, selection, primary buttons, focus                                   |
+| `purple`                                        | Review mode and the secondary accent                                                   |
+| `red`                                           | Danger and errors                                                                      |
+| `amber`                                         | Warnings                                                                               |
+| `green`                                         | Success                                                                                |
+| `gray`, `indigo`, `emerald`, `yellow`, `orange` | Used in a handful of places; point them at a main family, as Catppuccin does           |
 
 Two single values sit beside the ramps: `--color-white`, which is the page
-background in light mode **and** the text on accent buttons in both modes, and
-`--color-black`.
+background in light mode, and `--color-black`. Ink on accent buttons is its own
+role, `--vantage-text-on-accent`, so a theme does not have to reuse `--color-white`
+for it. In dark mode `--color-white` is the text color (`text-white`), so a theme
+that sets it to a light page color must set it back to `#ffffff` for dark mode.
 
 > [!IMPORTANT]
 > **Keep every ramp in order, `50` lightest to `950` darkest, in both modes.**
@@ -213,10 +215,9 @@ background in light mode **and** the text on accent buttons in both modes, and
 > order keeps each of them legible, and a ramp that is out of order puts light
 > text on a light surface somewhere you did not look.
 >
-> Break the order only on purpose, one step you know the use of. Lila does it
-> once: in dark mode its `slate-800` (the sidebar, top bar and menus) is darker
-> than its `slate-900` (the content), so the chrome sits below the page, the way
-> terminal panes do.
+> Lila keeps this order too. Its chrome sits below the page, the way terminal
+> panes do, but it gets there through the optional `--vantage-surface-chrome`
+> override described below, not by inverting `slate-800` and `slate-900`.
 
 > [!IMPORTANT]
 > **Every step the interface paints text in has to clear 3:1 against the surface
@@ -248,20 +249,20 @@ The rest of the contract is things that are not Tailwind colors:
   the theme leaves it unset, falls back to a step of the theme's own ramps. A
   theme that only recolors the ramps therefore still gets coherent code.
 
-  | Variable | Colors | Falls back to (light / dark) |
-  | --- | --- | --- |
-  | `--vantage-code-fg` | Plain code, variables, punctuation | `slate-800` / `slate-200` |
-  | `--vantage-code-comment` | Comments | `slate-500` / `slate-400` |
-  | `--vantage-code-keyword` | Keywords | `purple-600` / `purple-400` |
-  | `--vantage-code-string` | Strings, regexes | `green-700` / `green-400` |
-  | `--vantage-code-number` | Numbers, literals | `orange-600` / `orange-400` |
-  | `--vantage-code-title` | Function, class and section names | `blue-600` / `blue-400` |
-  | `--vantage-code-tag` | Tags and selectors | `red-600` / `red-400` |
-  | `--vantage-code-attr` | Attributes and properties | `amber-700` / `amber-400` |
-  | `--vantage-code-builtin` | Built-ins and types | `amber-600` / `amber-300` |
-  | `--vantage-code-meta` | Preprocessor and meta lines | `slate-600` / `slate-400` |
-  | `--vantage-code-addition` | Added lines in a diff | `green-700` / `green-400` |
-  | `--vantage-code-deletion` | Removed lines in a diff | `red-700` / `red-400` |
+  | Variable                  | Colors                             | Falls back to (light / dark) |
+  | ------------------------- | ---------------------------------- | ---------------------------- |
+  | `--vantage-code-fg`       | Plain code, variables, punctuation | `slate-800` / `slate-200`    |
+  | `--vantage-code-comment`  | Comments                           | `slate-500` / `slate-400`    |
+  | `--vantage-code-keyword`  | Keywords                           | `purple-600` / `purple-400`  |
+  | `--vantage-code-string`   | Strings, regexes                   | `green-700` / `green-400`    |
+  | `--vantage-code-number`   | Numbers, literals                  | `orange-600` / `orange-400`  |
+  | `--vantage-code-title`    | Function, class and section names  | `blue-600` / `blue-400`      |
+  | `--vantage-code-tag`      | Tags and selectors                 | `red-600` / `red-400`        |
+  | `--vantage-code-attr`     | Attributes and properties          | `amber-700` / `amber-400`    |
+  | `--vantage-code-builtin`  | Built-ins and types                | `amber-600` / `amber-300`    |
+  | `--vantage-code-meta`     | Preprocessor and meta lines        | `slate-600` / `slate-400`    |
+  | `--vantage-code-addition` | Added lines in a diff              | `green-700` / `green-400`    |
+  | `--vantage-code-deletion` | Removed lines in a diff            | `red-700` / `red-400`        |
 
 - **Scrollbars** — `--vantage-scrollbar-thumb` and
   `--vantage-scrollbar-thumb-hover`.
@@ -269,6 +270,27 @@ The rest of the contract is things that are not Tailwind colors:
   ramp. Diagram backgrounds, nodes, borders, lines and labels are read from the
   same `slate` steps the built-in diagram colors were chosen from, and a
   diagram redraws when the theme changes.
+
+### Optional semantic overrides
+
+The ramps above are the whole contract for most themes. A theme can also set
+the `--vantage-*` roles that components paint through, when a ramp step cannot
+say what a surface means. Every one is optional; an unset role keeps the value
+it has by default, which is a step of the ramps:
+
+| Variable                       | Paints                      | Default (light / dark)  |
+| ------------------------------ | --------------------------- | ----------------------- |
+| `--vantage-surface`            | The content page            | `white` / `slate-900`   |
+| `--vantage-surface-chrome`     | Sidebar, top bar, menus     | `white` / `slate-800`   |
+| `--vantage-text-on-accent`     | Ink on solid accent buttons | `#ffffff`               |
+| `--vantage-accent-solid`       | Solid accent fill           | `blue-600` / `blue-600` |
+| `--vantage-accent-solid-hover` | Solid accent fill on hover  | `blue-700` / `blue-700` |
+
+Set them under the same `:root` and `:root.dark` selectors as the ramps. Lila
+uses them to recess its dark chrome below the content. A theme that sets
+`--color-white` to a light page color does not need it for button ink: set
+`--vantage-text-on-accent` in both modes, and `--color-white` can go back to
+`#ffffff` in dark mode for `text-white`.
 
 ### Checking a theme
 
