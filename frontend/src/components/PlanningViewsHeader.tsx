@@ -51,7 +51,7 @@ export function PlanningViewsHeader({
     <header
       ref={headerRef}
       data-testid={testId}
-      className="viewer-header relative z-10 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 dark:border-slate-700 dark:bg-slate-800 md:px-6"
+      className="viewer-header relative z-10 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-default bg-surface-chrome px-3 md:px-6"
     >
       <div className="hdr-lead flex min-w-0 items-center gap-2">
         {showSidebar && <OpenSidebarButton shell={shell} />}
@@ -64,7 +64,7 @@ export function PlanningViewsHeader({
           >
             <AppLink
               to={crumb.href}
-              className="hdr-repo max-w-28 truncate font-medium text-slate-500 no-underline transition-colors hover:text-blue-600 dark:text-slate-400"
+              className="hdr-repo max-w-28 truncate font-medium text-muted no-underline transition-colors hover:text-accent"
               title={crumb.label}
             >
               {crumb.label}
@@ -72,7 +72,7 @@ export function PlanningViewsHeader({
             <ChevronRight
               size={14}
               aria-hidden="true"
-              className="hdr-repo-separator shrink-0 text-slate-500 dark:text-slate-400"
+              className="hdr-repo-separator shrink-0 text-muted"
             />
             <span className="hdr-dirs-collapsed hdr-no-dirs flex shrink-0 items-center gap-1">
               <CollapsedFolders
@@ -87,7 +87,7 @@ export function PlanningViewsHeader({
         <nav
           aria-label="Planning views"
           aria-hidden={pending || undefined}
-          className={`flex shrink-0 items-center gap-1 rounded-lg bg-slate-100 p-1 text-xs dark:bg-slate-700 ${pending ? "invisible" : ""}`}
+          className={`flex shrink-0 items-center gap-1 rounded-lg bg-surface-subtle p-1 text-xs ${pending ? "invisible" : ""}`}
         >
           {viewLinks.map(({ id, label }) => {
             const active = activeView === id;
@@ -102,8 +102,8 @@ export function PlanningViewsHeader({
                 aria-current={active ? "page" : undefined}
                 className={`rounded-md px-2 py-1.5 font-medium no-underline transition-colors ${
                   active
-                    ? "bg-white text-slate-800 shadow-sm dark:bg-slate-800 dark:text-slate-100"
-                    : "text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-400"
+                    ? "bg-surface-chrome text-primary shadow-sm"
+                    : "text-secondary hover:text-accent-strong"
                 }`}
               >
                 {label}

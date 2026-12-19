@@ -280,7 +280,7 @@ export const PlanningFilterLine: React.FC<{
         // As ✕: the focus is not taken from the box on the way.
         onMouseDown={(e) => e.preventDefault()}
         onClick={clear}
-        className="rounded text-blue-600 hover:underline dark:text-blue-400"
+        className="rounded text-accent hover:underline"
       >
         {hiddenText(counts.hidden)}
       </button>
@@ -328,7 +328,7 @@ export const PlanningFilterLine: React.FC<{
             onClick={onReturn}
             aria-label="Back to previous view"
             title="Restore the view and filter shown before selecting this document"
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-strong px-2 py-1 text-xs font-medium text-body hover:bg-surface-hover"
           >
             <ArrowLeft size={14} aria-hidden="true" />
             Back
@@ -336,18 +336,18 @@ export const PlanningFilterLine: React.FC<{
         )}
         <label
           htmlFor={id}
-          className="sr-only shrink-0 text-sm font-medium text-slate-600 @sm:not-sr-only dark:text-slate-300"
+          className="sr-only shrink-0 text-sm font-medium text-secondary @sm:not-sr-only"
         >
           Filter
         </label>
         <div
           className={cn(
-            "flex h-8 min-w-32 flex-1 items-center rounded-md border pl-2 transition-colors focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-blue-500",
+            "flex h-8 min-w-32 flex-1 items-center rounded-md border pl-2 transition-colors focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-focus",
             invalid
-              ? "border-amber-500 bg-white ring-1 ring-amber-500 dark:border-amber-400 dark:bg-slate-800 dark:ring-amber-400"
+              ? "border-warning-strong bg-surface-chrome ring-1 ring-warning-strong"
               : filterActive
-                ? "border-blue-500 bg-blue-50/70 dark:border-blue-400 dark:bg-blue-950/40"
-                : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800",
+                ? "border-accent-strong bg-accent-wash/70"
+                : "border-strong bg-surface-chrome",
           )}
         >
           <input
@@ -404,7 +404,7 @@ export const PlanningFilterLine: React.FC<{
               e.preventDefault();
               apply(link.filter, link.roadmap);
             }}
-            className="h-full min-w-0 flex-1 bg-transparent font-mono text-[13px] text-slate-800 outline-none placeholder:font-sans placeholder:text-slate-500 dark:text-slate-100 dark:placeholder:text-slate-400"
+            className="h-full min-w-0 flex-1 bg-transparent font-mono text-[13px] text-primary outline-none placeholder:font-sans placeholder:text-muted"
           />
           {/* ✕'s slot, always there and empty while there is no text. */}
           <span className="flex size-7 shrink-0 items-center justify-center">
@@ -417,7 +417,7 @@ export const PlanningFilterLine: React.FC<{
                 // leaving it, which would write what ✕ is about to clear.
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={clear}
-                className="flex size-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                className="flex size-6 items-center justify-center rounded text-muted hover:bg-surface-hover hover:text-body"
               >
                 <X size={14} aria-hidden="true" />
               </button>
@@ -435,7 +435,7 @@ export const PlanningFilterLine: React.FC<{
         <span
           data-testid="planning-filter-hint"
           title={countsShown ? countsTitle : undefined}
-          className="hidden w-44 shrink-0 overflow-hidden text-xs whitespace-nowrap text-slate-500 @lg:block dark:text-slate-400"
+          className="hidden w-44 shrink-0 overflow-hidden text-xs whitespace-nowrap text-muted @lg:block"
         >
           {unapplied
             ? FILTER_HINT
@@ -480,7 +480,7 @@ export const PlanningFilterLine: React.FC<{
           {unapplied ? (
             <AlertCircle
               size={14}
-              className="text-amber-700 dark:text-amber-400"
+              className="text-warning"
               aria-hidden="true"
             />
           ) : (
@@ -512,7 +512,7 @@ export const PlanningFilterLine: React.FC<{
             >
               <Loader2
                 size={14}
-                className="animate-spin text-blue-600 dark:text-blue-400"
+                className="animate-spin text-accent"
                 aria-hidden="true"
               />
             </span>
@@ -535,9 +535,9 @@ export const PlanningFilterLine: React.FC<{
         {filterActive && (
           <div
             data-testid="active-filter-bar"
-            className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-xs whitespace-nowrap text-slate-700 dark:text-slate-200"
+            className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-xs whitespace-nowrap text-body"
           >
-            <span className="inline-flex shrink-0 items-center gap-1 font-medium text-blue-700 dark:text-blue-400">
+            <span className="inline-flex shrink-0 items-center gap-1 font-medium text-accent-strong">
               <Filter size={12} aria-hidden="true" />
               Filtered
             </span>
@@ -545,7 +545,7 @@ export const PlanningFilterLine: React.FC<{
               <span
                 key={`${term.text}-${idx}`}
                 data-testid="active-filter-chip"
-                className="inline-flex min-w-0 shrink items-center gap-1 rounded-full border border-blue-200 bg-white px-2 font-mono text-[11px] text-slate-800 dark:border-blue-800 dark:bg-slate-800 dark:text-slate-100"
+                className="inline-flex min-w-0 shrink items-center gap-1 rounded-full border border-accent bg-surface-chrome px-2 font-mono text-[11px] text-primary"
               >
                 <span className="truncate" title={term.text}>
                   {term.text}
@@ -555,7 +555,7 @@ export const PlanningFilterLine: React.FC<{
                   aria-label={`Remove filter ${term.text}`}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => removeTerm(idx)}
-                  className="shrink-0 rounded-full text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  className="shrink-0 rounded-full text-muted hover:text-body"
                 >
                   <X size={11} aria-hidden="true" />
                 </button>
@@ -566,7 +566,7 @@ export const PlanningFilterLine: React.FC<{
               data-testid="active-filter-clear"
               onMouseDown={(e) => e.preventDefault()}
               onClick={clear}
-              className="ml-auto shrink-0 font-medium text-blue-700 hover:underline dark:text-blue-400"
+              className="ml-auto shrink-0 font-medium text-accent-strong hover:underline"
             >
               Clear filter
             </button>
@@ -576,7 +576,7 @@ export const PlanningFilterLine: React.FC<{
       {printText !== "" && (
         <p
           data-testid="planning-filter-print"
-          className="hidden text-sm text-slate-700 [overflow-wrap:anywhere] print:block dark:text-slate-200"
+          className="hidden text-sm text-body [overflow-wrap:anywhere] print:block"
         >
           Filter: <code>{printText}</code>
           {counts !== null &&

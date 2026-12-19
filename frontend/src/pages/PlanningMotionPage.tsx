@@ -430,10 +430,10 @@ export default function PlanningMotionPage() {
   }, [fixture, swap, textPreview]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+    <div className="min-h-screen bg-surface-backdrop text-primary">
       <div className="mx-auto max-w-3xl px-4 py-6">
         <h1 className="text-lg font-semibold">Planning answer animation</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+        <p className="mt-1 text-sm text-secondary">
           Play the whole answer animation as often as you like, or pause and
           step through it at 60 frames per second. The cards and roll-up are the
           planning page&apos;s real components. The menu includes the production
@@ -443,7 +443,7 @@ export default function PlanningMotionPage() {
         {!supported && (
           <p
             role="alert"
-            className="mt-3 rounded border-2 border-red-700 p-2 text-sm"
+            className="mt-3 rounded border-2 border-danger-strong p-2 text-sm"
           >
             This browser cannot show the animation because it does not support
             the Web Animations API. Open this page in a current version of
@@ -459,12 +459,12 @@ export default function PlanningMotionPage() {
         <div
           role="group"
           aria-label="Player controls"
-          className="sticky top-0 z-10 mt-4 space-y-2 rounded border border-slate-300 bg-white p-3 text-sm dark:border-slate-600 dark:bg-slate-800"
+          className="sticky top-0 z-10 mt-4 space-y-2 rounded border border-strong bg-surface-chrome p-3 text-sm"
         >
           <label className="flex flex-wrap items-center gap-2">
             Text handoff
             <select
-              className="min-w-0 max-w-full rounded border bg-white px-2 py-1 dark:bg-slate-800"
+              className="min-w-0 max-w-full rounded border bg-surface-chrome px-2 py-1"
               value={textPreview ?? PRODUCTION_ANSWER_MOTION}
               onChange={(event) => {
                 seek(0);
@@ -478,7 +478,7 @@ export default function PlanningMotionPage() {
               ))}
             </select>
           </label>
-          <p className="min-h-10 text-xs text-slate-600 dark:text-slate-300">
+          <p className="min-h-10 text-xs text-secondary">
             {
               answerPreviews.find(
                 (preview) =>
@@ -563,7 +563,7 @@ export default function PlanningMotionPage() {
           <p data-testid="motion-readout" className="tabular-nums">
             {`Frame ${frame}${end > 0 ? ` of ${lastFrame}` : ""} · ${time.toFixed(2)} ms · ${playing ? "playing" : "paused"}`}
           </p>
-          <p className="text-xs text-slate-600 dark:text-slate-300">
+          <p className="text-xs text-secondary">
             Frame 0 shows the question before answering. Next frame begins the
             transition. Stepping always pauses playback.
           </p>
@@ -587,7 +587,7 @@ export default function PlanningMotionPage() {
                 <input
                   type="number"
                   aria-label="Time (ms)"
-                  className="w-24 rounded border px-1 tabular-nums dark:bg-slate-900"
+                  className="w-24 rounded border px-1 tabular-nums dark:bg-surface-backdrop"
                   min={0}
                   max={end || ANSWER_HANDOFF_MS + FRAME_MS}
                   step="any"
@@ -617,10 +617,7 @@ export default function PlanningMotionPage() {
         {stage}
 
         {swapped && effects.length === 0 && (
-          <p
-            role="alert"
-            className="mt-3 text-sm text-red-700 dark:text-red-300"
-          >
+          <p role="alert" className="mt-3 text-sm text-danger-strong">
             The browser did not expose the animation. Press First frame, then
             Play from start to retry, or open this page in a current Chrome,
             Firefox, or Safari.

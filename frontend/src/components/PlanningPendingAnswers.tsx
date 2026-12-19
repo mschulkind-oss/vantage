@@ -76,7 +76,7 @@ export function PlanningPendingAnswers({
           setPage(0);
           setOpen((value) => !value);
         }}
-        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+        className="inline-flex items-center gap-1.5 rounded-md border border-strong px-3 py-1.5 text-xs font-medium text-body transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
       >
         <ReservedLabel
           icon={<MessageSquare size={RESERVED_ICON_SIZE} aria-hidden="true" />}
@@ -92,7 +92,7 @@ export function PlanningPendingAnswers({
         width={440}
         aria-label="Answers waiting on the agent"
       >
-        <div className="px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
+        <div className="px-3 py-2 text-xs text-secondary">
           <p className="font-semibold">Answers waiting on the agent</p>
           <p>
             {entries.length} {entries.length === 1 ? "answer" : "answers"} in{" "}
@@ -130,7 +130,7 @@ export function PlanningPendingAnswers({
             return (
               <div key={`${path}\n${comment.id}`}>
                 {(i === 0 || shown[i - 1]?.path !== path) && (
-                  <p className="border-t border-slate-200 px-3 pt-2 text-xs font-semibold [overflow-wrap:anywhere] text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                  <p className="border-t border-default px-3 pt-2 text-xs font-semibold [overflow-wrap:anywhere] text-body">
                     {path}
                   </p>
                 )}
@@ -143,16 +143,14 @@ export function PlanningPendingAnswers({
                     onOpenDocument();
                     close();
                   }}
-                  className="block px-3 py-2 text-sm no-underline [overflow-wrap:anywhere] text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none dark:text-slate-200 dark:hover:bg-slate-700 dark:focus:bg-slate-700"
+                  className="block px-3 py-2 text-sm no-underline [overflow-wrap:anywhere] text-body hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
                 >
-                  <span className="text-xs text-blue-600 dark:text-blue-400">
+                  <span className="text-xs text-accent">
                     Open document{line === undefined ? "" : ` at line ${line}`}{" "}
                     · {comment.id.slice(0, 8)}
                   </span>
                   {source && (
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      On: {source}
-                    </p>
+                    <p className="mt-1 text-xs text-muted">On: {source}</p>
                   )}
                   <p className="mt-1 whitespace-pre-wrap">{comment.comment}</p>
                   {followUp && (
@@ -171,7 +169,7 @@ export function PlanningPendingAnswers({
           </p>
         )}
         {entries.length > ANSWERS_PER_PAGE && (
-          <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs dark:border-slate-700">
+          <div className="flex items-center justify-between gap-2 border-t border-default px-3 py-2 text-xs">
             {currentPage > 0 && (
               <button
                 type="button"

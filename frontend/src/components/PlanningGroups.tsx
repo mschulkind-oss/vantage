@@ -82,7 +82,7 @@ const Done: React.FC<{ gone: boolean }> = ({ gone }) =>
   gone ? (
     <span
       data-planning-mark="no-longer-listed"
-      className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+      className="shrink-0 text-[11px] font-medium text-muted"
     >
       {ROW_GONE_LABEL}
     </span>
@@ -109,7 +109,7 @@ const QuestionRow: React.FC<{
       <AppLink
         to={href(question.path)}
         onBeforeNavigate={() => onOpenHere?.()}
-        className="shrink-0 text-blue-600 no-underline hover:underline dark:text-blue-400"
+        className="shrink-0 text-accent no-underline hover:underline"
       >
         {question.path}
       </AppLink>
@@ -117,12 +117,12 @@ const QuestionRow: React.FC<{
         <AppLink
           to={`${href(question.path)}#${question.id}`}
           onBeforeNavigate={() => onOpenHere?.()}
-          className="shrink-0 font-medium text-blue-600 no-underline hover:underline dark:text-blue-400"
+          className="shrink-0 font-medium text-accent no-underline hover:underline"
         >
           {question.id}
         </AppLink>
       )}
-      <span className="min-w-0 truncate text-slate-700 dark:text-slate-200">
+      <span className="min-w-0 truncate text-body">
         {question.marker ? `${question.marker} ` : ""}
         {question.title}
       </span>
@@ -152,7 +152,7 @@ const DocumentRow: React.FC<{
       <AppLink
         to={href(path)}
         onBeforeNavigate={() => onOpenHere?.()}
-        className="shrink-0 font-medium text-blue-600 no-underline hover:underline dark:text-blue-400"
+        className="shrink-0 font-medium text-accent no-underline hover:underline"
       >
         {path}
       </AppLink>
@@ -176,7 +176,7 @@ const BlockedOn: React.FC<{
   const waiting = waitingBlockedOn(index, question);
   if (waiting.length === 0) return null;
   return (
-    <span className="min-w-0 truncate text-[13px] text-slate-600 dark:text-slate-400">
+    <span className="min-w-0 truncate text-[13px] text-secondary">
       blocked on{" "}
       {waiting.map((entry, at) => {
         const target = entry.kind === "target" ? entry.target : null;
@@ -195,7 +195,7 @@ const BlockedOn: React.FC<{
             ) : (
               <AppLink
                 to={`${href(target)}${entry.kind === "target" && entry.fragment !== null ? `#${entry.fragment}` : ""}`}
-                className="text-blue-600 no-underline hover:underline dark:text-blue-400"
+                className="text-accent no-underline hover:underline"
               >
                 {blockedOnLabel(entry)}
               </AppLink>
@@ -230,7 +230,7 @@ function Capped<T>({
           data-planning-show-all
           aria-label={`Show all ${items.length.toLocaleString("en-US")} of ${label}`}
           onClick={() => setAll(true)}
-          className="mt-1 text-sm text-blue-600 hover:underline dark:text-blue-400"
+          className="mt-1 text-sm text-accent hover:underline"
         >
           Show all {items.length.toLocaleString("en-US")}
         </button>
@@ -252,14 +252,14 @@ export const GroupHeading: React.FC<{
   <h2
     id={id}
     tabIndex={-1}
-    className="flex min-w-0 scroll-mt-4 items-baseline text-sm font-semibold whitespace-nowrap uppercase tracking-wider text-slate-500 dark:text-slate-400"
+    className="flex min-w-0 scroll-mt-4 items-baseline text-sm font-semibold whitespace-nowrap uppercase tracking-wider text-muted"
   >
     <button
       type="button"
       aria-expanded={open}
       aria-controls={controls}
       onClick={onToggle}
-      className="inline-flex shrink-0 items-center gap-1 uppercase tracking-wider hover:text-slate-700 dark:hover:text-slate-200"
+      className="inline-flex shrink-0 items-center gap-1 uppercase tracking-wider hover:text-body"
     >
       {open ? (
         <ChevronDown size={14} aria-hidden="true" />
@@ -354,7 +354,7 @@ export const PlanningGroups: React.FC<{
                 onOpenHere={onOpenHere}
               >
                 {kind.id === "disagrees" && (
-                  <span className="min-w-0 truncate text-[13px] text-slate-600 dark:text-slate-400">
+                  <span className="min-w-0 truncate text-[13px] text-secondary">
                     Its stage says it is {builtOrDecided(index, path)}, and it
                     still has open questions.
                   </span>
@@ -371,7 +371,7 @@ export const PlanningGroups: React.FC<{
             row={({ path, size }) => (
               <li key={path} className={ROW}>
                 <code>{path}</code>{" "}
-                <span className="truncate text-slate-500 dark:text-slate-400">
+                <span className="truncate text-muted">
                   {formatSize(size)}, over max-file-bytes (
                   {formatSize(index.config.maxFileBytes)})
                 </span>
@@ -390,11 +390,11 @@ export const PlanningGroups: React.FC<{
                 <AppLink
                   to={`${href(path)}#L${line}`}
                   onBeforeNavigate={() => onOpenHere?.()}
-                  className="shrink-0 font-medium text-blue-600 no-underline hover:underline dark:text-blue-400"
+                  className="shrink-0 font-medium text-accent no-underline hover:underline"
                 >
                   {path}:{line}
                 </AppLink>{" "}
-                <span className="truncate text-slate-500 dark:text-slate-400">
+                <span className="truncate text-muted">
                   {id}{" "}
                   {problem === "duplicate"
                     ? claims !== undefined
@@ -415,9 +415,7 @@ export const PlanningGroups: React.FC<{
             row={({ path, reason }) => (
               <li key={path} className={ROW}>
                 <code>{path}</code>{" "}
-                <span className="truncate text-slate-500 dark:text-slate-400">
-                  {reason}
-                </span>
+                <span className="truncate text-muted">{reason}</span>
                 <Done gone={key(path)} />
               </li>
             )}
@@ -448,7 +446,7 @@ export const PlanningGroups: React.FC<{
               <p
                 id="about-waiting"
                 data-planning-section-about
-                className="mb-2 text-[13px] text-slate-500 dark:text-slate-400"
+                className="mb-2 text-[13px] text-muted"
               >
                 {explanationOf("waiting")}
               </p>
@@ -498,7 +496,7 @@ export const PlanningGroups: React.FC<{
                       <h3
                         id={kind.id}
                         tabIndex={-1}
-                        className="scroll-mt-4 text-sm font-semibold text-slate-600 dark:text-slate-300"
+                        className="scroll-mt-4 text-sm font-semibold text-secondary"
                       >
                         {title}{" "}
                         <span className="ml-1 font-normal">
@@ -521,7 +519,7 @@ export const PlanningGroups: React.FC<{
                     <p
                       id={`about-${kind.id}`}
                       data-planning-section-about
-                      className="mt-0.5 mb-1.5 text-[13px] text-slate-500 dark:text-slate-400"
+                      className="mt-0.5 mb-1.5 text-[13px] text-muted"
                     >
                       {explanationOf(kind.id)}
                     </p>

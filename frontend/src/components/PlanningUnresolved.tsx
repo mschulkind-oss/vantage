@@ -97,10 +97,7 @@ export function PlanningUnresolved({
         onToggle={onToggle}
       />
       {open && (
-        <div
-          id="group-unattached"
-          className="mt-2 text-sm text-slate-600 dark:text-slate-300"
-        >
+        <div id="group-unattached" className="mt-2 text-sm text-secondary">
           <p>
             No question owns these, so Copy answers does not carry them and no
             card counts them.
@@ -112,10 +109,7 @@ export function PlanningUnresolved({
                 {refused.map(([key, message]) => (
                   <li key={key} className="mt-1">
                     <span className="font-mono">{key.split("\n")[0]}</span>
-                    <div
-                      role="alert"
-                      className="text-red-600 dark:text-red-400"
-                    >
+                    <div role="alert" className="text-danger">
                       {message}
                     </div>
                   </li>
@@ -169,7 +163,7 @@ export function PlanningUnresolved({
                           setDismissingAll(false);
                         });
                       }}
-                      className="mt-1 rounded-md border border-slate-300 px-2 py-1 font-medium disabled:opacity-40 dark:border-slate-600"
+                      className="mt-1 rounded-md border border-strong px-2 py-1 font-medium disabled:opacity-40"
                     >
                       Mark all resolved
                     </button>
@@ -199,10 +193,7 @@ export function PlanningUnresolved({
                       )}
                       <div>{comment.comment}</div>
                       {refusal && (
-                        <div
-                          role="alert"
-                          className="text-red-600 dark:text-red-400"
-                        >
+                        <div role="alert" className="text-danger">
                           {refusal}
                         </div>
                       )}
@@ -220,7 +211,7 @@ export function PlanningUnresolved({
                               });
                             });
                           }}
-                          className="mt-1 rounded-md border border-slate-300 px-2 py-1 font-medium disabled:opacity-40 dark:border-slate-600"
+                          className="mt-1 rounded-md border border-strong px-2 py-1 font-medium disabled:opacity-40"
                         >
                           Mark resolved
                         </button>
@@ -236,7 +227,7 @@ export function PlanningUnresolved({
                               <select
                                 value={chosen}
                                 onChange={(e) => setChosen(e.target.value)}
-                                className="ml-1 max-w-full rounded border border-slate-300 dark:border-slate-600 dark:bg-slate-800"
+                                className="ml-1 max-w-full rounded border border-strong dark:bg-surface-chrome"
                               >
                                 <option value="">Choose a question…</option>
                                 {targets.map((q) => (
@@ -277,14 +268,14 @@ export function PlanningUnresolved({
                                   if (message === null) setAttaching(null);
                                 });
                               }}
-                              className="mt-1 rounded-md border border-slate-300 px-2 py-1 font-medium disabled:opacity-40 dark:border-slate-600"
+                              className="mt-1 rounded-md border border-strong px-2 py-1 font-medium disabled:opacity-40"
                             >
                               Confirm attach
                             </button>
                             <button
                               type="button"
                               onClick={() => setAttaching(null)}
-                              className="ml-1 mt-1 rounded-md border border-slate-300 px-2 py-1 dark:border-slate-600"
+                              className="ml-1 mt-1 rounded-md border border-strong px-2 py-1"
                             >
                               Cancel
                             </button>
@@ -296,7 +287,7 @@ export function PlanningUnresolved({
                               setAttaching(key);
                               setChosen("");
                             }}
-                            className="mt-1 rounded-md border border-slate-300 px-2 py-1 font-medium dark:border-slate-600"
+                            className="mt-1 rounded-md border border-strong px-2 py-1 font-medium"
                           >
                             Attach to question…
                           </button>
@@ -311,7 +302,7 @@ export function PlanningUnresolved({
             <button
               type="button"
               data-testid="copy-unassigned"
-              className="mt-2 rounded-md border border-slate-300 px-2 py-1 font-medium dark:border-slate-600"
+              className="mt-2 rounded-md border border-strong px-2 py-1 font-medium"
               onClick={() => {
                 const text = unassignedRequestsText(groups);
                 if (text !== null) void copyTextOrWarn(text);

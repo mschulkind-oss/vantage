@@ -21,46 +21,46 @@ import { cn } from "../lib/utils";
  */
 const CONDITION = {
   Icon: AlertTriangle,
-  tone: "border-2 border-dashed border-amber-700 dark:border-amber-400",
+  tone: "border-2 border-dashed border-warning-strong",
 };
 const LOOKS: Readonly<Record<CardStatus, { Icon: LucideIcon; tone: string }>> =
   {
-    Open: { Icon: CircleDot, tone: "border-slate-300 dark:border-slate-600" },
+    Open: { Icon: CircleDot, tone: "border-strong" },
     "Response saved, waiting for agent": {
       Icon: Clock,
-      tone: "border-2 border-amber-600 dark:border-amber-400",
+      tone: "border-2 border-warning-strong",
     },
     "Agent replied — document still open": {
       Icon: MessageSquareReply,
-      tone: "border-2 border-amber-600 dark:border-amber-400",
+      tone: "border-2 border-warning-strong",
     },
     "Waiting on the agent": {
       Icon: Clock,
-      tone: "border-2 border-amber-600 dark:border-amber-400",
+      tone: "border-2 border-warning-strong",
     },
     "Agent replied, question still open": {
       Icon: MessageSquareReply,
-      tone: "border-2 border-blue-600 dark:border-blue-400",
+      tone: "border-2 border-accent-strong",
     },
     "Restored — agent replied to discarded wording": {
       Icon: Clock,
-      tone: "border-2 border-amber-600 dark:border-amber-400",
+      tone: "border-2 border-warning-strong",
     },
     "Restored — reply coverage unknown": {
       Icon: Clock,
-      tone: "border-2 border-amber-600 dark:border-amber-400",
+      tone: "border-2 border-warning-strong",
     },
     "Ruling recorded": {
       Icon: CheckCircle2,
-      tone: "border-2 border-emerald-700 dark:border-emerald-400",
+      tone: "border-2 border-success-strong",
     },
     Compacted: {
       Icon: Archive,
-      tone: "border-2 border-violet-600 dark:border-violet-400",
+      tone: "border-2 border-review-strong",
     },
     "Question removed from document": {
       Icon: Trash2,
-      tone: "border-2 border-red-700 dark:border-red-400",
+      tone: "border-2 border-danger-strong",
     },
     "Not checked — scan refused": CONDITION,
     "Not checked — too large to scan": CONDITION,
@@ -134,7 +134,7 @@ export const PlanningLifecycleBanner: React.FC<{
       data-planning-checking={marked ? "" : undefined}
       title={title}
       className={cn(
-        "mb-2 flex h-9 items-center gap-1.5 rounded-md border bg-white px-2 text-xs leading-4 font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-100",
+        "mb-2 flex h-9 items-center gap-1.5 rounded-md border bg-surface-chrome px-2 text-xs leading-4 font-semibold text-primary",
         tone,
       )}
     >
@@ -142,9 +142,7 @@ export const PlanningLifecycleBanner: React.FC<{
       <span className="min-w-0">
         {status}
         {marked && (
-          <span className="font-normal text-slate-600 dark:text-slate-300">
-            {" · checking"}
-          </span>
+          <span className="font-normal text-secondary">{" · checking"}</span>
         )}
       </span>
     </div>

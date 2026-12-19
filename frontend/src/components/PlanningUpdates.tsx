@@ -55,14 +55,14 @@ export const PlanningUpdates: React.FC<{
       <span
         data-planning-offline
         role="status"
-        className="inline-flex items-center gap-1.5 rounded-md border border-amber-600 px-2 py-1 text-xs whitespace-nowrap text-amber-700 print:hidden dark:border-amber-400 dark:text-amber-400"
+        className="inline-flex items-center gap-1.5 rounded-md border border-warning-strong px-2 py-1 text-xs whitespace-nowrap text-warning print:hidden"
       >
         <CloudOff size={14} aria-hidden="true" />
         <span>Offline since {clock(offlineSince)} · retrying</span>
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium hover:bg-amber-50 dark:hover:bg-amber-900/30"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium hover:bg-warning-wash"
         >
           <RotateCw size={12} aria-hidden="true" />
           Retry now
@@ -95,7 +95,7 @@ export const PlanningUpdates: React.FC<{
       aria-hidden={shown ? undefined : true}
       tabIndex={shown ? undefined : -1}
       className={
-        "inline-flex items-center gap-1.5 rounded-md border border-blue-300 px-2.5 py-1.5 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50 print:hidden dark:border-blue-700 dark:text-blue-400 dark:hover:bg-blue-900/30" +
+        "inline-flex items-center gap-1.5 rounded-md border border-accent px-2.5 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent-wash print:hidden" +
         (shown ? "" : " invisible") +
         (blockedReason !== null ? " cursor-not-allowed opacity-60" : "")
       }

@@ -510,7 +510,7 @@ const FoldButton: React.FC<{
     aria-describedby={describedBy}
     data-planning-card-fold
     onClick={onToggle}
-    className="inline-flex items-center gap-0.5 rounded text-[13px] leading-5 font-medium text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:text-blue-400"
+    className="inline-flex items-center gap-0.5 rounded text-[13px] leading-5 font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
   >
     {unfolded ? "Show less" : "Show full question"}
     {unfolded ? (
@@ -695,7 +695,7 @@ const Headline: React.FC<{ question: PlanningQuestion; id: string }> = ({
       // Where the focus goes when a row opens into this card (§6.4).
       tabIndex={-1}
       data-planning-card-headline
-      className="mt-0 mb-1.5 text-[17px] leading-snug font-semibold text-slate-900 dark:text-slate-100"
+      className="mt-0 mb-1.5 text-[17px] leading-snug font-semibold text-primary"
     >
       {marker !== "" && <span aria-hidden="true">{marker} </span>}
       {question.title}
@@ -708,11 +708,11 @@ const PreviewBody: React.FC<{ question: PlanningQuestion }> = ({
   question,
 }) => (
   <div data-planning-preview className="text-sm">
-    <p className="text-[13px] text-slate-600 dark:text-slate-400">
+    <p className="text-[13px] text-secondary">
       {STATE_LABEL[question.state]}
       {question.leaning !== null && <> · Leaning: {question.leaning}</>}
     </p>
-    <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
+    <p className="mt-1 text-[12px] text-muted">
       Too long to show here unasked:{" "}
       {question.cardChars.toLocaleString("en-US")} characters.
     </p>
@@ -1485,21 +1485,21 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
       // Where Show question's focus goes once the card is shown.
       tabIndex={preview ? -1 : undefined}
       data-planning-item={id}
-      className="relative rounded-xl border border-slate-200 bg-white px-5 pt-3 pb-4 shadow-sm dark:border-slate-700 dark:bg-slate-800"
+      className="relative rounded-xl border border-default bg-surface-chrome px-5 pt-3 pb-4 shadow-sm"
       // Clipped while it grows: what the animation has not reached yet is not
       // drawn over the content below it. The style goes entirely when it
       // lands, so the card's own height is the height it settles at.
       style={grown ? { height: 0, overflow: "hidden" } : undefined}
     >
       {newReply && <NewReplyBar />}
-      <div className="mb-1 flex h-5 flex-nowrap items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+      <div className="mb-1 flex h-5 flex-nowrap items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs text-muted">
         {/* This tab, which the page saves its place in first. */}
         <AppLink
           to={href}
           onBeforeNavigate={() => {
             onOpenHere?.();
           }}
-          className="min-w-0 truncate font-medium text-blue-600 no-underline hover:underline dark:text-blue-400"
+          className="min-w-0 truncate font-medium text-accent no-underline hover:underline"
         >
           {question.path}
         </AppLink>
@@ -1515,7 +1515,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
           paintedRevision !== "" && (
             <span
               data-planning-as-of
-              className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+              className="shrink-0 text-[11px] font-medium text-muted"
             >
               as of {paintedRevision}
             </span>
@@ -1526,7 +1526,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
             aria-label={`Hide ${question.title}`}
             disabled={answering !== null || editing !== null}
             onClick={onCollapse}
-            className="ml-auto shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="ml-auto shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-secondary hover:bg-surface-hover disabled:opacity-50"
           >
             Hide
           </button>
@@ -1539,7 +1539,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
       {deferredObstacles.length > 0 && (
         <div
           data-testid="deferred-obstacle"
-          className="mb-2 rounded-md border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs text-slate-700 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-slate-200"
+          className="mb-2 rounded-md border border-warning/60 bg-warning-wash/70 px-2.5 py-1.5 text-xs text-body"
         >
           <span className="font-semibold">Obstacle:</span>{" "}
           {deferredObstacles.join(" · ")}
@@ -1551,7 +1551,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
       <div
         ref={bodyRef}
         id={bodyId}
-        className="planning-card-body rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-500"
+        className="planning-card-body rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
         onFocus={revealFocused}
         data-planning-card-headed={state.titled ? "" : undefined}
         data-planning-card-unfolded={unfolded ? "" : undefined}
@@ -1565,7 +1565,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
         {previewing ? (
           <PreviewBody question={question} />
         ) : card === undefined ? null : card === null ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-muted">
             This question's document is not in the planning index any more.
           </p>
         ) : (
@@ -1592,7 +1592,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
                 to={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 no-underline shadow-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                className="rounded border border-strong bg-surface-chrome px-2 py-0.5 text-[11px] font-medium text-body no-underline shadow-sm"
               >
                 Open document{" "}
                 <span className="sr-only">(opens in a new tab)</span>
@@ -1600,7 +1600,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
             ) : (
               <button
                 type="button"
-                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 shadow-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                className="rounded border border-strong bg-surface-chrome px-2 py-0.5 text-[11px] font-medium text-body shadow-sm"
                 // The press must not collapse the selection it comments on.
                 onMouseDown={(e) => e.preventDefault()}
                 onKeyDown={(e) => {
@@ -1629,7 +1629,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
       {leaningAside !== null && (
         <p
           data-planning-card-leaning-aside
-          className="planning-card-leaning mt-2 mb-0 text-sm text-slate-700 dark:text-slate-300"
+          className="planning-card-leaning mt-2 mb-0 text-sm text-body"
         >
           <em>Leaning:</em> {leaningAside}
         </p>
@@ -1667,7 +1667,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
         {previewing && onShowQuestion !== undefined && (
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded border border-slate-300 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100 aria-disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="inline-flex items-center gap-1 rounded border border-strong px-2.5 py-0.5 text-[11px] font-medium text-secondary transition-colors hover:bg-surface-hover aria-disabled:opacity-50"
             // Inert while it loads, not disabled, which would drop the focus.
             aria-disabled={full === "loading" ? "true" : undefined}
             onClick={(e) => {
@@ -1762,7 +1762,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
           to={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 rounded border border-slate-300 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+          className="inline-flex items-center gap-1 rounded border border-strong px-2.5 py-0.5 text-[11px] font-medium text-secondary no-underline transition-colors hover:bg-surface-hover"
         >
           {/* The icon says where it opens to the eye; the hidden text, to a
               screen reader. */}
@@ -1770,18 +1770,12 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
           Open document <span className="sr-only">(opens in a new tab)</span>
         </AppLink>
         {error !== null && (
-          <span
-            role="alert"
-            className="text-[11px] text-red-600 dark:text-red-400"
-          >
+          <span role="alert" className="text-[11px] text-danger">
             Not saved: {error}
           </span>
         )}
         {showFailed && (
-          <span
-            role="alert"
-            className="text-[11px] text-red-600 dark:text-red-400"
-          >
+          <span role="alert" className="text-[11px] text-danger">
             Could not load the question.
           </span>
         )}
@@ -1797,7 +1791,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
               aria-expanded={listOpen}
               data-planning-comment-count
               onClick={() => setOpen(!listOpen)}
-              className="whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+              className="whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium text-secondary tabular-nums transition-colors hover:bg-surface-hover"
             >
               {countsDisagree
                 ? `${listed.length} shown of current ${counted.length}`
@@ -1812,31 +1806,27 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
       {listOpen && listed.length > 0 && (
         <ul
           aria-label="Comments on this question"
-          className="mt-3 space-y-1.5 border-t border-slate-100 pt-2 text-[13px] dark:border-slate-700"
+          className="mt-3 space-y-1.5 border-t border-subtle pt-2 text-[13px]"
         >
           {listed.map((c) => {
             const reply = latestAgentReaction(c);
             return (
               <li
                 key={c.id}
-                className={
-                  c.resolved
-                    ? "text-slate-500 dark:text-slate-400"
-                    : "text-slate-700 dark:text-slate-300"
-                }
+                className={c.resolved ? "text-muted" : "text-body"}
               >
                 <span className="whitespace-pre-wrap">{c.comment}</span>
                 {ownershipCue(c) !== null && (
                   <span
                     data-testid="ownership-cue"
-                    className="ml-2 text-[11px] text-slate-500 dark:text-slate-400"
+                    className="ml-2 text-[11px] text-muted"
                     title={c.ownership_reason}
                   >
                     ({ownershipCue(c)})
                   </span>
                 )}
                 {isPendingForAgent(c) ? (
-                  <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                  <span className="ml-2 rounded bg-warning-wash px-1.5 py-0.5 text-[11px] font-medium text-warning-strong">
                     {WAITING_LABEL}
                   </span>
                 ) : c.resolved ? (
@@ -1890,7 +1880,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
                   <DeletionStatus deletion={deletions[c.id]!} />
                 )}
                 {refused[c.id] !== undefined && (
-                  <span className="ml-2 text-[11px] text-red-600 dark:text-red-400">
+                  <span className="ml-2 text-[11px] text-danger">
                     Delete failed — {refused[c.id]!.reason}{" "}
                     <button
                       type="button"
@@ -1909,7 +1899,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
                   />
                 )}
                 {reply !== undefined && !c.resolved && (
-                  <div className="mt-0.5 pl-3 text-[12px] text-slate-500 dark:text-slate-400">
+                  <div className="mt-0.5 pl-3 text-[12px] text-muted">
                     Agent: {reply.summary}{" "}
                     <span data-testid="reply-coverage">
                       (
@@ -1987,7 +1977,7 @@ function DeleteConfirm({
           onKeep();
         }
       }}
-      className="mt-1 rounded border border-slate-200 bg-slate-50 p-2 text-[12px] dark:border-slate-600 dark:bg-slate-800"
+      className="mt-1 rounded border border-default bg-surface-backdrop p-2 text-[12px]"
     >
       <p>
         Delete this answer and its {replies}{" "}
@@ -1998,14 +1988,14 @@ function DeleteConfirm({
           type="button"
           autoFocus
           onClick={onKeep}
-          className="rounded border border-slate-300 px-2 py-0.5 dark:border-slate-600"
+          className="rounded border border-strong px-2 py-0.5"
         >
           Keep answer
         </button>
         <button
           type="button"
           onClick={onDelete}
-          className="rounded border border-slate-300 px-2 py-0.5 text-red-600 dark:border-slate-600 dark:text-red-400"
+          className="rounded border border-strong px-2 py-0.5 text-danger"
         >
           Delete
         </button>
@@ -2027,16 +2017,12 @@ function DeletionStatus({ deletion }: { deletion: AnswerDeletion }) {
     return () => clearInterval(tick);
   }, [state.phase]);
   if (state.phase === "deleting") {
-    return (
-      <span className="ml-2 text-[11px] text-slate-600 dark:text-slate-300">
-        Deleting…
-      </span>
-    );
+    return <span className="ml-2 text-[11px] text-secondary">Deleting…</span>;
   }
   if (state.phase === "retrying") {
     const seconds = Math.max(0, Math.ceil((state.nextAt - now) / 1000));
     return (
-      <span className="ml-2 text-[11px] text-slate-600 dark:text-slate-300">
+      <span className="ml-2 text-[11px] text-secondary">
         Delete failed — retrying in {seconds}s{" "}
         <button
           type="button"

@@ -222,10 +222,8 @@ export const PlanningCopyPanel: React.FC<{
         aria-label={`${COPY_MAINTENANCE_LABEL} ${shown}`}
         data-tip={title}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-l-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors dark:border-slate-600 dark:text-slate-200",
-          greyed
-            ? "cursor-not-allowed opacity-40"
-            : "hover:bg-slate-100 dark:hover:bg-slate-700",
+          "inline-flex items-center gap-1.5 rounded-l-md border border-strong px-3 py-1.5 text-xs font-medium text-body transition-colors",
+          greyed ? "cursor-not-allowed opacity-40" : "hover:bg-surface-hover",
         )}
       >
         <ReservedLabel
@@ -245,8 +243,7 @@ export const PlanningCopyPanel: React.FC<{
             // Left-aligned: its digits change with the filter and late
             // data (§6.4), and a count that grows to the right moves no
             // text that is already painted.
-            className:
-              "inline-block text-left tabular-nums text-slate-500 dark:text-slate-400",
+            className: "inline-block text-left tabular-nums text-muted",
             style: { minWidth: `${planningLimits.pendingCountDigits}ch` },
           }}
         />
@@ -276,7 +273,7 @@ export const PlanningCopyPanel: React.FC<{
           focusPanel.current = true;
           setOpen("asked");
         }}
-        className="inline-flex items-center rounded-r-md border border-l-0 border-slate-300 px-1.5 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+        className="inline-flex items-center rounded-r-md border border-l-0 border-strong px-1.5 text-secondary transition-colors hover:bg-surface-hover"
       >
         <ChevronDown size={14} aria-hidden="true" />
       </button>
@@ -290,17 +287,17 @@ export const PlanningCopyPanel: React.FC<{
           role="group"
           aria-label={`What ${COPY_MAINTENANCE_LABEL} copies`}
           data-planning-copy-panel
-          className="absolute top-full right-0 z-50 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-3 text-xs font-normal whitespace-normal text-slate-700 normal-case shadow-lg dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          className="absolute top-full right-0 z-50 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-default bg-surface-chrome p-3 text-xs font-normal whitespace-normal text-body normal-case shadow-lg"
         >
           <div className="mb-2 flex items-start gap-3">
-            <p className="min-w-0 flex-1 text-slate-600 dark:text-slate-300">
+            <p className="min-w-0 flex-1 text-secondary">
               {COPY_PANEL_SENTENCE}
             </p>
             <span className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => setLeftOut(new Set())}
-                className="rounded px-1 text-blue-600 hover:underline dark:text-blue-400"
+                className="rounded px-1 text-accent hover:underline"
               >
                 All
               </button>
@@ -308,7 +305,7 @@ export const PlanningCopyPanel: React.FC<{
               <button
                 type="button"
                 onClick={() => setLeftOut(new Set(COPY_KINDS))}
-                className="rounded px-1 text-blue-600 hover:underline dark:text-blue-400"
+                className="rounded px-1 text-accent hover:underline"
               >
                 None
               </button>
@@ -342,7 +339,7 @@ export const PlanningCopyPanel: React.FC<{
             ))}
             <li
               data-copy-row="total"
-              className="mt-1 flex items-center gap-2 border-t border-slate-200 pt-1 pl-6 font-medium dark:border-slate-700"
+              className="mt-1 flex items-center gap-2 border-t border-default pt-1 pl-6 font-medium"
             >
               <span className="flex-1">Copied</span>
               <span className="tabular-nums">{shown}</span>

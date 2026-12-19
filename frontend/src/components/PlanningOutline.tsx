@@ -97,7 +97,7 @@ export const PlanningOutline: React.FC<PlanningOutlineProps> = ({
             (the column's width is held by the aside meanwhile). */}
         {outline !== null && picker}
         {outline !== null && (
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
             {OUTLINE_TITLE}
           </p>
         )}
@@ -138,7 +138,7 @@ export const PlanningOutline: React.FC<PlanningOutlineProps> = ({
             {outline.more > 0 && (
               <p
                 data-testid="outline-more"
-                className="mt-1 py-1 pr-2 pl-2 text-xs text-slate-500 dark:text-slate-400"
+                className="mt-1 py-1 pr-2 pl-2 text-xs text-muted"
               >
                 and {outline.more.toLocaleString("en-US")} more{" "}
                 {outline.more === 1 ? "document" : "documents"}
@@ -149,7 +149,7 @@ export const PlanningOutline: React.FC<PlanningOutlineProps> = ({
                 className={cn(
                   "space-y-1",
                   outline.documents.length > 0 &&
-                    "mt-3 border-t border-slate-200/80 pt-2 dark:border-slate-700/70",
+                    "mt-3 border-t border-default/80 pt-2",
                 )}
               >
                 {outline.lines.map((line) => (
@@ -190,9 +190,7 @@ const OutlineMilestoneGroup: React.FC<{
 }) => (
   <div
     data-testid="outline-milestone-group"
-    className={cn(
-      !first && "border-t border-slate-200/80 pt-2.5 dark:border-slate-700/70",
-    )}
+    className={cn(!first && "border-t border-default/80 pt-2.5")}
   >
     {group.heading !== null && (
       <a
@@ -204,12 +202,12 @@ const OutlineMilestoneGroup: React.FC<{
           if (onMilestone === undefined) return;
           follow(e, () => onMilestone(group.target));
         }}
-        className="mb-1 flex items-baseline justify-between gap-2 rounded px-2 py-0.5 text-xs font-semibold text-slate-700 no-underline transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+        className="mb-1 flex items-baseline justify-between gap-2 rounded px-2 py-0.5 text-xs font-semibold text-body no-underline transition-colors hover:bg-surface-strong/60 hover:text-primary"
       >
         <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">
           {group.heading}
         </span>
-        <span className="shrink-0 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
+        <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted">
           {group.questions.toLocaleString("en-US")}
         </span>
       </a>
@@ -234,9 +232,7 @@ const OutlineMilestoneGroup: React.FC<{
 const linkClass = (active: boolean) =>
   cn(
     "block w-full text-left py-1 pr-2 leading-snug no-underline transition-colors cursor-pointer",
-    active
-      ? "text-blue-600 dark:text-blue-400"
-      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100",
+    active ? "text-accent" : "text-secondary hover:text-primary",
   );
 
 /** A plain click is the page's; a modified one opens a tab, as a link does. */
@@ -308,14 +304,12 @@ const OutlineDocumentLink: React.FC<{
         >
           {name}
         </span>
-        <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+        <span className="text-xs tabular-nums text-muted">
           {document.questions.toLocaleString("en-US")}
         </span>
       </span>
       {dir !== "" && (
-        <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
-          {dir}/
-        </span>
+        <span className="block truncate text-[11px] text-muted">{dir}/</span>
       )}
     </a>
   );

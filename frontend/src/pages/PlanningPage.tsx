@@ -625,7 +625,7 @@ const CardsToggle: React.FC<{
       onClick={onToggle}
       aria-label={expanded ? "Collapse all" : "Expand all"}
       data-tip={cardsToggleTitle(expanded)}
-      className="hdr-view block shrink-0 cursor-pointer rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-100 print:hidden dark:text-slate-400 dark:hover:bg-slate-700"
+      className="hdr-view block shrink-0 cursor-pointer rounded-md p-1.5 text-muted transition-colors hover:bg-surface-hover print:hidden"
     >
       {expanded ? (
         <ChevronsDownUp size={18} aria-hidden="true" />
@@ -656,7 +656,7 @@ const CardsTogglePanel: React.FC<{
     type="button"
     onClick={onToggle}
     title={cardsToggleTitle(expanded)}
-    className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-slate-500 transition-colors hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700/50"
+    className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface-hover-subtle"
   >
     {expanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
     <span>{expanded ? "Collapse all" : "Expand all"}</span>
@@ -719,10 +719,7 @@ const Notice: React.FC<{ children: React.ReactNode; testId?: string }> = ({
   children,
   testId,
 }) => (
-  <p
-    data-testid={testId}
-    className="mb-3 text-sm text-slate-500 dark:text-slate-400"
-  >
+  <p data-testid={testId} className="mb-3 text-sm text-muted">
     {children}
   </p>
 );
@@ -731,7 +728,7 @@ const Notice: React.FC<{ children: React.ReactNode; testId?: string }> = ({
 const ProgressLine: React.FC<{
   progress: { done: number; total: number } | null;
 }> = ({ progress }) => (
-  <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
+  <p role="status" className="text-sm text-muted">
     {progress === null
       ? "Reading planning documents…"
       : `Scanning planning documents: ${progress.done.toLocaleString("en-US")} of ${progress.total.toLocaleString("en-US")}`}
@@ -777,9 +774,7 @@ const FilterNotice: React.FC<{
       // A path in it breaks anywhere rather than push the pane sideways at a
       // phone's width, as the roadmap picker's and the outline's do.
       "mb-3 space-y-0.5 text-sm [overflow-wrap:anywhere]",
-      notUnderstood
-        ? "text-amber-700 dark:text-amber-400"
-        : "text-slate-600 dark:text-slate-300",
+      notUnderstood ? "text-warning" : "text-secondary",
     )}
   >
     {lines.map((line, i) => (
@@ -877,7 +872,7 @@ const Notices: React.FC<{
         <p
           id={filtered ? nothingId : undefined}
           data-testid="nothing-needs-you"
-          className="mb-6 text-base font-medium text-slate-700 dark:text-slate-200"
+          className="mb-6 text-base font-medium text-body"
         >
           {filtered
             ? PLANNING_NOTICES.nothingFilteredNeedsYou
@@ -928,10 +923,7 @@ const NothingMatches: React.FC<{
       data-testid="nothing-matches"
       className="mb-10 [overflow-wrap:anywhere]"
     >
-      <h2
-        id={id}
-        className="text-base font-medium text-slate-700 dark:text-slate-200"
-      >
+      <h2 id={id} className="text-base font-medium text-body">
         {headline !== undefined && <NoticeLine line={headline} />}
       </h2>
       {reasons.map((line, i) => (
@@ -939,7 +931,7 @@ const NothingMatches: React.FC<{
           key={i}
           id={i === 0 ? reasonId : undefined}
           data-testid="nothing-matches-reason"
-          className="mt-1 text-sm text-slate-600 dark:text-slate-300"
+          className="mt-1 text-sm text-secondary"
         >
           <NoticeLine line={line} />
         </p>
@@ -953,7 +945,7 @@ const NothingMatches: React.FC<{
             onClick={() => onChoose(roadmap)}
             className={cn(
               button,
-              "bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600",
+              "bg-accent-solid text-on-accent hover:bg-accent-solid-hover",
             )}
           >
             Choose {roadmap}
@@ -965,7 +957,7 @@ const NothingMatches: React.FC<{
           onClick={onClear}
           className={cn(
             button,
-            "border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700",
+            "border border-strong text-body hover:bg-surface-hover",
           )}
         >
           Clear the filter
@@ -3370,10 +3362,10 @@ export const PlanningPage: React.FC = () => {
           tabIndex={-1}
           data-testid="milestone-header"
           data-milestone={section.heading}
-          className="scroll-mt-4 mt-6 border-t border-slate-200 pt-5 first:mt-0 first:border-t-0 first:pt-0 dark:border-slate-700"
+          className="scroll-mt-4 mt-6 border-t border-default pt-5 first:mt-0 first:border-t-0 first:pt-0"
         >
           <div className="flex flex-wrap items-center gap-x-3">
-            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <h3 className="text-sm font-semibold text-body">
               {section.heading}
             </h3>
             <button
@@ -3381,7 +3373,7 @@ export const PlanningPage: React.FC = () => {
               aria-pressed={focused}
               data-testid="focus-section"
               onClick={() => focusSection(section.heading)}
-              className="text-xs text-blue-600 hover:underline dark:text-blue-400"
+              className="text-xs text-accent hover:underline"
             >
               Focus section
             </button>
@@ -3391,7 +3383,7 @@ export const PlanningPage: React.FC = () => {
               const clamped = clampRoadmapScope(section.scope);
               const isExpanded = expandedScopes.has(section.heading);
               return (
-                <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                <p className="text-[13px] text-muted">
                   {clamped !== null && !isExpanded ? (
                     <>
                       {clamped}{" "}
@@ -3404,7 +3396,7 @@ export const PlanningPage: React.FC = () => {
                             return next;
                           })
                         }
-                        className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                        className="font-medium text-accent hover:underline"
                       >
                         Show more
                       </button>
@@ -3424,7 +3416,7 @@ export const PlanningPage: React.FC = () => {
                                 return next;
                               })
                             }
-                            className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                            className="font-medium text-accent hover:underline"
                           >
                             Show less
                           </button>
@@ -3435,10 +3427,7 @@ export const PlanningPage: React.FC = () => {
                 </p>
               );
             })()}
-          <p
-            data-testid="milestone-progress"
-            className="text-xs text-slate-500 dark:text-slate-400"
-          >
+          <p data-testid="milestone-progress" className="text-xs text-muted">
             <LiveCount n={section.remaining} room={1} /> of{" "}
             <LiveCount n={section.total} room={1} /> open questions remaining
             {" · "}
@@ -4203,13 +4192,11 @@ export const PlanningPage: React.FC = () => {
     return (
       <div
         data-testid="needs-you-handoff"
-        className="mt-5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm dark:border-slate-700 dark:bg-slate-800/70 print:hidden"
+        className="mt-5 rounded-xl border border-default bg-surface-chrome dark:bg-surface-chrome/70 px-4 py-3.5 text-sm print:hidden"
       >
-        <p className="font-medium text-slate-800 dark:text-slate-100">
-          {headline}
-        </p>
+        <p className="font-medium text-primary">{headline}</p>
         {summaryParts.length > 0 && (
-          <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-[13px] text-muted">
             {summaryParts.join(" · ")}.
           </p>
         )}
@@ -4219,7 +4206,7 @@ export const PlanningPage: React.FC = () => {
               type="button"
               data-testid="handoff-next-roadmap"
               onClick={() => pickRoadmap(nextOtherRoadmap.path)}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400"
+              className="rounded-md bg-accent-solid px-3 py-1.5 text-xs font-medium text-on-accent transition-colors hover:bg-accent-solid-hover"
             >
               Next: {nextOtherRoadmap.title} (
               {nextOtherRoadmap.count.toLocaleString("en-US")})
@@ -4230,7 +4217,7 @@ export const PlanningPage: React.FC = () => {
               type="button"
               data-testid="handoff-switch-roadmap"
               onClick={() => pickerOpenRef.current?.()}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-md border border-strong bg-surface-chrome px-3 py-1.5 text-xs font-medium text-body transition-colors hover:bg-surface-hover"
             >
               Switch roadmap…
             </button>
@@ -4240,7 +4227,7 @@ export const PlanningPage: React.FC = () => {
               type="button"
               data-testid="handoff-unrouted"
               onClick={() => pickRoadmap(PLANNING_ROADMAP_UNROUTED)}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-md border border-strong bg-surface-chrome px-3 py-1.5 text-xs font-medium text-body transition-colors hover:bg-surface-hover"
             >
               Off-roadmap ({unroutedLeft.toLocaleString("en-US")})
             </button>
@@ -4250,7 +4237,7 @@ export const PlanningPage: React.FC = () => {
               type="button"
               data-testid="handoff-all"
               onClick={() => pickRoadmap(PLANNING_ROADMAP_ALL)}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-md border border-strong bg-surface-chrome px-3 py-1.5 text-xs font-medium text-body transition-colors hover:bg-surface-hover"
             >
               Show all open questions ({allLeft.toLocaleString("en-US")})
             </button>
@@ -4260,7 +4247,7 @@ export const PlanningPage: React.FC = () => {
               type="button"
               data-testid="handoff-clear-filter"
               onClick={clearFilter}
-              className="rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-400 dark:hover:bg-blue-950/70"
+              className="rounded-md border border-accent bg-accent-wash px-3 py-1.5 text-xs font-medium text-accent-strong transition-colors hover:bg-accent-wash-hover"
             >
               Clear filter
             </button>
@@ -4381,7 +4368,7 @@ export const PlanningPage: React.FC = () => {
                         ? "No answers are waiting on the agent"
                         : "Copy every answer waiting on the agent, grouped by document, for one trip"
               }
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-md border border-strong px-3 py-1.5 text-xs font-medium text-body transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
               {/* As wide as its longer label, so Copied moves nothing, and the
                 count inside that room, so it centers with the icon and the
@@ -4396,7 +4383,7 @@ export const PlanningPage: React.FC = () => {
                       size={RESERVED_ICON_SIZE}
                       aria-hidden="true"
                       data-testid="reviews-failed"
-                      className="text-amber-700 dark:text-amber-400"
+                      className="text-warning"
                     />
                   ) : (
                     <ClipboardCopy
@@ -4411,8 +4398,7 @@ export const PlanningPage: React.FC = () => {
                 trailing={{
                   text: countKnown ? String(pendingCount) : "–",
                   testId: "pending-answers",
-                  className:
-                    "inline-block text-right tabular-nums text-slate-500 dark:text-slate-400",
+                  className: "inline-block text-right tabular-nums text-muted",
                   style: { minWidth: `${planningLimits.pendingCountDigits}ch` },
                 }}
               />
@@ -4421,7 +4407,7 @@ export const PlanningPage: React.FC = () => {
               <span
                 data-testid="pending-hidden-questions"
                 title="Clear the filter to copy answers on these questions too"
-                className="self-center whitespace-nowrap px-1 text-xs tabular-nums text-slate-600 dark:text-slate-300"
+                className="self-center whitespace-nowrap px-1 text-xs tabular-nums text-secondary"
               >
                 {leftOutQuestionDescription(pendingLeftOutQuestions)} hidden
               </span>
@@ -4455,7 +4441,7 @@ export const PlanningPage: React.FC = () => {
           ref={paneRef}
           data-content-scroll
           tabIndex={-1}
-          className="flex-1 overflow-y-auto bg-slate-50 outline-none dark:bg-slate-900"
+          className="flex-1 overflow-y-auto bg-surface-backdrop outline-none"
         >
           {/* The viewer's band: the contents column, then the page's
                   column, glued to the pane's left. The cards keep a reading
@@ -4523,7 +4509,7 @@ export const PlanningPage: React.FC = () => {
               {sectionTerms.length > 0 && milestones !== null && (
                 <p
                   data-testid="section-focus"
-                  className="mb-3 flex flex-wrap items-center gap-x-2 text-[13px] text-slate-600 dark:text-slate-300"
+                  className="mb-3 flex flex-wrap items-center gap-x-2 text-[13px] text-secondary"
                 >
                   <span>
                     Focused on{" "}
@@ -4552,14 +4538,14 @@ export const PlanningPage: React.FC = () => {
                           : "",
                       )
                     }
-                    className="text-blue-600 hover:underline dark:text-blue-400"
+                    className="text-accent hover:underline"
                   >
                     Show full roadmap
                   </button>
                 </p>
               )}
               {ready?.rescanning && (
-                <div className="absolute top-0 right-0 left-0 h-0.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                <div className="absolute top-0 right-0 left-0 h-0.5 overflow-hidden rounded-full bg-surface-subtle">
                   <div className="h-full w-full animate-pulse bg-blue-500" />
                 </div>
               )}
@@ -4577,10 +4563,7 @@ export const PlanningPage: React.FC = () => {
                 <>
                   <Notice>
                     Choose a project to see its planning page.{" "}
-                    <AppLink
-                      to="/"
-                      className="text-blue-600 dark:text-blue-400"
-                    >
+                    <AppLink to="/" className="text-accent">
                       Projects
                     </AppLink>
                   </Notice>
@@ -4598,7 +4581,7 @@ export const PlanningPage: React.FC = () => {
                   />
                 </>
               ) : load.status === "error" ? (
-                <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                <div className="flex items-center gap-2 rounded-lg border border-warning bg-warning-wash px-4 py-3 text-sm text-warning-strong">
                   <AlertCircle size={16} className="shrink-0" />
                   <span className="flex-1">{load.message}</span>
                   <button
@@ -4608,7 +4591,7 @@ export const PlanningPage: React.FC = () => {
                       // result it no longer trusts.
                       if (repo !== null) rescan(repo, { bypassCache: true });
                     }}
-                    className="flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                    className="flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors hover:bg-warning-wash-hover"
                   >
                     <RefreshCw size={12} />
                     Retry
@@ -4694,7 +4677,7 @@ export const PlanningPage: React.FC = () => {
                           {shown.inputs.reviewsFailed && (
                             <p
                               role="alert"
-                              className="mb-6 flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400"
+                              className="mb-6 flex items-center gap-2 text-sm text-warning"
                             >
                               <AlertCircle size={14} className="shrink-0" />
                               Comments could not be loaded.
@@ -4774,7 +4757,7 @@ export const PlanningPage: React.FC = () => {
                         <div className="flex items-center justify-center py-20">
                           <Loader2
                             size={32}
-                            className="animate-spin text-blue-600 dark:text-blue-400"
+                            className="animate-spin text-accent"
                             aria-label="Loading this page's cards"
                           />
                         </div>
@@ -4813,7 +4796,7 @@ const ProjectPlanningLinks: React.FC<{
         <li key={name}>
           <AppLink
             to={`${planningPath(true, name)}${search}`}
-            className="text-blue-600 no-underline hover:underline dark:text-blue-400"
+            className="text-accent no-underline hover:underline"
           >
             {name}
           </AppLink>

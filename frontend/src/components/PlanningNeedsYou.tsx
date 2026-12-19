@@ -79,7 +79,7 @@ export const ItemMarks: React.FC<{
         type="button"
         data-planning-new-reply
         onClick={onNewReply}
-        className="shrink-0 rounded px-1.5 text-[11px] font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
+        className="shrink-0 rounded px-1.5 text-[11px] font-semibold text-accent hover:bg-accent-wash"
       >
         {NEW_REPLY_LABEL}
       </button>
@@ -88,7 +88,7 @@ export const ItemMarks: React.FC<{
       <span
         key={mark}
         data-planning-mark={mark}
-        className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+        className="shrink-0 text-[11px] font-medium text-muted"
       >
         {MARK_LABELS[mark]}
       </span>
@@ -101,7 +101,7 @@ export const NewReplyBar: React.FC = () => (
   <span
     aria-hidden="true"
     data-planning-new-reply-bar
-    className="pointer-events-none absolute inset-y-1 left-0 w-1 rounded-full bg-blue-500"
+    className="pointer-events-none absolute inset-y-1 left-0 w-1 rounded-full bg-accent-solid"
   />
 );
 
@@ -371,7 +371,7 @@ export const AnsweredRow: React.FC<{
         ...(tall && shrink !== null ? tallRow(shrink.from) : {}),
         ...(collapsing ? { overflow: "hidden", borderRadius: "0.75rem" } : {}),
       }}
-      className="relative flex min-w-0 flex-col rounded-lg border border-slate-200 bg-white px-4 py-1 text-sm dark:border-slate-700 dark:bg-slate-800"
+      className="relative flex min-w-0 flex-col rounded-lg border border-default bg-surface-chrome px-4 py-1 text-sm"
     >
       {collapsing && (
         <div
@@ -382,22 +382,19 @@ export const AnsweredRow: React.FC<{
       <div data-planning-row-content inert={collapsing}>
         {newReply && <NewReplyBar />}
         <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-          <span
-            aria-hidden="true"
-            className="shrink-0 text-green-700 dark:text-green-400"
-          >
+          <span aria-hidden="true" className="shrink-0 text-success">
             ✓
           </span>
           <AppLink
             to={href}
             onBeforeNavigate={() => onOpenHere?.()}
-            className="shrink-0 font-medium text-blue-600 no-underline hover:underline dark:text-blue-400"
+            className="shrink-0 font-medium text-accent no-underline hover:underline"
           >
             {question.id ?? question.path}
           </AppLink>
           <span
             data-planning-row-title
-            className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200"
+            className="min-w-0 flex-1 truncate text-body"
           >
             {question.title}
           </span>
@@ -422,7 +419,7 @@ export const AnsweredRow: React.FC<{
             onClick={() => {
               if (!opening) onShow();
             }}
-            className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-secondary transition-colors hover:bg-surface-hover"
           >
             Show
           </button>
@@ -431,22 +428,20 @@ export const AnsweredRow: React.FC<{
           (leaning !== null || answers.comments.length > 0) && (
             <ul
               aria-label="Answers on this question"
-              className="mt-0.5 space-y-0.5 border-t border-slate-100 pt-1 text-[12px] dark:border-slate-700"
+              className="mt-0.5 space-y-0.5 border-t border-subtle pt-1 text-[12px]"
             >
               {leaning !== null && (
                 <li
                   data-planning-answer="leaning"
                   className="flex min-w-0 items-center gap-1.5"
                 >
-                  <span className="shrink-0 text-slate-500 dark:text-slate-400">
+                  <span className="shrink-0 text-muted">
                     <em>Leaning:</em>{" "}
                   </span>
                   <span
                     className={cn(
                       "min-w-0 flex-1 truncate italic",
-                      leaning.pending
-                        ? "text-slate-600 dark:text-slate-300"
-                        : "text-slate-500 dark:text-slate-400",
+                      leaning.pending ? "text-secondary" : "text-muted",
                     )}
                     title={leaning.comment.comment}
                   >
@@ -477,8 +472,8 @@ export const AnsweredRow: React.FC<{
                   key={c.id}
                   data-planning-answer="comment"
                   className={cn(
-                    "flex min-w-0 items-center gap-1.5 text-slate-700 dark:text-slate-300",
-                    c.resolved && "text-slate-500 dark:text-slate-400",
+                    "flex min-w-0 items-center gap-1.5 text-body",
+                    c.resolved && "text-muted",
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate" title={c.comment}>
@@ -571,10 +566,7 @@ export const PlanningNeedsYou: React.FC<{
       {pageSizes.map((size, at) => (
         <React.Fragment key={size}>
           {at > 0 && (
-            <span
-              aria-hidden="true"
-              className="text-slate-500 dark:text-slate-400"
-            >
+            <span aria-hidden="true" className="text-muted">
               {" | "}
             </span>
           )}
@@ -583,10 +575,8 @@ export const PlanningNeedsYou: React.FC<{
             aria-pressed={size === pageSize}
             onClick={() => onPageSize(size)}
             className={cn(
-              "rounded px-1 tabular-nums hover:bg-slate-100 dark:hover:bg-slate-700",
-              size === pageSize
-                ? "font-semibold text-slate-800 dark:text-slate-100"
-                : "text-blue-600 dark:text-blue-400",
+              "rounded px-1 tabular-nums hover:bg-surface-hover",
+              size === pageSize ? "font-semibold text-primary" : "text-accent",
             )}
           >
             {size}
@@ -605,7 +595,7 @@ export const PlanningNeedsYou: React.FC<{
         <h2
           id="needs-you"
           tabIndex={-1}
-          className="scroll-mt-4 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+          className="scroll-mt-4 text-sm font-semibold uppercase tracking-wider text-muted"
         >
           Needs you{" "}
           <span className="ml-1 font-normal">
@@ -626,7 +616,7 @@ export const PlanningNeedsYou: React.FC<{
       <p
         id="about-needs-you"
         data-planning-section-about
-        className="mt-0.5 mb-3 text-[13px] text-slate-500 dark:text-slate-400"
+        className="mt-0.5 mb-3 text-[13px] text-muted"
       >
         {explanation}
       </p>
@@ -635,13 +625,13 @@ export const PlanningNeedsYou: React.FC<{
           <React.Fragment key={i.key}>{item(i)}</React.Fragment>
         ))}
         {view.hiddenAnswered > 0 && (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-muted">
             {moreAnswered(view.hiddenAnswered)} ·{" "}
             <button
               type="button"
               data-planning-more-answered
               onClick={onShowAnswered}
-              className="inline-flex items-center gap-0.5 text-blue-600 hover:underline dark:text-blue-400"
+              className="inline-flex items-center gap-0.5 text-accent hover:underline"
             >
               Show
               <ChevronDown size={12} aria-hidden="true" />
@@ -654,7 +644,7 @@ export const PlanningNeedsYou: React.FC<{
       </div>
       <p
         data-testid="needs-you-end"
-        className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-slate-500 print:hidden dark:text-slate-400"
+        className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-muted print:hidden"
       >
         {view.more > 0 ? (
           <>
@@ -667,9 +657,7 @@ export const PlanningNeedsYou: React.FC<{
         ) : cardsPainted ? (
           sizes
         ) : (
-          <span className="font-medium text-slate-700 dark:text-slate-200">
-            Nothing needs you
-          </span>
+          <span className="font-medium text-body">Nothing needs you</span>
         )}
       </p>
       {endHandoff}
