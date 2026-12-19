@@ -189,7 +189,7 @@ export function AnchoredMenu({
         visibility: "hidden",
       }}
       className={cn(
-        "fixed z-[200] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800",
+        "fixed z-[200] overflow-y-auto rounded-lg border border-default bg-surface-chrome py-1 shadow-lg",
         className,
       )}
     >

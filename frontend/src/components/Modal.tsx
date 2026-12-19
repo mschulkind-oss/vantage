@@ -52,19 +52,19 @@ export const Modal: React.FC<ModalProps> = ({
       : "w-full max-w-5xl max-h-[90vh]";
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-scrim backdrop-blur-sm p-4">
       {/* overflow-hidden keeps the header's border from poking past the rounded corners */}
       <div
-        className={`bg-white dark:bg-slate-800 rounded-lg shadow-xl flex flex-col overflow-hidden ${sizeClasses}`}
+        className={`bg-surface-chrome rounded-lg shadow-xl flex flex-col overflow-hidden ${sizeClasses}`}
         role="dialog"
         aria-modal="true"
         ref={modalRef}
       >
-        <div className="flex items-center justify-between p-4 border-b dark:border-slate-700 shrink-0">
-          <h2 className="text-lg font-semibold dark:text-slate-100">{title}</h2>
+        <div className="flex items-center justify-between p-4 border-b border-default shrink-0">
+          <h2 className="text-lg font-semibold text-primary">{title}</h2>
           <button
             onClick={onClose}
-            className="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full transition-colors"
+            className="p-1 hover:bg-surface-hover rounded-full transition-colors"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />

@@ -172,37 +172,33 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       {/* Backdrop — no backdrop-blur to avoid GPU recomposite on every scroll frame */}
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <div className="absolute inset-0 bg-surface-scrim" onClick={onClose} />
 
       {/* Modal */}
-      <div className="relative w-full max-w-4xl max-h-[80vh] mx-4 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col">
+      <div className="relative w-full max-w-4xl max-h-[80vh] mx-4 bg-surface-chrome rounded-2xl shadow-2xl border border-default overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="border-b border-slate-200 dark:border-slate-700 px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div className="border-b border-default px-5 py-3.5 flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
             <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
               <Clock size={14} className="text-white" />
             </div>
             <div>
-              <h2 className="font-semibold text-base text-slate-900 dark:text-slate-100">
+              <h2 className="font-semibold text-base text-primary">
                 Recently Changed
               </h2>
               {isAll ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  All projects
-                </p>
+                <p className="text-xs text-muted mt-0.5">All projects</p>
               ) : (
                 isMultiRepo &&
                 currentRepo && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {currentRepo}
-                  </p>
+                  <p className="text-xs text-muted mt-0.5">{currentRepo}</p>
                 )
               )}
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            className="p-1.5 rounded-lg hover:bg-surface-hover transition-colors text-muted hover:text-body"
             aria-label="Close"
           >
             <X size={18} />
@@ -213,19 +209,19 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
         <div className="flex-1 overflow-y-auto relative will-change-scroll">
           {/* Subtle loading bar for refreshes when data already exists */}
           {isRecentLoading && recentFiles.length > 0 && (
-            <div className="absolute top-0 left-0 right-0 h-0.5 bg-slate-100 dark:bg-slate-700 overflow-hidden z-10">
+            <div className="absolute top-0 left-0 right-0 h-0.5 bg-surface-subtle overflow-hidden z-10">
               <div className="h-full bg-blue-500 animate-pulse w-full" />
             </div>
           )}
 
           {/* Error banner with retry */}
           {recentFilesError && !isRecentLoading && (
-            <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-2.5 text-sm text-amber-700 dark:text-amber-300">
+            <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg bg-warning-wash border border-warning px-4 py-2.5 text-sm text-warning">
               <AlertCircle size={16} className="shrink-0" />
               <span className="flex-1">Failed to load recent files.</span>
               <button
                 onClick={() => void retry()}
-                className="flex items-center gap-1 rounded px-2 py-1 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                className="flex items-center gap-1 rounded px-2 py-1 text-xs font-medium hover:bg-warning-wash-hover transition-colors"
               >
                 <RefreshCw size={12} />
                 Retry
@@ -235,14 +231,11 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
 
           {isRecentLoading && recentFiles.length === 0 ? (
             <div className="flex items-center justify-center py-20">
-              <Loader2
-                size={32}
-                className="animate-spin text-blue-600 dark:text-blue-400"
-              />
+              <Loader2 size={32} className="animate-spin text-accent" />
             </div>
           ) : recentFiles.length === 0 && !recentFilesError ? (
-            <div className="text-center py-20 text-slate-500 dark:text-slate-400">
-              <p className="text-lg font-medium text-slate-500 dark:text-slate-400">
+            <div className="text-center py-20 text-muted">
+              <p className="text-lg font-medium text-muted">
                 No recent files found
               </p>
               <p className="text-sm mt-1">
@@ -250,10 +243,7 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
               </p>
             </div>
           ) : (
-            <div
-              ref={listRef}
-              className="divide-y divide-slate-100 dark:divide-slate-700/50"
-            >
+            <div ref={listRef} className="divide-y divide-subtle">
               {recentFiles.map((file, index) => {
                 const parts = file.path.split("/");
                 const fileName = parts.pop() || "";
@@ -275,10 +265,10 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
                     className={cn(
                       "block px-5 py-3 transition-colors no-underline",
                       isSelected
-                        ? "bg-blue-50 dark:bg-blue-900/30"
+                        ? "bg-accent-wash"
                         : isEven
-                          ? "bg-slate-50 dark:bg-slate-700/20"
-                          : "bg-white dark:bg-slate-800",
+                          ? "bg-surface-hover-subtle"
+                          : "bg-surface-chrome",
                     )}
                   >
                     {/* Row 1: Filename + time */}
@@ -286,11 +276,11 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
                       <div className="flex-1 min-w-0">
                         <MiddleEllipsis
                           text={fileName}
-                          className="font-medium text-sm text-slate-900 dark:text-slate-100"
+                          className="font-medium text-sm text-primary"
                         />
                       </div>
                       <span
-                        className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
+                        className="text-[11px] text-muted shrink-0 tabular-nums"
                         title={format(new Date(file.date), "PPpp")}
                       >
                         <RelativeTime date={file.date} />
@@ -300,13 +290,13 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
                     {/* Row 2: Project (all-projects scope) + directory path */}
                     {(file.repo || parentDir) && (
                       <div
-                        className="text-xs text-slate-500 dark:text-slate-400 truncate mb-0.5"
+                        className="text-xs text-muted truncate mb-0.5"
                         title={[file.repo, parentDir].filter(Boolean).join("/")}
                       >
                         {file.repo && (
                           <span
                             data-recent-project
-                            className="font-medium text-slate-600 dark:text-slate-300"
+                            className="font-medium text-secondary"
                           >
                             {file.repo}
                           </span>
@@ -317,9 +307,9 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
                     )}
 
                     {/* Row 3: Metadata line */}
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center gap-2 text-[11px] text-muted">
                       {file.untracked ? (
-                        <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
+                        <span className="inline-flex items-center gap-1 text-warning font-medium">
                           <FileQuestion size={11} className="shrink-0" />
                           Untracked
                         </span>
@@ -332,9 +322,7 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
                           )}
                           {file.message &&
                             (file.author_name || file.hexsha) && (
-                              <span className="text-slate-500 dark:text-slate-400">
-                                ·
-                              </span>
+                              <span className="text-muted">·</span>
                             )}
                           {file.author_name && (
                             <span className="shrink-0 inline-flex items-center gap-0.5">

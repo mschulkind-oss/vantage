@@ -168,8 +168,8 @@ function HighlightedPath({
               // Stepped like the dimmed characters below it: `blue-600` alone is
               // 2.8:1 on the dark panel, and these are the characters the
               // reader's own keystrokes matched.
-              isHighlighted && "text-blue-600 dark:text-blue-400 font-semibold",
-              isDir && !isHighlighted && "text-slate-500 dark:text-slate-400",
+              isHighlighted && "text-accent font-semibold",
+              isDir && !isHighlighted && "text-muted",
             )}
           >
             {char}
@@ -345,18 +345,15 @@ export const FilePicker: React.FC<FilePickerProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] bg-surface-scrim backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-xl flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700">
+      <div className="bg-surface-chrome rounded-xl shadow-2xl w-full max-w-xl flex flex-col overflow-hidden border border-default">
         {/* Search input */}
-        <div className="flex items-center px-4 border-b border-slate-200 dark:border-slate-700">
-          <Search
-            size={16}
-            className="text-slate-500 dark:text-slate-400 shrink-0"
-          />
+        <div className="flex items-center px-4 border-b border-default">
+          <Search size={16} className="text-muted shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -364,11 +361,11 @@ export const FilePicker: React.FC<FilePickerProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder || "Search files by name..."}
-            className="w-full px-3 py-3 text-sm outline-none bg-transparent placeholder:text-slate-400 text-slate-900 dark:text-slate-100"
+            className="w-full px-3 py-3 text-sm outline-none bg-transparent placeholder:text-muted text-primary"
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="text-[10px] text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 rounded px-1.5 py-0.5 font-mono shrink-0">
+          <kbd className="text-[10px] text-muted border border-default rounded px-1.5 py-0.5 font-mono shrink-0">
             ESC
           </kbd>
         </div>
@@ -376,9 +373,9 @@ export const FilePicker: React.FC<FilePickerProps> = ({
         {/* Results */}
         <div ref={listRef} className="overflow-y-auto max-h-80">
           {loading ? (
-            <div className="py-8 flex flex-col items-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="py-8 flex flex-col items-center text-sm text-muted">
               <svg
-                className="animate-spin h-5 w-5 mb-2 text-blue-600 dark:text-blue-400"
+                className="animate-spin h-5 w-5 mb-2 text-accent"
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
@@ -400,7 +397,7 @@ export const FilePicker: React.FC<FilePickerProps> = ({
               Loading files...
             </div>
           ) : results.length === 0 ? (
-            <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="py-8 text-center text-sm text-muted">
               {query ? "No matching files" : "No files found"}
             </div>
           ) : (
@@ -415,8 +412,8 @@ export const FilePicker: React.FC<FilePickerProps> = ({
                 className={cn(
                   "flex items-center px-4 py-2 text-sm cursor-pointer transition-colors no-underline",
                   i === selected
-                    ? "bg-blue-50 dark:bg-blue-900/30 text-blue-900 dark:text-blue-100"
-                    : "hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300",
+                    ? "bg-accent-wash text-blue-900 dark:text-blue-100"
+                    : "hover:bg-surface-hover text-body",
                 )}
                 // A plain click goes through onSelect, like Enter, so it cancels
                 // both AppLink's navigation and the browser's. AppLink hands
@@ -436,13 +433,11 @@ export const FilePicker: React.FC<FilePickerProps> = ({
                   size={14}
                   className={cn(
                     "shrink-0 mr-2.5",
-                    i === selected
-                      ? "text-blue-600 dark:text-blue-400"
-                      : "text-slate-500 dark:text-slate-400",
+                    i === selected ? "text-accent" : "text-muted",
                   )}
                 />
                 {isGlobal && result.repo && (
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1.5 shrink-0">
+                  <span className="text-xs font-medium text-muted mr-1.5 shrink-0">
                     {result.repo}/
                   </span>
                 )}
@@ -453,20 +448,20 @@ export const FilePicker: React.FC<FilePickerProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="px-4 py-2 border-t border-subtle flex items-center justify-between text-[11px] text-muted">
           <span>
             {results.length} {results.length === 1 ? "file" : "files"}
             {query && ` matching "${query}"`}
           </span>
           <div className="flex items-center space-x-2">
             <span>
-              <kbd className="border border-slate-200 dark:border-slate-600 rounded px-1 py-0.5 font-mono">
+              <kbd className="border border-default rounded px-1 py-0.5 font-mono">
                 ↑↓
               </kbd>{" "}
               navigate
             </span>
             <span>
-              <kbd className="border border-slate-200 dark:border-slate-600 rounded px-1 py-0.5 font-mono">
+              <kbd className="border border-default rounded px-1 py-0.5 font-mono">
                 ↵
               </kbd>{" "}
               open

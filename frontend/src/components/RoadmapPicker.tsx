@@ -366,9 +366,9 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
       data-testid="roadmap-line"
       className={
         stacked
-          ? "mb-5 flex flex-col gap-1.5 text-[13px] text-slate-600 dark:text-slate-300"
+          ? "mb-5 flex flex-col gap-1.5 text-[13px] text-secondary"
           : cn(
-              "flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-normal tracking-normal normal-case text-slate-600 dark:text-slate-300",
+              "flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-normal tracking-normal normal-case text-secondary",
               !inline && "mb-3",
             )
       }
@@ -376,12 +376,12 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
       <div className="flex items-center justify-between gap-2">
         <span
           id={labelId}
-          className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+          className="text-xs font-semibold uppercase tracking-wider text-muted"
         >
           Roadmap
         </span>
         {stacked && roadmaps.length > 1 && (
-          <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+          <span className="text-[11px] tabular-nums text-muted">
             {fmt(roadmaps.length)} total
           </span>
         )}
@@ -405,17 +405,17 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
           title={selectedOption.subtitle}
           onClick={() => (open ? closePicker(false) : openPicker())}
           className={cn(
-            "group flex min-w-0 items-start justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-left text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-slate-500 dark:hover:bg-slate-700/70",
+            "group flex min-w-0 items-start justify-between gap-2 rounded-lg border border-strong bg-surface-chrome px-2.5 py-1.5 text-left text-primary transition-colors hover:border-slate-400 hover:bg-surface-hover-subtle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus dark:hover:border-slate-500",
             stacked ? "w-full" : "max-w-sm",
-            open && "border-blue-500 dark:border-blue-400",
+            open && "border-accent-strong",
           )}
         >
           <span data-testid="roadmap-shown" className="min-w-0 flex-1">
-            <span className="block text-[13px] leading-snug font-medium text-slate-900 [overflow-wrap:anywhere] dark:text-slate-100">
+            <span className="block text-[13px] leading-snug font-medium text-primary [overflow-wrap:anywhere]">
               {selectedOption.title}
             </span>
             {selectedOption.group !== "scope" && (
-              <span className="mt-0.5 block text-[11px] leading-snug text-slate-500 [overflow-wrap:anywhere] dark:text-slate-400">
+              <span className="mt-0.5 block text-[11px] leading-snug text-muted [overflow-wrap:anywhere]">
                 {selectedOption.subtitle}
               </span>
             )}
@@ -425,8 +425,8 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
               className={cn(
                 "rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
                 selectedOption.count > 0
-                  ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400"
-                  : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400",
+                  ? "bg-accent-wash text-accent-strong"
+                  : "bg-surface-subtle text-muted",
               )}
             >
               {fmt(selectedOption.count)}
@@ -435,7 +435,7 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
               aria-hidden="true"
               size={14}
               className={cn(
-                "shrink-0 text-slate-500 transition-transform duration-150 dark:text-slate-400",
+                "shrink-0 text-muted transition-transform duration-150",
                 open && "rotate-180",
               )}
             />
@@ -450,7 +450,7 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
               size={14}
               aria-hidden="true"
               data-testid="roadmap-spinner"
-              className="animate-spin text-blue-600 dark:text-blue-400"
+              className="animate-spin text-accent"
             />
           )}
         </span>
@@ -458,10 +458,7 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
       {outsideParts.length > 0 && (
         <p
           data-testid="other-roadmaps"
-          className={cn(
-            "text-xs text-slate-500 dark:text-slate-400",
-            stacked && "leading-snug",
-          )}
+          className={cn("text-xs text-muted", stacked && "leading-snug")}
         >
           {outsideParts.map((part, i) => (
             <React.Fragment key={part.label}>
@@ -470,7 +467,7 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
                 <button
                   type="button"
                   onClick={() => onPick(part.target!)}
-                  className="text-blue-600 hover:underline dark:text-blue-400"
+                  className="text-accent hover:underline"
                 >
                   {part.label}
                 </button>
@@ -495,13 +492,13 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
               width: `${coords.width}px`,
               maxHeight: `${coords.maxHeight}px`,
             }}
-            className="z-50 flex flex-col overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-slate-900/10 dark:bg-slate-800 dark:ring-slate-100/15"
+            className="z-50 flex flex-col overflow-hidden rounded-xl bg-surface-chrome shadow-xl ring-1 ring-slate-900/10 dark:ring-slate-100/15"
           >
-            <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-700">
+            <div className="flex items-center gap-2 border-b border-default px-3 py-2">
               <Search
                 size={14}
                 aria-hidden="true"
-                className="shrink-0 text-slate-500 dark:text-slate-400"
+                className="shrink-0 text-muted"
               />
               <input
                 ref={searchRef}
@@ -520,7 +517,7 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
                     ? `${listboxId}-opt-${clampedIndex}`
                     : undefined
                 }
-                className="min-w-0 flex-1 bg-transparent text-[13px] text-slate-800 outline-none placeholder:text-slate-500 dark:text-slate-100 dark:placeholder:text-slate-400"
+                className="min-w-0 flex-1 bg-transparent text-[13px] text-primary outline-none placeholder:text-muted"
               />
               {query !== "" && (
                 <button
@@ -531,7 +528,7 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
                     setActiveIndex(0);
                     searchRef.current?.focus();
                   }}
-                  className="rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                  className="rounded p-0.5 text-muted hover:bg-surface-hover hover:text-body"
                 >
                   <X size={13} aria-hidden="true" />
                 </button>
@@ -544,7 +541,7 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
               className="flex-1 overflow-y-auto p-1.5"
             >
               {sections.length === 0 ? (
-                <p className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                <p className="px-3 py-6 text-center text-xs text-muted">
                   No roadmaps match “{query}”.
                 </p>
               ) : (
@@ -552,11 +549,10 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
                   <div
                     key={section.id}
                     className={cn(
-                      sIdx > 0 &&
-                        "mt-2 border-t border-slate-100 pt-2 dark:border-slate-700/70",
+                      sIdx > 0 && "mt-2 border-t border-subtle pt-2",
                     )}
                   >
-                    <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
                       {section.label}
                     </p>
                     <div className="space-y-0.5">
@@ -581,9 +577,9 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
                             className={cn(
                               "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors",
                               highlighted
-                                ? "bg-slate-100 dark:bg-slate-700/80"
-                                : "hover:bg-slate-50 dark:hover:bg-slate-700/40",
-                              selected && "bg-blue-50/70 dark:bg-blue-950/40",
+                                ? "bg-surface-subtle/80"
+                                : "hover:bg-surface-hover/40",
+                              selected && "bg-accent-wash/70",
                             )}
                           >
                             <span className="flex size-4 shrink-0 items-center justify-center">
@@ -591,7 +587,7 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
                                 <Check
                                   size={14}
                                   aria-hidden="true"
-                                  className="text-blue-600 dark:text-blue-400"
+                                  className="text-accent"
                                 />
                               )}
                             </span>
@@ -600,15 +596,15 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
                                 className={cn(
                                   "block truncate text-[13px] leading-snug",
                                   selected
-                                    ? "font-semibold text-blue-700 dark:text-blue-400"
+                                    ? "font-semibold text-accent-strong"
                                     : option.group === "clear"
-                                      ? "font-normal text-slate-600 dark:text-slate-300"
-                                      : "font-medium text-slate-800 dark:text-slate-100",
+                                      ? "font-normal text-secondary"
+                                      : "font-medium text-primary",
                                 )}
                               >
                                 {option.title}
                               </span>
-                              <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
+                              <span className="block truncate text-[11px] text-muted">
                                 {option.subtitle}
                               </span>
                             </span>
@@ -616,8 +612,8 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
                               className={cn(
                                 "shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
                                 option.count > 0
-                                  ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400"
-                                  : "text-slate-500 dark:text-slate-400",
+                                  ? "bg-accent-wash text-accent-strong"
+                                  : "text-muted",
                               )}
                             >
                               {fmt(option.count)}

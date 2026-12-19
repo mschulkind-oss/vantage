@@ -133,8 +133,8 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
         className={cn(
           "p-1.5 rounded-md transition-colors",
           open
-            ? "bg-slate-200 text-slate-700 dark:bg-slate-600 dark:text-slate-200"
-            : "hover:bg-slate-100 text-slate-500 dark:hover:bg-slate-700 dark:text-slate-400",
+            ? "bg-surface-strong text-body"
+            : "hover:bg-surface-hover text-muted",
         )}
         aria-label="Settings"
         data-tip="Settings"
@@ -152,7 +152,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
         <>
           {/* Theme section */}
           <div className="px-3 py-2">
-            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+            <div className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-2">
               Theme
             </div>
             <div className="flex gap-1">
@@ -162,7 +162,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                   "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors flex-1",
                   mode === "light"
                     ? "bg-slate-100 text-slate-900 dark:bg-slate-600 dark:text-white"
-                    : "text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700",
+                    : "text-muted hover:bg-surface-hover",
                 )}
               >
                 <Sun size={13} />
@@ -174,7 +174,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                   "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors flex-1",
                   mode === "dark"
                     ? "bg-slate-700 text-white"
-                    : "text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700",
+                    : "text-muted hover:bg-surface-hover",
                 )}
               >
                 <Moon size={13} />
@@ -184,7 +184,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
             <div className="flex items-center gap-2 mt-2">
               <label
                 htmlFor={colorSelectId}
-                className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300"
+                className="flex items-center gap-1.5 text-xs text-secondary"
               >
                 <Palette size={13} />
                 Colors
@@ -193,7 +193,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                 id={colorSelectId}
                 value={colorTheme}
                 onChange={(e) => handleColorThemeChange(e.target.value)}
-                className="flex-1 min-w-0 rounded-md border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200"
+                className="flex-1 min-w-0 rounded-md border border-strong bg-surface-chrome px-1.5 py-1 text-xs text-body focus:outline-none focus:ring-1 focus:ring-focus"
               >
                 {colorOptions.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -209,11 +209,11 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
             </div>
           </div>
 
-          <div className="h-px bg-slate-100 dark:bg-slate-700 mx-2 my-1" />
+          <div className="h-px bg-surface-subtle mx-2 my-1" />
 
           {/* Keyboard section */}
           <div className="px-3 py-2">
-            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+            <div className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-2">
               Keyboard
             </div>
             <label className="flex items-center gap-2 cursor-pointer group">
@@ -223,20 +223,20 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                 onChange={(e) =>
                   onKeyboardShortcutsEnabledChange(e.target.checked)
                 }
-                className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
+                className="rounded border-strong text-accent focus:ring-focus w-3.5 h-3.5"
               />
-              <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
+              <div className="flex items-center gap-1.5 text-xs text-secondary group-hover:text-primary">
                 <Keyboard size={13} />
                 Enable shortcuts
               </div>
             </label>
           </div>
 
-          <div className="h-px bg-slate-100 dark:bg-slate-700 mx-2 my-1" />
+          <div className="h-px bg-surface-subtle mx-2 my-1" />
 
           {/* Viewer section */}
           <div className="px-3 py-2">
-            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+            <div className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-2">
               Viewer
             </div>
             <label
@@ -247,20 +247,20 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                 type="checkbox"
                 checked={showGitMetadata}
                 onChange={(e) => onShowGitMetadataChange(e.target.checked)}
-                className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
+                className="rounded border-strong text-accent focus:ring-focus w-3.5 h-3.5"
               />
-              <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
+              <div className="flex items-center gap-1.5 text-xs text-secondary group-hover:text-primary">
                 <GitBranch size={13} />
                 Show git metadata
               </div>
             </label>
           </div>
 
-          <div className="h-px bg-slate-100 dark:bg-slate-700 mx-2 my-1" />
+          <div className="h-px bg-surface-subtle mx-2 my-1" />
 
           {/* File tree section */}
           <div className="px-3 py-2">
-            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+            <div className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-2">
               File Tree
             </div>
             <div className="flex flex-col gap-1.5">
@@ -272,9 +272,9 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                   type="checkbox"
                   checked={showEmptyDirs}
                   onChange={(e) => onShowEmptyDirsChange(e.target.checked)}
-                  className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
+                  className="rounded border-strong text-accent focus:ring-focus w-3.5 h-3.5"
                 />
-                <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
+                <div className="flex items-center gap-1.5 text-xs text-secondary group-hover:text-primary">
                   <FolderOpen size={13} />
                   Show all folders
                 </div>
@@ -284,9 +284,9 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                   type="checkbox"
                   checked={showHidden}
                   onChange={(e) => onShowHiddenChange(e.target.checked)}
-                  className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
+                  className="rounded border-strong text-accent focus:ring-focus w-3.5 h-3.5"
                 />
-                <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
+                <div className="flex items-center gap-1.5 text-xs text-secondary group-hover:text-primary">
                   <Eye size={13} />
                   Show hidden files
                 </div>
@@ -296,9 +296,9 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                   type="checkbox"
                   checked={showGitignored}
                   onChange={(e) => onShowGitignoredChange(e.target.checked)}
-                  className="rounded border-slate-300 dark:border-slate-600 text-blue-600 dark:text-blue-400 focus:ring-blue-500 w-3.5 h-3.5"
+                  className="rounded border-strong text-accent focus:ring-focus w-3.5 h-3.5"
                 />
-                <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">
+                <div className="flex items-center gap-1.5 text-xs text-secondary group-hover:text-primary">
                   <FileX size={13} />
                   Show gitignored files
                 </div>
@@ -306,7 +306,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
             </div>
           </div>
 
-          <div className="h-px bg-slate-100 dark:bg-slate-700 mx-2 my-1" />
+          <div className="h-px bg-surface-subtle mx-2 my-1" />
           <div className="px-3 py-2 flex flex-col gap-1">
             {onOpenStyleGuide && (
               <button
@@ -314,7 +314,7 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                   onOpenStyleGuide();
                   setOpen(false);
                 }}
-                className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white w-full text-left py-1"
+                className="flex items-center gap-1.5 text-xs text-secondary hover:text-primary w-full text-left py-1"
               >
                 <BookOpen size={13} />
                 Agent Style Guide

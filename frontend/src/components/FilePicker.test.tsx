@@ -101,8 +101,8 @@ describe("FilePicker rows", () => {
   it("still select on hover", () => {
     renderPicker();
     fireEvent.mouseEnter(row("b.md"));
-    expect(row("b.md").className).toContain("bg-blue-50");
-    expect(row("docs/a.md").className).not.toContain("bg-blue-50");
+    expect(row("b.md").className).toContain("bg-accent-wash");
+    expect(row("docs/a.md").className).not.toContain("bg-accent-wash");
   });
 });
 

@@ -73,9 +73,7 @@ function HighlightedName({
           key={i}
           // Stepped per mode, as in `FilePicker`: `blue-600` alone is 2.8:1 on
           // the dark panel these matched characters are read on.
-          className={cn(
-            indexSet.has(i) && "text-blue-600 dark:text-blue-400 font-semibold",
-          )}
+          className={cn(indexSet.has(i) && "text-accent font-semibold")}
         >
           {char}
         </span>
@@ -166,18 +164,15 @@ export const ProjectPicker: React.FC<ProjectPickerProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] bg-surface-scrim backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700">
+      <div className="bg-surface-chrome rounded-xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden border border-default">
         {/* Search input */}
-        <div className="flex items-center px-4 border-b border-slate-200 dark:border-slate-700">
-          <Search
-            size={16}
-            className="text-slate-500 dark:text-slate-400 shrink-0"
-          />
+        <div className="flex items-center px-4 border-b border-default">
+          <Search size={16} className="text-muted shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -185,11 +180,11 @@ export const ProjectPicker: React.FC<ProjectPickerProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search projects..."
-            className="w-full px-3 py-3 text-sm outline-none bg-transparent placeholder:text-slate-400 text-slate-900 dark:text-slate-100"
+            className="w-full px-3 py-3 text-sm outline-none bg-transparent placeholder:text-muted text-primary"
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="text-[10px] text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 rounded px-1.5 py-0.5 font-mono shrink-0">
+          <kbd className="text-[10px] text-muted border border-default rounded px-1.5 py-0.5 font-mono shrink-0">
             ESC
           </kbd>
         </div>
@@ -197,7 +192,7 @@ export const ProjectPicker: React.FC<ProjectPickerProps> = ({
         {/* Results */}
         <div ref={listRef} className="overflow-y-auto max-h-80">
           {results.length === 0 ? (
-            <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="py-8 text-center text-sm text-muted">
               {query ? "No matching projects" : "No projects found"}
             </div>
           ) : (
@@ -210,8 +205,8 @@ export const ProjectPicker: React.FC<ProjectPickerProps> = ({
                 className={cn(
                   "flex items-center px-4 py-3 cursor-pointer transition-colors no-underline",
                   i === selectedIndex
-                    ? "bg-blue-50 dark:bg-blue-900/30 text-blue-900 dark:text-blue-100"
-                    : "hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300",
+                    ? "bg-accent-wash text-blue-900 dark:text-blue-100"
+                    : "hover:bg-surface-hover text-body",
                 )}
                 // A plain click goes through onSelect, like Enter, so it cancels
                 // both AppLink's navigation and the browser's. AppLink hands
@@ -231,14 +226,12 @@ export const ProjectPicker: React.FC<ProjectPickerProps> = ({
                   size={16}
                   className={cn(
                     "shrink-0 mr-3",
-                    i === selectedIndex
-                      ? "text-blue-600 dark:text-blue-400"
-                      : "text-slate-500 dark:text-slate-400",
+                    i === selectedIndex ? "text-accent" : "text-muted",
                   )}
                 />
                 <HighlightedName name={result.name} indices={result.indices} />
                 {result.last_activity && (
-                  <span className="ml-auto pl-4 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+                  <span className="ml-auto pl-4 text-xs text-muted whitespace-nowrap shrink-0">
                     <RelativeTime date={result.last_activity} />
                   </span>
                 )}
@@ -248,19 +241,19 @@ export const ProjectPicker: React.FC<ProjectPickerProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="px-4 py-2 border-t border-subtle flex items-center justify-between text-[11px] text-muted">
           <span>
             {results.length} {results.length === 1 ? "project" : "projects"}
           </span>
           <div className="flex items-center space-x-2">
             <span>
-              <kbd className="border border-slate-200 dark:border-slate-600 rounded px-1 py-0.5 font-mono">
+              <kbd className="border border-default rounded px-1 py-0.5 font-mono">
                 ↑↓
               </kbd>{" "}
               navigate
             </span>
             <span>
-              <kbd className="border border-slate-200 dark:border-slate-600 rounded px-1 py-0.5 font-mono">
+              <kbd className="border border-default rounded px-1 py-0.5 font-mono">
                 ↵
               </kbd>{" "}
               open

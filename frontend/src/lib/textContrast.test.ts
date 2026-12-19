@@ -453,7 +453,7 @@ function recorded(ink: ColorToken, surface: ColorToken, mode: ContrastMode) {
  *
  * This is the second half of the static guard: the legacy scanner only reads
  * `text-<family>-<step>`, so without this pass a component that paints
- * `text-body` on `bg-surface-strong` would pass both tests, though §5.2 says it
+ * `text-body` on `bg-surface-hover` would pass both tests, though §5.2 says it
  * must fail until that pair is recorded.
  */
 function unrecordedSemanticPairs(line: string): string[] {
@@ -531,10 +531,10 @@ describe("the semantic text pairs (PR 0)", () => {
 
   it("rejects a semantic ink on an unrecorded surface, as §5.2 requires", () => {
     expect(
-      unrecordedSemanticPairs('<p className="text-body bg-surface-strong">'),
+      unrecordedSemanticPairs('<p className="text-body bg-surface-hover">'),
     ).toEqual([
-      "--vantage-text-body on --vantage-surface-strong (dark)",
-      "--vantage-text-body on --vantage-surface-strong (light)",
+      "--vantage-text-body on --vantage-surface-hover (dark)",
+      "--vantage-text-body on --vantage-surface-hover (light)",
     ]);
   });
 

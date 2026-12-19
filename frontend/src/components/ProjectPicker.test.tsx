@@ -78,8 +78,8 @@ describe("ProjectPicker rows", () => {
   it("still select on hover", () => {
     renderPicker();
     fireEvent.mouseEnter(row("beta"));
-    expect(row("beta").className).toContain("bg-blue-50");
-    expect(row("alpha").className).not.toContain("bg-blue-50");
+    expect(row("beta").className).toContain("bg-accent-wash");
+    expect(row("alpha").className).not.toContain("bg-accent-wash");
   });
 });
 

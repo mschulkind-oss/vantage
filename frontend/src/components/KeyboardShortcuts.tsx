@@ -102,15 +102,15 @@ const KeyCombo: React.FC<{ keys: string[] }> = ({ keys }) => (
     {keys.map((key, i) => (
       <React.Fragment key={i}>
         {i > 0 && (
-          <span className="text-slate-500 dark:text-slate-400 text-[10px] mx-0.5">
+          <span className="text-muted text-[10px] mx-0.5">
             {MODIFIERS.has(keys[i - 1]) ? "+" : "then"}
           </span>
         )}
         <kbd
           className={cn(
             "inline-flex items-center justify-center min-w-[24px] h-6 px-1.5",
-            "bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600",
-            "rounded-md text-xs font-mono font-medium text-slate-700 dark:text-slate-300",
+            "bg-surface-subtle border border-default",
+            "rounded-md text-xs font-mono font-medium text-body",
             "shadow-[0_1px_0_1px_rgba(0,0,0,0.05)] dark:shadow-[0_1px_0_1px_rgba(0,0,0,0.3)]",
           )}
         >
@@ -179,28 +179,28 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-surface-scrim backdrop-blur-sm p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden"
+        className="bg-surface-chrome rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard shortcuts"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-default">
           <div className="flex items-center gap-2">
-            <Keyboard size={20} className="text-blue-600 dark:text-blue-400" />
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <Keyboard size={20} className="text-accent" />
+            <h2 className="text-lg font-semibold text-primary">
               Keyboard Shortcuts
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors"
+            className="p-1.5 rounded-md hover:bg-surface-hover text-muted transition-colors"
             aria-label="Close"
           >
             <X size={18} />
@@ -211,25 +211,23 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         <div className="px-6 py-4 overflow-y-auto flex-1 space-y-5">
           {groupsFor(documentKeys, filterKey).map((group) => (
             <div key={group.title}>
-              <h3 className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+              <h3 className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-2">
                 {group.title}
               </h3>
               <div className="space-y-1">
                 {group.shortcuts.map((shortcut) => (
                   <div
                     key={shortcut.description}
-                    className="flex items-center justify-between py-1.5 px-2 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700/50"
+                    className="flex items-center justify-between py-1.5 px-2 rounded-md hover:bg-surface-hover-subtle"
                   >
-                    <span className="text-sm text-slate-700 dark:text-slate-300">
+                    <span className="text-sm text-body">
                       {shortcut.description}
                     </span>
                     <span className="flex items-center gap-1 shrink-0">
                       <KeyCombo keys={shortcut.keys} />
                       {shortcut.alternatives?.map((alt, i) => (
                         <React.Fragment key={i}>
-                          <span className="text-slate-500 dark:text-slate-400 text-[10px]">
-                            or
-                          </span>
+                          <span className="text-muted text-[10px]">or</span>
                           <KeyCombo keys={alt} />
                         </React.Fragment>
                       ))}
@@ -242,10 +240,10 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
+        <div className="px-6 py-3 border-t border-default bg-surface-backdrop">
+          <p className="text-[11px] text-muted text-center">
             Press{" "}
-            <kbd className="px-1 py-0.5 bg-slate-200 dark:bg-slate-700 rounded text-[10px] font-mono text-slate-700 dark:text-slate-200">
+            <kbd className="px-1 py-0.5 bg-surface-strong rounded text-[10px] font-mono text-body">
               ?
             </kbd>{" "}
             anytime to show this help
@@ -268,7 +266,7 @@ export const KeyboardShortcutsButton: React.FC<{ onClick: () => void }> = ({
     onClick={onClick}
     className={cn(
       "p-1.5 rounded-md transition-colors",
-      "hover:bg-slate-100 text-slate-500 dark:hover:bg-slate-700 dark:text-slate-400",
+      "hover:bg-surface-hover text-muted",
     )}
     aria-label="Keyboard shortcuts"
     data-tip="Keyboard shortcuts"

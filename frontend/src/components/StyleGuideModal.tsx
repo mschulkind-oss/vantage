@@ -27,7 +27,7 @@ export const StyleGuideModal: React.FC<StyleGuideModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Style Guide for Agents">
       <div className="space-y-4">
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-sm text-secondary">
           Copy this snippet into your agent's system prompt or conversation
           context so it writes docs that work well with Vantage.
         </p>
@@ -35,14 +35,11 @@ export const StyleGuideModal: React.FC<StyleGuideModalProps> = ({
         <div className="relative">
           <button
             onClick={handleCopy}
-            className="absolute top-2 right-2 flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition-colors z-10"
+            className="absolute top-2 right-2 flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md bg-surface-chrome border border-default text-secondary hover:bg-slate-50 dark:hover:bg-slate-600 transition-colors z-10"
           >
             {copied ? (
               <>
-                <Check
-                  size={12}
-                  className="text-green-700 dark:text-green-400"
-                />
+                <Check size={12} className="text-success" />
                 Copied!
               </>
             ) : (
@@ -52,23 +49,21 @@ export const StyleGuideModal: React.FC<StyleGuideModalProps> = ({
               </>
             )}
           </button>
-          <pre className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-4 pr-28 text-xs text-slate-700 dark:text-slate-300 overflow-auto max-h-[50vh] whitespace-pre-wrap font-mono leading-relaxed">
+          <pre className="bg-surface-backdrop border border-default rounded-lg p-4 pr-28 text-xs text-body overflow-auto max-h-[50vh] whitespace-pre-wrap font-mono leading-relaxed">
             {STYLE_GUIDE.trim()}
           </pre>
         </div>
 
-        <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
-          <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
-            How to use
-          </h3>
-          <ul className="text-sm text-slate-600 dark:text-slate-400 space-y-1.5 list-disc pl-5">
+        <div className="border-t border-default pt-4">
+          <h3 className="text-sm font-semibold text-body mb-2">How to use</h3>
+          <ul className="text-sm text-secondary space-y-1.5 list-disc pl-5">
             <li>
               Paste into your agent's{" "}
-              <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">
+              <code className="text-xs bg-surface-subtle px-1 py-0.5 rounded">
                 CLAUDE.md
               </code>
               ,{" "}
-              <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">
+              <code className="text-xs bg-surface-subtle px-1 py-0.5 rounded">
                 AGENTS.md
               </code>
               , or system prompt
