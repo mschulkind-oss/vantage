@@ -101,6 +101,7 @@ import {
 import {
   PLANNING_NOTICES,
   PLANNING_SPACE_PARAM,
+  activeRoadmapTargets,
   badgeFor,
   deriveRoadmapBoard,
   routeQuestions,
@@ -109,6 +110,7 @@ import {
   isPlanningSpaceId,
   parsePlanningFilter,
   planningAgentRequest,
+  readyAuditRequest,
   sectionExplanation,
   type CardBlock,
   type NotUnderstoodPlanningFilter,
@@ -3165,6 +3167,33 @@ export const PlanningPage: React.FC = () => {
     },
     [index, requestRoadmap, frameFilter, frameKeeps, repo],
   );
+  const readyAuditOf = useCallback(() => {
+    if (index === null || index.refused || repo === null) return null;
+    const filter = frameFilter;
+    const sections = sectionsOf(index, requestRoadmap, filter);
+    const summary =
+      filter === "" ? null : filterSummaryOf(index, requestRoadmap, filter);
+    if (summary !== null && summary.requestText === null) return null;
+    return readyAuditRequest(index, sections, {
+      repository: repoLabel(repo),
+      viewer: VIEWER_RELEASE,
+      ...(summary !== null && summary.requestText !== null
+        ? {
+            filter: {
+              text: summary.requestText,
+              ...(frameKeeps === undefined ? {} : { keeps: frameKeeps }),
+            },
+          }
+        : {}),
+    });
+  }, [index, requestRoadmap, frameFilter, frameKeeps, repo]);
+  const roadmapTargets = useMemo(
+    () =>
+      frameIndex === null || frameSections === null
+        ? null
+        : activeRoadmapTargets(frameIndex, frameSections),
+    [frameIndex, frameSections],
+  );
   // Copy answers + maintenance (§6.7): Copy answers' text, then the request
   // for the kinds its panel checks.
   const copyWithMaintenance = useCallback(
@@ -4737,6 +4766,8 @@ export const PlanningPage: React.FC = () => {
                                 gone={groupGone}
                                 explanationOf={explanationOf}
                                 requestOf={requestOf}
+                                roadmapTargets={roadmapTargets}
+                                readyAuditOf={readyAuditOf}
                                 onOpenHere={saveScroll}
                               />
                               {unattachedDrawn && (

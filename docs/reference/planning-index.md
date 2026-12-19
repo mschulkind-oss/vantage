@@ -996,10 +996,14 @@ _Maintenance_'s kinds, in its order: `unrouted`, `ready`, `graduate`,
   the saved stage has the `ready` role and there are no open questions. The
   explanation says _Decided, with no open questions, but not marked built.
   Vantage reads the document’s stage; it does not verify whether the work is
-  built._ It has no Copy agent request button and is never included in Copy
-  answers + maintenance, even through **All** or a saved preference. The CLI's
-  existing section names and explicit request interface are unchanged; the page
-  asks that interface only for the maintenance kinds it offers.
+  built._ Documents not linked from any active roadmap section carry an **Off
+  roadmap** badge. It has no Copy agent request button and is never included in
+  Copy answers + maintenance, even through **All** or a saved preference;
+  instead it offers a separate, read-first **Copy audit request** button
+  (`readyAuditRequest`) asking an agent to verify built status against the
+  codebase and git history without starting implementation. The CLI's existing
+  section names and explicit request interface are unchanged; the page asks that
+  interface only for the maintenance kinds it offers.
 - **Each agent kind has an agent request** (`planningAgentRequest`), generated
   from the index each time it is asked for, so it names what the documents say
   now in the stage words `[planning.stages]` declares now, in code-unit order. It

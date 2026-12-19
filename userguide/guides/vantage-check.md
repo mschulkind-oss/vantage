@@ -479,6 +479,7 @@ scan, so the gate and the page of one release cannot disagree.
 | `planning/actions-value` | A `planning-actions` that is not `all` or `none`, which is read as `all`, or the key on a roadmap, where it does nothing | warning |
 | `planning/empty-milestone` | A roadmap `##` section with no work items, tables, subheadings, or linked documents | warning |
 | `planning/open-with-answer` | An open (💬) or blocked (🔒) question whose `**Answer:**` block already holds a non-placeholder ruling | warning |
+| `planning/orphaned-decided` | A decided (ready-stage) document with no open questions that no active roadmap section links to | warning |
 
 They run once, after every document in the run has been checked, and each one
 needs only the document it reports on and the roadmaps. A roadmap that

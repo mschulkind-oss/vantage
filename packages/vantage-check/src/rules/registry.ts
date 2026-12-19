@@ -310,6 +310,12 @@ export const RULES: readonly RuleMeta[] = [
     default: "warning",
   },
   {
+    id: "planning/orphaned-decided",
+    summary:
+      "A decided (ready-stage) document with no open questions that no active roadmap section links to",
+    default: "warning",
+  },
+  {
     id: "planning/question-length",
     summary: `A question whose text, leaning and Answer aside, runs past \`max-words\` (${QUESTION_WORDS_DEFAULT}); off by default`,
     default: "off",

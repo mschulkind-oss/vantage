@@ -19,6 +19,7 @@ import { COMPACTION_RULE } from "../styleGuide.js";
 import type { PlanningConfig, StageRole } from "./config.js";
 import { findDocument, type PlanningIndex } from "./model.js";
 import type { BlockedOn, DependsOn, PlanningQuestion } from "./scan.js";
+import { activeRoadmapTargets } from "./work.js";
 import {
   PLANNING_SECTION_GUIDE,
   PLANNING_SECTION_IDS,
@@ -374,6 +375,47 @@ export function planningAgentRequest(
     ...blocks,
     // Only Markdown: `vantage-check` reads any file it is given as Markdown,
     // so a code file's `§N` comments would read as broken references.
+    `Verify: in the repository, run \`${checker(options.viewer)}\` on every Markdown file you changed, then \`${checker(options.viewer)} index\`. ${VERIFY_CAUTION}`,
+  ].join("\n\n");
+}
+
+/**
+ * A read-first reconciliation prompt for the planning page's "Not marked
+ * built" (`sections.ready`) documents.
+ *
+ * Unlike `planningAgentRequest(..., { ids: ["ready"] })` (kept unchanged for
+ * CLI backwards compatibility), this prompt never assumes the work is unbuilt:
+ * it asks an agent to inspect the codebase and git history, mark already-built
+ * documents as built (or graduate them) and clean up stale roadmap links, and
+ * report genuinely unbuilt ones without starting implementation.
+ */
+export function readyAuditRequest(
+  index: PlanningIndex,
+  sections: PlanningSections,
+  options: Omit<PlanningAgentRequestOptions, "ids">,
+): string | null {
+  const paths = sections.ready ?? [];
+  if (paths.length === 0) return null;
+  const targets = activeRoadmapTargets(index, sections);
+  const items = paths.map((path) => {
+    const base = documentItem(index, path, false);
+    const offRoadmap = targets !== null && !targets.has(path);
+    if (!offRoadmap) return base;
+    return base.endsWith(")")
+      ? `${base.slice(0, -1)}; off roadmap)`
+      : `${base} (off roadmap)`;
+  });
+  const filter =
+    options.filter === undefined || options.filter.text === ""
+      ? ""
+      : `\nFilter: ${codeSpan(options.filter.text)}. Only the entries it keeps are listed.`;
+  const block = lines(
+    `Not marked built (${count(paths.length)}): decided, with no open questions, but not marked built. Vantage reads frontmatter stage only and does not verify whether code was built. For each document, inspect the codebase and git history: if the work is already built, set its stage to ${stageWords(index.config, "built")} (or graduate it) and remove any stale roadmap entry; if it is genuinely not built yet, report what is missing (and for any entry marked off roadmap, propose a roadmap placement for human confirmation) without starting implementation; if it should not be built, ask the human before retiring it ${retireWith(index.config)}.`,
+    items,
+  );
+  return [
+    `Repository: ${options.repository}${filter}`,
+    block,
     `Verify: in the repository, run \`${checker(options.viewer)}\` on every Markdown file you changed, then \`${checker(options.viewer)} index\`. ${VERIFY_CAUTION}`,
   ].join("\n\n");
 }

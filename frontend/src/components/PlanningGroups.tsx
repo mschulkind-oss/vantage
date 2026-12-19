@@ -293,6 +293,10 @@ export const PlanningGroups: React.FC<{
   explanationOf: (id: MaintenanceKindId | "waiting") => string;
   /** The agent request of a kind that has one, generated when pressed. */
   requestOf: (ids: readonly PlanningRequestId[]) => string | null;
+  /** Document paths linked from an active roadmap section, or `null` when no roadmap routes. */
+  roadmapTargets?: ReadonlySet<string> | null;
+  /** Read-first reconciliation prompt for *Not marked built* documents. */
+  readyAuditOf?: () => string | null;
   onOpenHere?: () => void;
 }> = ({
   layout,
@@ -304,6 +308,8 @@ export const PlanningGroups: React.FC<{
   gone,
   explanationOf,
   requestOf,
+  roadmapTargets = null,
+  readyAuditOf,
   onOpenHere,
 }) => {
   const kindsTotal = [...counts.kinds.values()].reduce((n, k) => n + k, 0);
@@ -353,6 +359,13 @@ export const PlanningGroups: React.FC<{
                 gone={key(path)}
                 onOpenHere={onOpenHere}
               >
+                {kind.id === "ready" &&
+                  roadmapTargets !== null &&
+                  !roadmapTargets.has(path) && (
+                    <span className="inline-flex shrink-0 items-center rounded bg-warn-wash px-1.5 py-0.5 text-[11px] font-medium text-warn">
+                      Off roadmap
+                    </span>
+                  )}
                 {kind.id === "disagrees" && (
                   <span className="min-w-0 truncate text-[13px] text-secondary">
                     Its stage says it is {builtOrDecided(index, path)}, and it
@@ -512,6 +525,16 @@ export const PlanningGroups: React.FC<{
                           request={() =>
                             requestOf([kind.id as PlanningRequestId])
                           }
+                          className="-my-1 ml-auto"
+                        />
+                      )}
+                      {kind.id === "ready" && readyAuditOf && (
+                        <CopyRequestButton
+                          label="Copy audit request"
+                          name={`Copy audit request for ${title}`}
+                          hint={`Copy a read-first audit instruction asking an agent to verify whether ${count === 1 ? "this document is" : `these ${count.toLocaleString("en-US")} documents are`} already built`}
+                          done={`Copied the audit request for ${title}.`}
+                          request={readyAuditOf}
                           className="-my-1 ml-auto"
                         />
                       )}

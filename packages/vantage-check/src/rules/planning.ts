@@ -3,6 +3,7 @@ import { dirname, join, parse, relative, sep } from "node:path";
 import {
   PLANNING_SECTION_TITLES,
   QUESTION_SHAPE,
+  activeRoadmapTargets,
   blockedOnLabel,
   classifyRoadmapSection,
   derivePlanningSections,
@@ -83,6 +84,7 @@ export const PLANNING_RULES = [
   "planning/actions-value",
   "planning/empty-milestone",
   "planning/open-with-answer",
+  "planning/orphaned-decided",
 ] as const;
 
 type PlanningRule = (typeof PLANNING_RULES)[number];
@@ -219,8 +221,10 @@ class PlanningPass {
     const listing = this.root === null ? null : new Listing(this.root);
     const checked = new Map<string, string>();
     // Whether a checked document has an open question `unrouted` could
-    // report: without one, no roadmap can change a finding.
+    // report, or a ready stage `orphaned-decided` could report: without either,
+    // no roadmap can change a finding.
     let unroutable = false;
+    let hasReady = false;
     for (const file of this.files) {
       const rel = relativeTo(this.base, file);
       if (rel === null || checked.has(rel)) continue;
@@ -234,18 +238,20 @@ class PlanningPass {
       if (entry.kind === "file" && !this.mayFire(entry.content, rel)) continue;
       const doc = add(entry);
       if (doc !== null && this.mayBeUnrouted(doc)) unroutable = true;
+      if (doc !== null && this.isReady(doc) && !isRoadmapPath(config, rel)) {
+        hasReady = true;
+      }
     }
     if (checked.size === 0) return;
 
     // Without a project there is no roadmap, and Not on a roadmap is not
-    // shown without one (§6.2), so `unrouted` reports nothing. A roadmap may
-    // be one of the run's files already, read and left out only because no
-    // rule could report on it; routing still needs it.
-    if (
-      listing !== null &&
-      unroutable &&
-      this.settings.enabled("planning/unrouted")
-    ) {
+    // shown without one (§6.2), so `unrouted` and `orphaned-decided` report
+    // nothing. A roadmap may be one of the run's files already, read and left
+    // out only because no rule could report on it; routing still needs it.
+    const needsRoadmaps =
+      (unroutable && this.settings.enabled("planning/unrouted")) ||
+      (hasReady && this.settings.enabled("planning/orphaned-decided"));
+    if (listing !== null && needsRoadmaps) {
       for (const rel of this.roadmaps(listing)) {
         if (!added.has(rel)) {
           add(readCandidate(this.base, rel, config.maxFileBytes));
@@ -268,6 +274,7 @@ class PlanningPass {
 
     const index = builder.finish();
     const sections = derivePlanningSections(index);
+    const roadmapTargets = activeRoadmapTargets(index, sections);
     const routing = sections.roadmaps
       .filter((roadmap) => roadmap.state === "routes")
       .map((roadmap) => roadmap.path);
@@ -288,6 +295,7 @@ class PlanningPass {
       this.stageDisagrees(doc, sections, report);
       this.blockedOnDisagrees(index, doc, report);
       this.openWithAnswer(doc, rel, report);
+      this.orphanedDecided(doc, sections, roadmapTargets, report);
       this.questionLength(doc, rel, report);
       this.emptyMilestones(doc, rel, report);
       for (const ref of sections.unrouted ?? []) {
@@ -312,6 +320,17 @@ class PlanningPass {
    */
   private mayBeUnrouted(doc: PlanningDocument): boolean {
     return !this.isDone(doc) && doc.questions.some((q) => q.state === "open");
+  }
+
+  /** Whether the document's stage has the `ready` role. */
+  private isReady(doc: PlanningDocument): boolean {
+    const stages = this.config.stages;
+    return (
+      stages !== null &&
+      doc.stage !== null &&
+      Object.hasOwn(stages, doc.stage) &&
+      stages[doc.stage] === "ready"
+    );
   }
 
   /** Whether the document's stage has the `done` role. */
@@ -571,6 +590,35 @@ class PlanningPass {
         `Question ${name} is still marked ${marker}, but its \`**Answer:**\` block already has a ruling. Flip the marker to ${VANTAGE_OQ_STATUS.settled} (answered) if it is waiting to be compacted, or resolve it completely: record the ruling in the Decision Ledger, remove the open question item and its \`<!-- vantage: question -->\` directive, and update any frontmatter open-question list.`,
       );
     }
+  }
+
+  /**
+   * A ready-stage (`DECIDED`) document with no open questions that no active
+   * roadmap section links to: typically a shipped design whose roadmap entry
+   * was removed without flipping its frontmatter `stage:` to built/done, or a
+   * decided design that was never routed onto a roadmap.
+   */
+  private orphanedDecided(
+    doc: PlanningDocument,
+    sections: PlanningSections,
+    roadmapTargets: ReadonlySet<string> | null,
+    report: Report,
+  ): void {
+    const rule = "planning/orphaned-decided";
+    if (
+      !this.settings.enabled(rule) ||
+      roadmapTargets === null ||
+      isRoadmapPath(this.config, doc.path) ||
+      !sections.ready?.includes(doc.path) ||
+      roadmapTargets.has(doc.path)
+    ) {
+      return;
+    }
+    report(
+      rule,
+      doc.stageLine ?? 1,
+      `Stage \`${doc.stage}\` says this document is decided, but no active roadmap section links to it. If the work is already built, update \`stage:\` to a built or done stage (or graduate it); if it is still planned, link it from a roadmap.`,
+    );
   }
 
   /**

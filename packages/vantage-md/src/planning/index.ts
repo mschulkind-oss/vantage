@@ -122,6 +122,7 @@ export {
   planningRequestCount,
   planningRequestsWithEntries,
   planningSectionGuide,
+  readyAuditRequest,
   sectionExplanation,
 } from "./guide.js";
 export type {
@@ -137,6 +138,7 @@ export type {
 } from "./guide.js";
 export { cardBlockFor } from "./cardSource.js";
 export {
+  activeRoadmapTargets,
   classifyRoadmapSection,
   deriveRoadmapBoard,
   deriveWorkBoard,

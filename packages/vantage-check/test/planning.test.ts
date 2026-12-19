@@ -78,8 +78,9 @@ describe("the registry", () => {
       ["planning/actions-value", "warning"],
       ["planning/empty-milestone", "warning"],
       ["planning/open-with-answer", "warning"],
+      ["planning/orphaned-decided", "warning"],
     ]);
-    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(9);
+    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(10);
   });
 
   // This repository's own .vantage.toml turns `planning/unrouted` up to a
@@ -1530,6 +1531,86 @@ describe("planning/open-with-answer", () => {
     });
     const hits = (await check(errRoot, "design.md")).payload.findings.filter(
       (f) => f.rule === "planning/open-with-answer",
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.severity).toBe("error");
+  });
+});
+
+describe("planning/orphaned-decided", () => {
+  it("warns on a decided document not linked from any active roadmap section", async () => {
+    const root = repo({
+      ".vantage.toml": STAGES_TOML,
+      "roadmap.md": [
+        "# Roadmap",
+        "",
+        "## Active",
+        "",
+        "1. [Linked design](linked.md)",
+        "",
+        "## Recently shipped",
+        "",
+        "- [Shipped design](shipped.md)",
+      ].join("\n"),
+      "linked.md": doc("stage: DECIDED", "# Linked\n"),
+      "orphan.md": doc("stage: DECIDED", "# Orphan\n"),
+      "shipped.md": doc("stage: DECIDED", "# Shipped\n"),
+      "built.md": doc("stage: BUILT", "# Built\n"),
+      "design.md": doc("stage: DESIGN", "# Design\n"),
+    });
+
+    const hits = (
+      await check(
+        root,
+        "linked.md",
+        "orphan.md",
+        "shipped.md",
+        "built.md",
+        "design.md",
+      )
+    ).payload.findings.filter((f) => f.rule === "planning/orphaned-decided");
+
+    expect(hits.map((f) => `${f.file}:${f.line} ${f.severity}`)).toEqual([
+      "orphan.md:2 warning",
+      "shipped.md:2 warning",
+    ]);
+    expect(hits[0]?.message).toContain("Stage `DECIDED`");
+    expect(hits[0]?.message).toContain("no active roadmap section links to it");
+  });
+
+  it("stays quiet when the repository has no roadmap", async () => {
+    const root = repo({
+      ".vantage.toml": STAGES_TOML,
+      "orphan.md": doc("stage: DECIDED", "# Orphan\n"),
+    });
+
+    const hits = (await check(root, "orphan.md")).payload.findings.filter(
+      (f) => f.rule === "planning/orphaned-decided",
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it("can be switched off or promoted to error in .vantage.toml", async () => {
+    const offRoot = repo({
+      ".vantage.toml": `${STAGES_TOML}\n[check.rules]\n"planning/orphaned-decided" = "off"\n`,
+      "roadmap.md": "# Roadmap\n\n## Active\n\n1. [Other](other.md)\n",
+      "other.md": doc("stage: DESIGN", "# Other\n"),
+      "orphan.md": doc("stage: DECIDED", "# Orphan\n"),
+    });
+    expect(
+      (await check(offRoot, "orphan.md")).payload.findings.filter(
+        (f) => f.rule === "planning/orphaned-decided",
+      ),
+    ).toEqual([]);
+
+    const errRoot = repo({
+      ".vantage.toml": `${STAGES_TOML}\n[check.rules]\n"planning/orphaned-decided" = "error"\n`,
+      "roadmap.md": "# Roadmap\n\n## Active\n\n1. [Other](other.md)\n",
+      "other.md": doc("stage: DESIGN", "# Other\n"),
+      "orphan.md": doc("stage: DECIDED", "# Orphan\n"),
+    });
+    const hits = (await check(errRoot, "orphan.md")).payload.findings.filter(
+      (f) => f.rule === "planning/orphaned-decided",
     );
     expect(hits).toHaveLength(1);
     expect(hits[0]?.severity).toBe("error");

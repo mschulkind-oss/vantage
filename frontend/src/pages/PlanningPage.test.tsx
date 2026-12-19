@@ -62,6 +62,7 @@ import {
   filterKeepsQuestion,
   parsePlanningFilter,
   planningAgentRequest,
+  readyAuditRequest,
   routeQuestions,
   type PlanningIndex,
   type PlanningQuestionKeeper,
@@ -5049,6 +5050,31 @@ describe("each section's explanation, and Copy agent request", () => {
     expect(copyAll()).toHaveTextContent(/^Copied/);
     expect(
       screen.getByText("Copied your answers and the maintenance checked."),
+    ).toBeTruthy();
+  });
+
+  it("badges off-roadmap Not marked built documents and offers a read-first Copy audit request button", async () => {
+    await renderPage();
+    const region = section("Not marked built");
+    // `plans/ready.md` is not linked from `roadmap.md`.
+    expect(within(region).getByText("Off roadmap")).toBeTruthy();
+    const auditBtn = within(region).getByRole("button", {
+      name: "Copy audit request for Not marked built",
+    });
+    expect(auditBtn).toHaveTextContent(/^Copy audit request$/);
+    const { index, sections } = shownState();
+    await press(auditBtn);
+    const copied = writeText.mock.calls[0][0] as string;
+    expect(copied).toBe(
+      readyAuditRequest(index, sections, { repository: ROOT }),
+    );
+    expect(copied).toContain("plans/ready.md");
+    expect(copied).toContain("off roadmap");
+    expect(copied).toContain("without starting implementation");
+    expect(
+      within(region).getByText(
+        "Copied the audit request for Not marked built.",
+      ),
     ).toBeTruthy();
   });
 

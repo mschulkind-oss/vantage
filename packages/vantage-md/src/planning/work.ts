@@ -12,6 +12,7 @@ import {
   roleOf,
   waitingBlockedOn,
   waitingDependsOn,
+  type PlanningSections,
 } from "./sections.js";
 
 export interface WorkStageGroup {
@@ -449,4 +450,45 @@ export function deriveRoadmapBoard(
       stageCounts: stageCountsOf(index, unlinked),
     },
   };
+}
+
+/**
+ * Every document path linked from a non-excluded section of any routing
+ * roadmap in `index`, or `null` when no roadmap routes.
+ *
+ * Used by both `vantage-check`'s `planning/orphaned-decided` rule and the
+ * planning page's "Not marked built" rows so the gate and the page agree on
+ * whether a decided document is still on a roadmap.
+ */
+export function activeRoadmapTargets(
+  index: PlanningIndex,
+  sections: PlanningSections,
+): ReadonlySet<string> | null {
+  const routing = sections.roadmaps.filter((r) => r.state === "routes");
+  if (routing.length === 0) return null;
+  const targets = new Set<string>();
+  for (const entry of routing) {
+    const roadmap = findDocument(index, entry.path);
+    if (roadmap === undefined) continue;
+    const roadmapSections =
+      roadmap.sections.length > 0
+        ? roadmap.sections
+        : [{ heading: null, line: 1, scope: "top" as const }];
+    for (const link of roadmap.links) {
+      if (link.target === roadmap.path) continue;
+      let owner = roadmapSections[0];
+      for (const section of roadmapSections) {
+        if (section.line <= link.line) owner = section;
+        else break;
+      }
+      if (
+        owner !== undefined &&
+        classifyRoadmapSection(owner.heading) === "excluded"
+      ) {
+        continue;
+      }
+      targets.add(link.target);
+    }
+  }
+  return targets;
 }
