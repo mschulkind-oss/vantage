@@ -1,6 +1,6 @@
 /**
- * Regression guard for semantic color tokens (docs/design/semantic-color-tokens.md
- * §9 and §10): every migrated component paints through a `--vantage-*` utility,
+ * Regression guard for semantic color tokens (docs/reference/color-themes/contrast-and-guards.md
+ * §3.2): every migrated component paints through a `--vantage-*` utility,
  * so a raw `slate-*` or `gray-*` class in `frontend/src/` is drift unless it is
  * on the allowlist below.
  *

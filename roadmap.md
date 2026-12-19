@@ -1,22 +1,8 @@
 # Roadmap
 
-**Updated:** 2026-12-18
+**Updated:** 2026-12-19
 
 The order is the one thing this file holds that no other document can. Each entry is a link and the reason it sits where it does. What the linked document owns, its status, its stage and its open questions, is not copied here: Vantage shows it in a badge beside the link, and on GitHub it is one click away in that document's frontmatter. Prose beneath an entry holds only what has no other home. What a link here routes, and how `vantage-check index` finds the questions this file misses: [Planning Documents](userguide/guides/planning.md#the-roadmap).
-
----
-
-## Color Themes & Contrast
-
-Move hardcoded review UI colors and per-mode accent glyphs onto the theme ramps, then settle the semantic-token vocabulary.
-
-1. [A semantic-token vocabulary](docs/design/semantic-color-tokens.md), before any component moves, because every PR after the first is a mapping onto its names.
-
-   [`OQ-CT1`](docs/reference/color-themes.md#why-its-this-way) rules semantic tokens in as the layer above the color ramps — `--vantage-surface`, `--vantage-text-muted`, each defined over a ramp step — as a series of its own, one area of the app per PR so each diff stays reviewable.
-
-   **The vocabulary is the work; the migration only follows from it.** 2,477 color utility occurrences and 197 distinct light/dark pairings have to land on token names, and every PR after the first is a mapping onto whatever those names turned out to be — so a name that moves halfway through costs every area already converted. Nothing in the app migrates until its names and shift bounds are settled.
-
-   Themes written against today's contract keep working through the migration, because a token is defined in terms of the ramps rather than instead of them ([`color-themes.md`](docs/reference/color-themes.md#why-its-this-way)).
 
 ---
 

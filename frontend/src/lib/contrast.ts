@@ -212,11 +212,12 @@ export function contrast(a: string, b: string): number {
 }
 
 /*
- * PR 0 of docs/design/semantic-color-tokens.md: the semantic layer's vocabulary
- * and the pairs it is held to. Everything below names `--vantage-*` custom
- * properties, which `index.css` declares on `:root` and `.dark` in `@layer
- * theme`; `e2e/color_theme_contrast.spec.ts` resolves them in a browser and
- * `textContrast.test.ts` scans class names against them.
+ * The semantic layer's vocabulary and the pairs it is held to (see
+ * docs/reference/color-themes/semantic-tokens.md and
+ * docs/reference/color-themes/contrast-and-guards.md). Everything below names
+ * `--vantage-*` custom properties, which `index.css` declares on `:root` and
+ * `.dark` in `@layer theme`; `e2e/color_theme_contrast.spec.ts` resolves them
+ * in a browser and `textContrast.test.ts` scans class names against them.
  */
 
 /** A semantic hue: its family in the Tailwind ramps, and its role name. */
@@ -342,9 +343,10 @@ const INK_ON_WASH = (hue: string) => [
 ];
 
 /**
- * The 45 role pairs PR 0 holds to {@link CONTRAST_FLOOR}: 12 neutral text on
- * neutral surfaces, 3 inverted/on-accent, 10 hue ink on `surface-subtle`, and
- * 20 hue ink on translucent washes (composited over chrome and over canvas).
+ * The 50 role pairs held to {@link CONTRAST_FLOOR}: 12 neutral text on neutral
+ * surfaces, 3 inverted/on-accent, 4 neutral text on backdrop/strong, 1 accent
+ * wash hover, 10 hue ink on `SEMANTIC_SURFACE`, and 20 hue ink on translucent
+ * washes (composited over chrome and over canvas).
  */
 export const SEMANTIC_TEXT_PAIRS: readonly SemanticTextPair[] = [
   ...(

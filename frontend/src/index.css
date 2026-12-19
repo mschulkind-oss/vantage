@@ -32,7 +32,7 @@
 @plugin "@tailwindcss/typography";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* PR 0 of docs/design/semantic-color-tokens.md: the 50 semantic role tokens.
+/* The 50 semantic role tokens (docs/reference/color-themes/semantic-tokens.md).
    Defaults live in @layer theme so an unlayered theme stylesheet outranks them.
    `.dark` is declared after `:root` on purpose: both selectors have equal
    specificity, so source order is what makes `.dark` win on `:root.dark`. */
