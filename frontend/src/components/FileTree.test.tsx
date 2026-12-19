@@ -230,10 +230,10 @@ describe("FileTree", () => {
     renderWithRouter(<FileTree nodes={nodesWithStatus} />);
     // Modified file gets amber text
     const changedEl = screen.getByText("changed.md");
-    expect(changedEl).toHaveClass("text-amber-700");
+    expect(changedEl).toHaveClass("text-warning");
     // Clean file gets default text
     const cleanEl = screen.getByText("clean.md");
-    expect(cleanEl).toHaveClass("text-slate-700");
+    expect(cleanEl).toHaveClass("text-body");
   });
 
   it("shows git status indicator for untracked files", () => {
@@ -247,7 +247,7 @@ describe("FileTree", () => {
     ];
     renderWithRouter(<FileTree nodes={nodesWithStatus} />);
     const newEl = screen.getByText("new.md");
-    expect(newEl).toHaveClass("text-green-700");
+    expect(newEl).toHaveClass("text-success");
   });
 
   it("shows amber treatment for directories with changes", () => {
@@ -261,7 +261,7 @@ describe("FileTree", () => {
     ];
     renderWithRouter(<FileTree nodes={nodesWithStatus} />);
     const docsEl = screen.getByText("docs");
-    expect(docsEl).toHaveClass("text-amber-700");
+    expect(docsEl).toHaveClass("text-warning");
   });
 
   it("shows loading skeleton for expanded dir without children", () => {

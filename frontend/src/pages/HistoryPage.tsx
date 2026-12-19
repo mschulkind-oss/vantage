@@ -92,15 +92,15 @@ export const HistoryPage: React.FC = () => {
   const breadcrumbs = filePath ? filePath.split("/") : [];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen bg-surface-backdrop text-primary">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm">
+      <div className="bg-surface-chrome border-b border-default shadow-sm">
         <div className="max-w-4xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
               <AppLink
                 to={buildPath(filePath)}
-                className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 no-underline"
+                className="p-2 rounded-lg hover:bg-surface-hover transition-colors text-muted hover:text-body no-underline"
                 title="Back to file"
               >
                 <ArrowLeft size={20} />
@@ -109,37 +109,31 @@ export const HistoryPage: React.FC = () => {
                 <GitBranch size={18} className="text-white" />
               </div>
               <div>
-                <h1 className="font-semibold text-lg text-slate-900 dark:text-slate-100">
+                <h1 className="font-semibold text-lg text-primary">
                   File History
                 </h1>
-                <nav className="flex items-center text-xs text-slate-500 dark:text-slate-400 space-x-1 mt-0.5">
+                <nav className="flex items-center text-xs text-muted space-x-1 mt-0.5">
                   {isMultiRepo && currentRepo && (
                     <>
                       <AppLink
                         to={`/${currentRepo}`}
-                        className="hover:text-blue-600 no-underline text-inherit"
+                        className="hover:text-accent no-underline text-inherit"
                       >
                         {currentRepo}
                       </AppLink>
-                      <ChevronRight
-                        size={10}
-                        className="text-slate-500 dark:text-slate-400"
-                      />
+                      <ChevronRight size={10} className="text-muted" />
                     </>
                   )}
                   {breadcrumbs.map((part, i) => (
                     <React.Fragment key={i}>
                       {i > 0 && (
-                        <ChevronRight
-                          size={10}
-                          className="text-slate-500 dark:text-slate-400"
-                        />
+                        <ChevronRight size={10} className="text-muted" />
                       )}
                       <span
                         className={cn(
                           i === breadcrumbs.length - 1
-                            ? "font-medium text-slate-700 dark:text-slate-300"
-                            : "hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer",
+                            ? "font-medium text-body"
+                            : "hover:text-accent cursor-pointer",
                         )}
                       >
                         {part}
@@ -157,12 +151,12 @@ export const HistoryPage: React.FC = () => {
       <div className="max-w-4xl mx-auto px-6 py-8">
         {isLoading ? (
           <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-4 border-slate-200 dark:border-slate-600 border-t-blue-600 rounded-full animate-spin" />
+            <div className="w-8 h-8 border-4 border-default border-t-accent-strong rounded-full animate-spin" />
           </div>
         ) : history.length === 0 ? (
-          <div className="text-center py-20 text-slate-500 dark:text-slate-400">
+          <div className="text-center py-20 text-muted">
             <GitBranch size={48} className="mx-auto mb-4" />
-            <p className="text-lg font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-lg font-medium text-muted">
               No commit history found
             </p>
             <p className="text-sm mt-1">This file may be untracked or new.</p>
@@ -170,7 +164,7 @@ export const HistoryPage: React.FC = () => {
         ) : (
           <div className="relative">
             {/* Timeline line */}
-            <div className="absolute left-[19px] top-4 bottom-4 w-0.5 bg-slate-200 dark:bg-slate-700" />
+            <div className="absolute left-[19px] top-4 bottom-4 w-0.5 bg-surface-strong" />
 
             <div className="space-y-1">
               {history.map((commit, index) => (
@@ -183,8 +177,8 @@ export const HistoryPage: React.FC = () => {
                     className={cn(
                       "relative z-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 mt-1 transition-colors",
                       index === 0
-                        ? "bg-blue-500 text-white"
-                        : "bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-400 group-hover:border-blue-300 group-hover:text-blue-500",
+                        ? "bg-accent-solid text-on-accent"
+                        : "bg-surface-chrome border-2 border-default text-muted group-hover:border-accent group-hover:text-accent",
                     )}
                   >
                     <GitBranch size={16} />
@@ -194,10 +188,9 @@ export const HistoryPage: React.FC = () => {
                   <button
                     onClick={() => handleCommitClick(commit.hexsha)}
                     className={cn(
-                      "ml-4 flex-1 text-left bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 transition-all cursor-pointer",
-                      "hover:border-blue-200 dark:hover:border-blue-700 hover:shadow-md hover:bg-blue-50/30 dark:hover:bg-blue-900/20",
-                      index === 0 &&
-                        "border-blue-200 dark:border-blue-700 shadow-sm",
+                      "ml-4 flex-1 text-left bg-surface-chrome border border-default rounded-xl p-4 transition-all cursor-pointer",
+                      "hover:border-accent hover:shadow-md hover:bg-accent-wash/30 dark:hover:bg-accent-wash",
+                      index === 0 && "border-accent shadow-sm",
                     )}
                   >
                     <div className="flex items-start justify-between gap-4">
@@ -205,13 +198,13 @@ export const HistoryPage: React.FC = () => {
                         <div className="flex items-center space-x-2 mb-1.5">
                           <MessageSquare
                             size={14}
-                            className="text-slate-500 dark:text-slate-400 shrink-0"
+                            className="text-muted shrink-0"
                           />
-                          <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                          <span className="font-medium text-primary truncate">
                             {commit.message}
                           </span>
                         </div>
-                        <div className="flex items-center space-x-4 text-xs text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center space-x-4 text-xs text-muted">
                           <div className="flex items-center space-x-1.5">
                             <User size={12} />
                             <span>{commit.author_name}</span>
@@ -224,7 +217,7 @@ export const HistoryPage: React.FC = () => {
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 px-2 py-1 rounded-md border border-slate-100 dark:border-slate-600 shrink-0">
+                      <span className="font-mono text-xs text-muted bg-surface-subtle px-2 py-1 rounded-md border border-subtle shrink-0">
                         {commit.hexsha.slice(0, 8)}
                       </span>
                     </div>
@@ -239,25 +232,23 @@ export const HistoryPage: React.FC = () => {
       {/* Git Diff Viewer Modal */}
       {showDiff &&
         (isDiffLoading ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl p-8 flex flex-col items-center">
-              <div className="w-10 h-10 border-4 border-slate-200 dark:border-slate-600 border-t-blue-600 rounded-full animate-spin mb-4" />
-              <p className="text-slate-600 dark:text-slate-300 font-medium">
-                Loading diff...
-              </p>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-scrim backdrop-blur-sm">
+            <div className="bg-surface-chrome rounded-xl shadow-2xl p-8 flex flex-col items-center">
+              <div className="w-10 h-10 border-4 border-default border-t-accent-strong rounded-full animate-spin mb-4" />
+              <p className="text-secondary font-medium">Loading diff...</p>
             </div>
           </div>
         ) : diff ? (
           <DiffViewerModal diff={diff} onClose={closeDiff} />
         ) : (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl p-8 flex flex-col items-center">
-              <p className="text-slate-600 dark:text-slate-300 font-medium mb-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-scrim backdrop-blur-sm">
+            <div className="bg-surface-chrome rounded-xl shadow-2xl p-8 flex flex-col items-center">
+              <p className="text-secondary font-medium mb-4">
                 Could not load diff
               </p>
               <button
                 onClick={closeDiff}
-                className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition-colors"
+                className="px-4 py-2 bg-surface-inverted text-inverted text-sm font-medium rounded-lg hover:bg-surface-inverted/90 transition-colors"
               >
                 Close
               </button>

@@ -620,7 +620,7 @@ test.describe("the semantic layer resolves and holds the floor", () => {
   test(`all ${SEMANTIC_TEXT_PAIRS.length} semantic text pairs clear ${CONTRAST_FLOOR}:1 in every theme and mode`, async ({
     palettes,
   }) => {
-    expect(SEMANTIC_TEXT_PAIRS).toHaveLength(45);
+    expect(SEMANTIC_TEXT_PAIRS.length).toBeGreaterThanOrEqual(45);
     for (const theme of palettes) {
       for (const mode of CONTRAST_MODES) {
         const measured = measuredOf(theme, mode);

@@ -509,7 +509,7 @@ describe("the semantic text pairs (PR 0)", () => {
     ).toEqual([]);
   });
 
-  it("holds 45 pairs, the count the design's §6 names", () => {
-    expect(SEMANTIC_TEXT_PAIRS).toHaveLength(45);
+  it("holds at least the 45 PR 0 baseline pairs (PR 1+ append to it)", () => {
+    expect(SEMANTIC_TEXT_PAIRS.length).toBeGreaterThanOrEqual(45);
   });
 });

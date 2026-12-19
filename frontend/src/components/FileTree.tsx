@@ -170,38 +170,38 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
   // status you cannot see; `green-700`/`amber-700` are 4.5:1 there, and the
   // `400`s are 8:1 on the dark sidebar.
   const fileIconColor = isSymlinkError
-    ? "text-red-700 dark:text-red-400"
+    ? "text-danger"
     : isSymlink
-      ? "text-slate-500 dark:text-slate-400"
+      ? "text-muted"
       : hasGitChange
         ? gitStatus === "untracked"
-          ? "text-green-700 dark:text-green-400"
-          : "text-amber-700 dark:text-amber-400"
-        : "text-slate-500 dark:text-slate-400";
+          ? "text-success"
+          : "text-warning"
+        : "text-muted";
   const folderIconColor = isSymlinkError
-    ? "text-red-700 dark:text-red-400"
+    ? "text-danger"
     : isSymlink
-      ? "text-slate-500 dark:text-slate-400"
+      ? "text-muted"
       : isDimmed
-        ? "text-slate-500 dark:text-slate-400"
+        ? "text-muted"
         : dirHasChanges
-          ? "text-amber-700 dark:text-amber-400"
+          ? "text-warning"
           : isExpanded
-            ? "text-blue-600 dark:text-blue-400"
-            : "text-blue-600 dark:text-blue-400";
+            ? "text-accent"
+            : "text-accent";
   const nameColor = isSymlinkError
-    ? "text-red-700 dark:text-red-400 line-through"
+    ? "text-danger line-through"
     : isSymlink
-      ? "text-slate-500 dark:text-slate-400 italic"
+      ? "text-muted italic"
       : isDimmed
-        ? "text-slate-500 dark:text-slate-400"
+        ? "text-muted"
         : hasGitChange
           ? gitStatus === "untracked"
-            ? "text-green-700 dark:text-green-400"
-            : "text-amber-700 dark:text-amber-400"
+            ? "text-success"
+            : "text-warning"
           : dirHasChanges
-            ? "text-amber-700 dark:text-amber-400"
-            : "text-slate-700 dark:text-slate-300";
+            ? "text-warning"
+            : "text-body";
 
   return (
     <div>
@@ -209,10 +209,10 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
         href={isSymlinkError ? undefined : nodeHref}
         className={cn(
           "relative flex items-center py-1.5 px-2 cursor-pointer rounded-md text-sm transition-all duration-150",
-          "hover:bg-slate-100 dark:hover:bg-slate-700 no-underline",
+          "hover:bg-surface-hover no-underline",
           isActive &&
             !isSymlinkError &&
-            "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-medium",
+            "bg-accent-wash text-accent-strong font-medium",
           // A directory with no Markdown in it is de-emphasized by COLOR
           // alone. It used to also take `opacity-40`, and dimming twice put the
           // name at 1.6:1 against the sidebar in dark mode and 1.4:1 in light —
@@ -244,7 +244,7 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
             "mr-1 p-1 -ml-1 rounded transition-colors",
             node.is_dir &&
               !isSymlinkError &&
-              "cursor-pointer hover:bg-slate-200 active:bg-slate-300",
+              "cursor-pointer hover:bg-surface-strong active:bg-surface-strong",
           )}
           onClick={
             node.is_dir && !isSymlinkError ? handleToggleExpand : undefined
@@ -252,15 +252,9 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
         >
           {node.is_dir ? (
             isExpanded ? (
-              <ChevronDown
-                size={14}
-                className="text-slate-500 dark:text-slate-400"
-              />
+              <ChevronDown size={14} className="text-muted" />
             ) : (
-              <ChevronRight
-                size={14}
-                className="text-slate-500 dark:text-slate-400"
-              />
+              <ChevronRight size={14} className="text-muted" />
             )
           ) : (
             <span className="w-3.5 block" />
@@ -278,12 +272,9 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
           {isSymlink && (
             <span className="absolute -bottom-0.5 -right-1">
               {isSymlinkError ? (
-                <AlertTriangle
-                  size={8}
-                  className="text-red-700 dark:text-red-400"
-                />
+                <AlertTriangle size={8} className="text-danger" />
               ) : (
-                <Link size={7} className="text-slate-500 dark:text-slate-400" />
+                <Link size={7} className="text-muted" />
               )}
             </span>
           )}
@@ -309,7 +300,9 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
           <span
             className={cn(
               "ml-auto shrink-0 w-1.5 h-1.5 rounded-full",
-              gitStatus === "untracked" ? "bg-green-500" : "bg-amber-500",
+              gitStatus === "untracked"
+                ? "bg-success-solid"
+                : "bg-warning-solid",
             )}
           />
         )}
@@ -334,8 +327,8 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
             className={cn(
               "text-sm",
               isActive && !isSymlinkError
-                ? "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-medium"
-                : cn("bg-slate-100 dark:bg-slate-700", nameColor),
+                ? "bg-accent-wash text-accent-strong font-medium"
+                : cn("bg-surface-subtle", nameColor),
             )}
           >
             {node.name}
@@ -345,14 +338,14 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
       {node.is_dir &&
         isExpanded &&
         (node.children ? (
-          <div className="ml-3 pl-2 border-l border-slate-200 dark:border-slate-700">
+          <div className="ml-3 pl-2 border-l border-default">
             <FileTree nodes={node.children} />
           </div>
         ) : (
-          <div className="ml-3 pl-2 border-l border-slate-200 dark:border-slate-700 py-1.5 px-2">
+          <div className="ml-3 pl-2 border-l border-default py-1.5 px-2">
             <div className="flex items-center space-x-2 animate-pulse">
-              <div className="w-3 h-3 bg-slate-200 rounded" />
-              <div className="h-3 bg-slate-200 rounded w-24" />
+              <div className="w-3 h-3 bg-surface-strong rounded" />
+              <div className="h-3 bg-surface-strong rounded w-24" />
             </div>
           </div>
         ))}

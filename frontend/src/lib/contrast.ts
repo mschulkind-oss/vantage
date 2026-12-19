@@ -412,6 +412,7 @@ export const SEMANTIC_TEXT_PAIRS: readonly SemanticTextPair[] = [
   { ink: "--vantage-text-inverted", surface: "--vantage-surface-inverted" },
   { ink: "--vantage-text-on-accent", surface: "--vantage-accent-solid" },
   { ink: "--vantage-text-on-accent", surface: "--vantage-danger-solid" },
+  { ink: "--vantage-text-primary", surface: "--vantage-surface-backdrop" },
   ...SEMANTIC_HUES.flatMap((hue) =>
     (["ink", "ink-strong"] as const).map((role) => ({
       ink: `--vantage-${hue}-${role}`,

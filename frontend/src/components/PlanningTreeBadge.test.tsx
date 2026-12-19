@@ -289,7 +289,7 @@ describe("file-tree badges (§7)", () => {
     // exactly as on a row with no badge.
     const dot = r.lastElementChild!;
     expect(dot.previousElementSibling).toBe(slot);
-    expect(dot).toHaveClass("ml-auto", "rounded-full", "bg-amber-500");
+    expect(dot).toHaveClass("ml-auto", "rounded-full", "bg-warning-solid");
     expect(row("docs/plain.md").lastElementChild!.className).toBe(
       dot.className,
     );
