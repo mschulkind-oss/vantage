@@ -235,7 +235,7 @@ surface (`slate-100` light, `slate-800` dark).
 | `--vantage-text-secondary` | `text-secondary` | `var(--color-slate-600)` (6.92:1) | `var(--color-slate-300)` (9.83:1) | Secondary metadata, toolbar icons, button hover ink |
 | `--vantage-text-muted` | `text-muted` | `var(--color-slate-500)` (4.35:1) | `var(--color-slate-400)` (5.56:1) | Timestamps, breadcrumbs, captions, placeholders, separators (232 uses) |
 | `--vantage-text-inverted` | `text-inverted` | `var(--color-white)` (17.85:1 on `slate-900`) | `var(--color-slate-900)` (16.28:1 on `slate-100`) | Ink on `--vantage-surface-inverted` tooltips |
-| `--vantage-text-on-accent` | `text-on-accent` | `#ffffff` (5.25:1 on `blue-600`) | `#ffffff` (3.76:1 on `blue-500`) | Ink on `-solid` accent/danger buttons; decoupled from `--color-white` (in light mode, shifts button ink on the four `--color-white`-tinting built-in themes from their tinted base to `#ffffff`, raising contrast; dark mode is already `#ffffff`) |
+| `--vantage-text-on-accent` | `text-on-accent` | `#ffffff` (5.25:1 on `blue-600`) | `#ffffff` (5.25:1 on `blue-600`) | Ink on `-solid` accent/danger buttons; decoupled from `--color-white` (in light mode, shifts button ink on the four `--color-white`-tinting built-in themes from their tinted base to `#ffffff`, raising contrast; dark mode is already `#ffffff`) |
 
 ### 3.3 Neutral borders, dividers, and focus (4 tokens)
 
@@ -266,12 +266,37 @@ Solid fill tokens (6 tokens):
 
 | CSS variable | Utility | Light default | Dark default | Role |
 | :--- | :--- | :--- | :--- | :--- |
-| `--vantage-accent-solid` | `bg-accent-solid` | `var(--color-blue-600)` | `var(--color-blue-500)` | Primary action buttons, unread/active dots (`PlanningPage.tsx`) |
-| `--vantage-accent-solid-hover` | `bg-accent-solid-hover` | `var(--color-blue-700)` | `var(--color-blue-600)` | Primary action button hover |
+| `--vantage-accent-solid` | `bg-accent-solid` | `var(--color-blue-600)` | `var(--color-blue-600)` | Primary action buttons, unread/active dots (`PlanningPage.tsx`, `WorkPage.tsx`, `ReviewPanel.tsx`) |
+| `--vantage-accent-solid-hover` | `bg-accent-solid-hover` | `var(--color-blue-700)` | `var(--color-blue-700)` | Primary action button hover |
 | `--vantage-danger-solid` | `bg-danger-solid` | `var(--color-red-600)` | `var(--color-red-600)` | Destructive action buttons, connection-error banner (`ConnectionBanner.tsx:30`, 4.77:1 with `text-on-accent`) |
 | `--vantage-danger-solid-hover` | `bg-danger-solid-hover` | `var(--color-red-700)` | `var(--color-red-700)` | Destructive action button hover |
 | `--vantage-warning-solid` | `bg-warning-solid` | `var(--color-amber-500)` | `var(--color-amber-500)` | Modified-file status dots (`FileTree.tsx`) |
 | `--vantage-success-solid` | `bg-success-solid` | `var(--color-green-500)` | `var(--color-green-500)` | Added-file status dots (`FileTree.tsx`) |
+
+**Why dark `--vantage-accent-solid` defaults to `blue-600` (and why `lila.css`
+overrides it in PR 0):** Four of the six built-in dark palettes place bright
+accent ink at `--color-blue-500` (`catppuccin.css` 2.91:1, `gruvbox.css` 2.69:1,
+`lila.css` 2.03:1, `nord.css` 2.69:1 against `#ffffff`), failing the `3:1` floor
+(`CONTRAST_FLOOR`). Defaulting dark `--vantage-accent-solid` to
+`var(--color-blue-600)` and hover to `var(--color-blue-700)` mirrors
+`--vantage-danger-solid` (`red-600` / `red-700` in both modes), matches the four
+existing `bg-blue-600 text-white` sites (`WorkPage.tsx:1131, 1178`,
+`ReviewPanel.tsx:399, 634`) with zero Slate shift, snaps `PlanningPage.tsx:956,
+4222`'s `dark:bg-blue-500` buttons by one step in dark mode only (within
+[§4.1](#41-hard-invariants-hold-under-every-pr) Invariant 2 while raising Slate
+contrast from `3.76:1` to `5.25:1`), and clears `3:1` out of the box on Slate
+(`5.25:1`) plus five of the six built-in themes (`catppuccin` `4.63:1`,
+`gruvbox` `4.23:1`, `nord` `4.03:1`, `solarized` `3.68:1`, `tokyo-night`
+`6.68:1`). Only [`lila.css`](../../frontend/src/themes/lila.css) still misses
+`3:1` at dark `blue-600` (`#b48ae8`, `2.71:1`) because its dark mauve ramp
+repeats `#cba6f7` at both `400` and `500`, placing its first `3:1`-clearing fill
+at `blue-700` (`#9a72cf`, `3.70:1`, with `blue-800` `#4a3a63` at `10.11:1`).
+Under [OQ-ST2](#decision-ledger) (A), PR 0 sets `--vantage-accent-solid` and
+`--vantage-accent-solid-hover` directly in `lila.css` on both `:root`
+(`var(--color-blue-600)` / `var(--color-blue-700)`) and `:root.dark`
+(`var(--color-blue-700)` / `var(--color-blue-800)`), keeping `colorThemeCss.test.ts`'s
+light/dark key-parity invariant intact with zero visual change to unmigrated
+components.
 
 Total vocabulary: **9 surfaces + 6 text + 4 border/focus + 25 core hue + 6 solid
 hue = 50 tokens**.
@@ -536,6 +561,7 @@ same-step minor-family normalizations second, opacity normalizations last).
 | `bg-black/40` (3), `bg-black/60` (1) | `bg-surface-scrim` (`black/50`) | ±10 pp backdrop opacity on `black` |
 | `bg-<f>-50 / dark:bg-<f>-900/20` (8), `950/30` (2), `950/40` (3) | `bg-<h>-wash` (`50 / 900/30`) | Light exact; dark ≤1 step and ≤10 pp opacity |
 | `bg-<f>-50 / dark:bg-<f>-950/50` (8), `950/60` (5) | `bg-<h>-wash` (`50 / 900/30`) | Light exact; dark 1 step (`950→900`) and -20 to -30 pp opacity (**explicit exception in [OQ-ST1](#OQ-ST1)**) |
+| `bg-blue-600 / dark:bg-blue-500` (2, `PlanningPage.tsx:956, 4222`) | `bg-accent-solid` (`600 / 600`) | Light exact; dark +1 step darker (raises Slate contrast `3.76:1 → 5.25:1` and clears `3:1` on 5 of 6 built-in dark ramps; `lila.css` clears `3:1` via its `:root.dark` override to `blue-700`, `3.70:1`) |
 | `bg-blue-100 / dark:bg-blue-900/40` (resting/hover) | `bg-accent-wash-hover` (`100 / 900/45`) | Light exact; dark +5 pp opacity |
 
 ### 4.3 Degenerate and edge-case behaviors
@@ -696,7 +722,7 @@ consumers (`2,359 + 32 + 86 = 2,477`).
 
 | PR | Area & scope (files) | Utilities | Depends on | Done condition |
 | :--- | :--- | ---: | :--- | :--- |
-| **PR 0** | **Foundation (0 JSX files):** add 50 `--vantage-*` defaults (`@layer theme`) and property-scoped `@theme inline` bindings in `frontend/src/index.css`; add `SEMANTIC_TOKENS`, `SEMANTIC_SURFACE`, `SEMANTIC_TEXT_PAIRS` (45 role pairs), and the dual-scanner bridge to `contrast.ts`, `textContrast.test.ts`, `colorThemeCss.test.ts`, and `color_theme_contrast.spec.ts` | 0 | Rulings on [OQ-ST1](#OQ-ST1), [OQ-ST2](#OQ-ST2) | Zero visual change; all 50 `--vantage-*` tokens resolve to valid colors in both modes, and all 45 role pairs in `SEMANTIC_TEXT_PAIRS` (with translucent `-wash` surfaces composited over `--vantage-surface-chrome` and `--vantage-surface`) clear 3:1 across Slate + 6 built-in themes in Playwright; unit + CSS tests pass |
+| **PR 0** | **Foundation (0 JSX files):** add 50 `--vantage-*` defaults (`@layer theme`) and property-scoped `@theme inline` bindings in `frontend/src/index.css`; add the `--vantage-accent-solid` / `--vantage-accent-solid-hover` semantic overrides to `frontend/src/themes/lila.css` (`:root` and `:root.dark` under [OQ-ST2](#decision-ledger) = A); add `SEMANTIC_TOKENS`, `SEMANTIC_SURFACE`, `SEMANTIC_TEXT_PAIRS` (45 role pairs), and the dual-scanner bridge to `contrast.ts`, `textContrast.test.ts`, `colorThemeCss.test.ts`, `utils.test.ts` (`cn()` merge checks), and `color_theme_contrast.spec.ts` | 0 | Rulings on [OQ-ST1](#OQ-ST1), [OQ-ST2](#OQ-ST2) | Zero visual change; all 50 `--vantage-*` tokens resolve to valid colors in both modes, and all 45 role pairs in `SEMANTIC_TEXT_PAIRS` (with translucent `-wash` surfaces composited over `--vantage-surface-chrome` and `--vantage-surface`) clear 3:1 across Slate + 6 built-in themes in Playwright; unit + CSS tests pass |
 | **PR 1** | **Shell & global chrome (5):** `AppShell.tsx`, `TooltipLayer.tsx`, `ConnectionBanner.tsx`, `DegradedBanner.tsx`, `HeaderOverflow.tsx` | 134 | PR 0 | Sidebar, header, canvas, tooltips, and banners use semantic classes; before/after Slate screenshots reviewed |
 | **PR 2** | **Modals, pickers & settings (9):** `SettingsDropdown.tsx`, `RoadmapPicker.tsx`, `RecentsModal.tsx`, `FilePicker.tsx`, `KeyboardShortcuts.tsx`, `ProjectPicker.tsx`, `StyleGuideModal.tsx`, `Modal.tsx`, `AnchoredMenu.tsx` | 404 | PR 0 | All dialogs, menus, and pickers use semantic classes (normalizes `Modal.tsx:67`'s stray `gray-100`); `SettingsDropdown.test.tsx` and contrast guards pass |
 | **PR 3** | **Viewer, directory & outline chrome (11):** `ViewerPage.tsx`, `DirectoryViewer.tsx`, `MarkdownViewer.tsx` (app wrapper), `StarredSection.tsx`, `ReferencedBy.tsx`, `CollapsedFolders.tsx`, `TableOfContents.tsx`, `StarButton.tsx`, `RecentFilePopover.tsx`, `RemoveBookmarkButton.tsx`, `CopyRequestButton.tsx` | 351 | PR 0 | Document viewer chrome, directory listings, and TOC use semantic classes; `prose-*` utilities remain untouched |
@@ -704,7 +730,7 @@ consumers (`2,359 + 32 + 86 = 2,477`).
 | **PR 5** | **Review UI components, JSX only (7):** `ReviewPanel.tsx`, `ReviewControls.tsx`, `ReviewCommentPopover.tsx`, `UnsavedComments.tsx`, `EnterReviewDialog.tsx`, `CommentSessionViews.tsx`, `CommentsDriftedIndicator.tsx` | 236 | PR 0 | Review JSX uses semantic classes (`bg-review-wash`, `text-review`, etc.); `index.css` review CSS rules (already on `--color-*` ramps as of `4d93f05f`) stay unchanged |
 | **PR 6** | **Planning components & pages (13):** `PlanningPage.tsx`, `PlanningQuestionCard.tsx`, `PlanningFilterLine.tsx`, `PlanningNeedsYou.tsx`, `PlanningGroups.tsx`, `PlanningLifecycleBanner.tsx`, `PlanningCopyPanel.tsx`, `PlanningOutline.tsx`, `PlanningPendingAnswers.tsx`, `PlanningUnresolved.tsx`, `PlanningMotionPage.tsx`, `PlanningViewsHeader.tsx`, `PlanningUpdates.tsx` | 551 | PR 0 | Entire planning UI uses semantic classes (optionally split into two PRs: cards/controls vs. `PlanningPage.tsx` if diff exceeds comfort); `PlanningLifecycleBanner.tsx` normalizes `emerald`/`violet` onto `border-success-strong`/`border-review-strong` |
 | **PR 7** | **Work, recents & scan pages (3):** `WorkPage.tsx`, `RecentsPage.tsx`, `ScanAnalysisPage.tsx` | 455 | PR 0 | Remaining app pages migrated; `frontend/src/pages/` has zero raw neutral `slate-*` utilities outside allowlisted outliers |
-| **PR 8** | **Cleanup, `vantage-md` minor-family fix & enforcement (1 `vantage-md` file):** normalize `MermaidDiagram.tsx`'s 32 `gray`/`yellow` utilities to same-step `slate`/`amber` (86 other `vantage-md` utilities stay untouched); prune empty legacy `TEXT_PAIRS` entries; add a test guard disallowing new raw `slate-*`/`gray-*` utilities in `frontend/src/`; if [OQ-ST2](#OQ-ST2) = A, update `lila.css` + the four `--color-white` built-ins and document semantic overrides in [`themes.md`](../../userguide/guides/themes.md) | 32 (+86 untouched) | PR 1–7 | Zero unallowlisted raw neutral utilities left in `frontend/src/`; regression guard prevents new pairing drift; docs updated |
+| **PR 8** | **Cleanup, `vantage-md` minor-family fix & enforcement (1 `vantage-md` file):** normalize `MermaidDiagram.tsx`'s 32 `gray`/`yellow` utilities to same-step `slate`/`amber` (86 other `vantage-md` utilities stay untouched); prune empty legacy `TEXT_PAIRS` entries; add a test guard disallowing new raw `slate-*`/`gray-*` utilities in `frontend/src/`; if [OQ-ST2](#OQ-ST2) = A, update `lila.css`'s remaining semantic overrides (such as recessed chrome) + the four `--color-white` built-ins and document semantic overrides in [`themes.md`](../../userguide/guides/themes.md) | 32 (+86 untouched) | PR 1–7 | Zero unallowlisted raw neutral utilities left in `frontend/src/`; regression guard prevents new pairing drift; docs updated |
 
 PRs 1 through 7 are mutually independent once PR 0 lands (they touch disjoint
 files and only share `contrast.ts`'s shrinking legacy `TEXT_PAIRS` list, which
@@ -792,7 +818,7 @@ live in [`color-themes.md` §Why it's this way](../reference/color-themes.md#why
 | :--- | :--- | :--- | :--- | :--- |
 | D1 | **Designer proposal:** Use `--vantage-*` CSS custom properties in `@layer theme` bound exclusively via Tailwind v4 `@theme inline` property-scoped namespaces (`--background-color-*`, `--text-color-*`, `--border-color-*`, `--ring-color-*`, `--outline-color-*`) | 2026-12-18 | [§3.5](#35-tailwind-v4-wiring-and-layering) | — |
 | D2 | **Designer proposal:** Decouple `--vantage-surface` (canvas) from `--vantage-surface-chrome` (sidebar/bars/menus) and `--vantage-text-on-accent` (`#ffffff`) from `--color-white` | 2026-12-18 | [§2.3](#23-structural-role-collisions-hurting-built-in-themes-today), [§3.1](#31-neutral-surfaces-9-tokens), [§3.2](#32-neutral-text-6-tokens) | — |
-| D3 | **Designer proposal:** Floor light `--vantage-warning-ink` at `amber-700` (4.59:1) and `--vantage-success-ink` at `green-700` (4.51:1), default dark `--vantage-accent-ink-strong` to `blue-400` (matching 27 existing sites), and reuse `--vantage-<h>-ink` for `border-<h>-strong`/`ring-<h>-strong` | 2026-12-18 | [§3.4](#34-semantic-hues-31-tokens-across-5-hues) | — |
+| D3 | **Designer proposal (revised 2026-12-19, overturnable by owner):** Floor light `--vantage-warning-ink` at `amber-700` (4.59:1) and `--vantage-success-ink` at `green-700` (4.51:1), default dark `--vantage-accent-ink-strong` to `blue-400` (matching 27 existing sites), reuse `--vantage-<h>-ink` for `border-<h>-strong`/`ring-<h>-strong`, and default dark `--vantage-accent-solid` / `--vantage-accent-solid-hover` to `blue-600` / `blue-700` (clearing 3:1 with `#ffffff` across Slate and 5 of 6 built-in themes; `lila.css` overrides to `blue-700` / `blue-800` in `:root.dark` and `blue-600` / `blue-700` in `:root` under [OQ-ST2](#decision-ledger) = A) | 2026-12-19 | [§3.2](#32-neutral-text-6-tokens), [§3.4](#34-semantic-hues-31-tokens-across-5-hues), [§4.2](#42-canonical-collapse-map-for-the-drifting-tail), [§6](#6-pr-by-pr-migration-sequence) | — |
 | D4 | **Designer proposal:** Exclude `packages/vantage-md/src/` from host `@theme inline` utilities to keep npm consumers self-contained; normalize its 32 `gray`/`yellow` utilities onto same-step `slate`/`amber` | 2026-12-18 | [§5.3](#53-the-packagesvantage-md-package-boundary) | — |
 | D5 | **Designer proposal:** Land a dual-scanner contrast bridge in PR 0 (all 50 tokens resolving + 45 named foreground/background role pairs in `SEMANTIC_TEXT_PAIRS` with composited wash backdrops) before migrating any component, followed by 7 area PRs covering all 51 `frontend/src/` files and 1 cleanup/guard PR | 2026-12-18 | [§5.2](#52-the-dual-scanner-bridge-during-migration), [§6](#6-pr-by-pr-migration-sequence) | — |
 | OQ-ST1 | **Owner ruling (Option A — bounded collapse with before/after visual review):** Collapse to the semantic roles we actually need (50 tokens) and no more; judge whether any Slate look shift matters by showing before/after comparisons in both light and dark modes during migration and iterating where needed. | 2026-12-18 | [§4](#4-bounding-built-in-look-shifts), [§6](#6-pr-by-pr-migration-sequence) | — |
