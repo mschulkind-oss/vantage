@@ -39,7 +39,7 @@
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.3",
     "prettier": "^3.8.1",
-    "typescript": "~6.0.3",
+    "typescript": "~7.1.2",
     "vitest": "^5.0.0"
   }
 }

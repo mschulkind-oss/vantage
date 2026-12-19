@@ -37,12 +37,15 @@ const COMPILERS = [
 
 let failed = false;
 for (const [pkg, why] of COMPILERS) {
-  const version = require(`${pkg}/package.json`).version;
+  const pkgJsonPath = require.resolve(`${pkg}/package.json`);
+  const pkgJson = require(pkgJsonPath);
+  const version = pkgJson.version;
+  const tscBin = path.resolve(path.dirname(pkgJsonPath), pkgJson.bin.tsc);
   console.log(`\n--- consumer types under TypeScript ${version} (${why}) ---`);
   try {
     execFileSync(
       process.execPath,
-      [require.resolve(`${pkg}/bin/tsc`), "-p", "typetest/tsconfig.json"],
+      [tscBin, "-p", "typetest/tsconfig.json"],
       { cwd: packageRoot, stdio: "inherit" },
     );
     console.log(`✓ ${version}`);

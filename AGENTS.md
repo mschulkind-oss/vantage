@@ -99,15 +99,14 @@ Never kill it; run test instances on other ports.
 - **A green local gate can still be a CI red.** `check-ci` starts by asserting
   the workspace `node_modules` matches the manifests, because CI installs with
   `npm ci` and therefore answers a different question than a stale local
-  install. A stale eslint plugin once hid three live suppressions, so
-  deleting them as dead broke CI (`caba056`, fixed in `5226587`). Lint runs at
-  `--max-warnings 0`, so a stale suppression is an error, not a note.
+  install. Lint runs with `--deny-warnings --report-unused-disable-directives`,
+  so a stale suppression is an error, not a note.
 - **`tsc --noEmit` in `frontend/` checks nothing.** [`frontend/tsconfig.json`](frontend/tsconfig.json) is
   solution-style (`files: []` plus project references), so it checked **zero
   files** until the gate moved to `tsc --build`, which walks the references and
   covers `frontend/src` and `packages/vantage-md/src` both. Keep it `--build`;
   reverting to `--noEmit` looks identical and silently checks nothing.
-- **Every package is on one TypeScript (`~6.0.3`), and the old-compiler
+- **Every package is on one TypeScript (`~7.1.2`), and the old-compiler
   guarantee is a real check instead of an accident.** Until 2026-09-01
   `frontend` pinned 5.9 while `vantage-md` pinned 6.0, and because
   [`frontend/tsconfig.json`](frontend/tsconfig.json) references this package its sources were compiled by

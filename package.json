@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "oxlint": "^1.98.0",
-    "typescript": "~6.0.3"
+    "typescript": "~7.1.2"
   },
   "overrides": {
     "katex": "^0.18.7",
