@@ -71,14 +71,14 @@ export const RecentsPage: React.FC = () => {
   const backLink = isMultiRepo && currentRepo ? `/${currentRepo}` : "/";
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen bg-surface-backdrop text-primary">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm">
+      <div className="bg-surface-chrome border-b border-default shadow-sm">
         <div className="max-w-4xl mx-auto px-6 py-4">
           <div className="flex items-center space-x-3">
             <AppLink
               to={backLink}
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 no-underline"
+              className="p-2 rounded-lg hover:bg-surface-hover transition-colors text-muted hover:text-body no-underline"
               title="Back"
             >
               <ArrowLeft size={20} />
@@ -87,13 +87,11 @@ export const RecentsPage: React.FC = () => {
               <Clock size={18} className="text-white" />
             </div>
             <div>
-              <h1 className="font-semibold text-lg text-slate-900 dark:text-slate-100">
+              <h1 className="font-semibold text-lg text-primary">
                 Recently Changed
               </h1>
               {isMultiRepo && currentRepo && (
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {currentRepo}
-                </p>
+                <p className="text-xs text-muted mt-0.5">{currentRepo}</p>
               )}
             </div>
           </div>
@@ -104,19 +102,19 @@ export const RecentsPage: React.FC = () => {
       <div className="max-w-4xl mx-auto px-6 py-8 relative">
         {/* Subtle loading bar for refreshes when data already exists */}
         {isRecentLoading && recentFiles.length > 0 && (
-          <div className="absolute top-0 left-6 right-6 h-0.5 bg-slate-100 dark:bg-slate-700 overflow-hidden rounded-full">
+          <div className="absolute top-0 left-6 right-6 h-0.5 bg-surface-subtle overflow-hidden rounded-full">
             <div className="h-full bg-blue-500 animate-pulse w-full" />
           </div>
         )}
 
         {/* Error banner with retry */}
         {recentFilesError && !isRecentLoading && (
-          <div className="mb-6 flex items-center gap-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
+          <div className="mb-6 flex items-center gap-2 rounded-lg bg-warning-wash border border-warning px-4 py-3 text-sm text-warning">
             <AlertCircle size={16} className="shrink-0" />
             <span className="flex-1">Failed to load recent files.</span>
             <button
               onClick={() => fetchRecentFiles()}
-              className="flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+              className="flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium hover:bg-warning-wash-hover transition-colors"
             >
               <RefreshCw size={12} />
               Retry
@@ -126,15 +124,12 @@ export const RecentsPage: React.FC = () => {
 
         {isRecentLoading && recentFiles.length === 0 ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2
-              size={32}
-              className="animate-spin text-blue-600 dark:text-blue-400"
-            />
+            <Loader2 size={32} className="animate-spin text-accent" />
           </div>
         ) : recentFiles.length === 0 && !recentFilesError ? (
-          <div className="text-center py-20 text-slate-500 dark:text-slate-400">
+          <div className="text-center py-20 text-muted">
             <File size={48} className="mx-auto mb-4" />
-            <p className="text-lg font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-lg font-medium text-muted">
               No recent files found
             </p>
             <p className="text-sm mt-1">
@@ -153,47 +148,39 @@ export const RecentsPage: React.FC = () => {
                   key={file.path}
                   to={buildPath(file.path)}
                   className={cn(
-                    "flex items-center gap-4 p-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-all no-underline",
-                    "hover:border-blue-200 dark:hover:border-blue-700 hover:shadow-md hover:bg-blue-50/30 dark:hover:bg-blue-900/20",
+                    "flex items-center gap-4 p-4 bg-surface-chrome border border-default rounded-xl transition-all no-underline",
+                    "hover:border-accent hover:shadow-md hover:bg-blue-50/30 dark:hover:bg-blue-900/20",
                   )}
                 >
                   {/* File icon */}
                   <div
                     className={cn(
                       "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
-                      file.untracked
-                        ? "bg-amber-50 dark:bg-amber-900/30"
-                        : "bg-slate-100 dark:bg-slate-700",
+                      file.untracked ? "bg-warning-wash" : "bg-surface-subtle",
                     )}
                   >
                     {file.untracked ? (
-                      <FileQuestion
-                        size={20}
-                        className="text-amber-700 dark:text-amber-400"
-                      />
+                      <FileQuestion size={20} className="text-warning" />
                     ) : (
-                      <File
-                        size={20}
-                        className="text-slate-500 dark:text-slate-400"
-                      />
+                      <File size={20} className="text-muted" />
                     )}
                   </div>
 
                   {/* File info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                      <span className="font-medium text-primary truncate">
                         {fileName}
                       </span>
                       {parentDir && (
-                        <span className="text-xs text-slate-500 dark:text-slate-400 truncate hidden sm:inline">
+                        <span className="text-xs text-muted truncate hidden sm:inline">
                           {parentDir}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center gap-4 text-xs text-muted">
                       {file.untracked ? (
-                        <span className="text-amber-700 dark:text-amber-400 font-medium">
+                        <span className="text-warning font-medium">
                           Untracked
                         </span>
                       ) : (
@@ -217,14 +204,14 @@ export const RecentsPage: React.FC = () => {
 
                   {/* Date & SHA */}
                   <div className="text-right shrink-0">
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
+                    <div className="flex items-center gap-1.5 text-xs text-muted mb-1">
                       <Clock size={12} />
                       <span title={format(new Date(file.date), "PPpp")}>
                         <RelativeTime date={file.date} />
                       </span>
                     </div>
                     {file.hexsha && (
-                      <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 px-1.5 py-0.5 rounded border border-slate-100 dark:border-slate-600">
+                      <span className="font-mono text-[10px] text-muted bg-surface-backdrop px-1.5 py-0.5 rounded border border-subtle">
                         {file.hexsha.slice(0, 8)}
                       </span>
                     )}

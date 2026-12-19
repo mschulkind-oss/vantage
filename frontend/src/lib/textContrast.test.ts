@@ -448,9 +448,11 @@ describe("text against the surface it sits on", () => {
 
   it("reads the sources it claims to, so an empty pass is not a green one", () => {
     const usages = textUsages();
-    expect(usages.filter((u) => u.mode === "light").length).toBeGreaterThan(20);
-    expect(usages.filter((u) => u.mode === "dark").length).toBeGreaterThan(20);
-    expect(new Set(usages.map((u) => u.file)).size).toBeGreaterThan(5);
+    // PR 7 moves the three largest legacy-text pages onto semantic inks, so the
+    // floors track what is left; the file floor still proves the scan is real.
+    expect(usages.filter((u) => u.mode === "light").length).toBeGreaterThan(3);
+    expect(usages.filter((u) => u.mode === "dark").length).toBeGreaterThan(0);
+    expect(new Set(usages.map((u) => u.file)).size).toBeGreaterThan(3);
     // And past the gray ramp, which is all this guard covered until the themes
     // arrived: the accent pair below was a live 1.27:1 under one of them.
     expect(

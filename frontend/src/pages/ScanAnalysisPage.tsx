@@ -211,7 +211,7 @@ export const ScanAnalysisPage: React.FC = () => {
       tabIndex={-1}
       data-content-scroll
       data-testid="scan-analysis-content"
-      className="min-h-0 min-w-0 w-full flex-1 overflow-y-auto bg-slate-50 text-slate-900 focus:outline-none dark:bg-slate-900 dark:text-slate-100"
+      className="min-h-0 min-w-0 w-full flex-1 overflow-y-auto bg-surface-backdrop text-primary focus:outline-none"
     >
       <main
         style={{ paddingBottom: shell.bannerSpace }}
@@ -219,18 +219,16 @@ export const ScanAnalysisPage: React.FC = () => {
       >
         <AppLink
           to={backPath}
-          className="inline-flex items-center gap-2 text-sm text-blue-700 hover:underline dark:text-blue-400"
+          className="inline-flex items-center gap-2 text-sm text-accent-strong hover:underline"
         >
           <ArrowLeft size={16} aria-hidden /> Back to project
         </AppLink>
         <header>
           <h1 className="text-2xl font-semibold">Recent-file scan analysis</h1>
           {routeRepo !== null && (
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Project: {routeRepo}
-            </p>
+            <p className="mt-1 text-sm text-secondary">Project: {routeRepo}</p>
           )}
-          <p className="mt-3 max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+          <p className="mt-3 max-w-3xl text-sm text-secondary">
             This page first reads the recorded command and settings only. A
             diagnostic is an optional, bounded filesystem probe; its directory
             timings approximate enumeration work and do not explain or reproduce
@@ -274,7 +272,7 @@ export const ScanAnalysisPage: React.FC = () => {
         {!staticMode && routeIsValid && current?.status === "error" && (
           <div
             role="alert"
-            className="rounded border border-red-300 bg-slate-50 p-4 text-sm text-[color:var(--vantage-tone-caution-ink)] dark:bg-slate-800"
+            className="rounded border border-red-300 bg-surface-backdrop p-4 text-sm text-[color:var(--vantage-tone-caution-ink)]"
           >
             <p className="flex items-center gap-2 break-words [overflow-wrap:anywhere]">
               <AlertCircle size={16} aria-hidden />
@@ -303,7 +301,7 @@ export const ScanAnalysisPage: React.FC = () => {
         {routeIsValid && evidence && (
           <section
             aria-labelledby="recorded-evidence"
-            className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800"
+            className="rounded-lg border border-default bg-surface-chrome p-5"
           >
             <h2 id="recorded-evidence" className="font-semibold">
               Recorded recent-file scan evidence
@@ -391,7 +389,7 @@ export const ScanAnalysisPage: React.FC = () => {
         )}
 
         {routeIsValid && response !== null && evidence === null && (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-muted">
             No past scan evidence is available; original command, timing and
             settings are unknown.
           </p>
@@ -408,12 +406,12 @@ export const ScanAnalysisPage: React.FC = () => {
           (current?.status !== "error" || response !== null) && (
             <section
               aria-labelledby="diagnostic-controls"
-              className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800"
+              className="rounded-lg border border-default bg-surface-chrome p-5"
             >
               <h2 id="diagnostic-controls" className="font-semibold">
                 Bounded diagnostic
               </h2>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              <p className="mt-2 text-sm text-secondary">
                 The filesystem sample includes gitignored entries. Vantage
                 ignore files (when enabled), configured excluded directories,
                 maximum walk depth, and repository boundaries still apply. Each
@@ -422,7 +420,7 @@ export const ScanAnalysisPage: React.FC = () => {
                 elapsed time includes other bounded work, so it need not equal
                 the sum of the ranked rows.
               </p>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              <p className="mt-2 text-sm text-secondary">
                 The comparison excludes gitignored content and counts Markdown
                 pathspec matches, not filesystem entries. This ranking is an
                 approximation of enumeration work, not attribution of the
@@ -430,7 +428,7 @@ export const ScanAnalysisPage: React.FC = () => {
                 Recommendations are examples supported by observed paths; no
                 ignore file is changed.
               </p>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              <p className="mt-2 text-sm text-secondary">
                 This probe can run for up to 5 seconds and visit at most 10,000
                 filesystem entries or 1,024 directories, whichever bound is hit
                 first. The gitignored-excluding comparison can use up to 2
@@ -439,7 +437,7 @@ export const ScanAnalysisPage: React.FC = () => {
               </p>
               <p
                 data-testid="scan-analysis-snapshot-limits"
-                className="mt-2 text-sm text-slate-600 dark:text-slate-300"
+                className="mt-2 text-sm text-secondary"
               >
                 The diagnostic ignore-file snapshot is bounded to 1 MiB of
                 combined file bytes, 4,096 lines combined, and 4 KiB per line.
@@ -448,7 +446,7 @@ export const ScanAnalysisPage: React.FC = () => {
                 to return.
               </p>
               {!diagnostic && (
-                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                <p className="mt-3 text-sm text-secondary">
                   No diagnostic has run. Start one when you are ready to spend
                   the bounded scan cost.
                 </p>
@@ -511,7 +509,7 @@ function IgnoreRuleSuggestion({
     return (
       <p
         data-testid="scan-analysis-ignore-suggestion"
-        className="mt-1 text-xs text-slate-600 dark:text-slate-300"
+        className="mt-1 text-xs text-secondary"
       >
         No <code>.vantageignore</code> rule is offered because recorded{" "}
         <code>use_ignore_files</code> is off. Enable that setting or configure
@@ -523,7 +521,7 @@ function IgnoreRuleSuggestion({
     return (
       <p
         data-testid="scan-analysis-ignore-suggestion"
-        className="mt-1 text-xs text-slate-600 dark:text-slate-300"
+        className="mt-1 text-xs text-secondary"
       >
         No copyable rule is offered because the recorded{" "}
         <code>use_ignore_files</code> setting is unknown. Check the live
@@ -553,14 +551,14 @@ function IgnoreRuleSuggestion({
     <>
       <p
         data-testid="scan-analysis-ignore-suggestion"
-        className="mt-1 text-xs text-slate-600 dark:text-slate-300"
+        className="mt-1 text-xs text-secondary"
       >
         Suggested repository-root <code>.vantageignore</code> rule (not
         applied): <code>{rule}</code>
       </p>
       <p
         data-testid="scan-analysis-ignore-impact"
-        className="mt-1 text-xs text-slate-600 dark:text-slate-300"
+        className="mt-1 text-xs text-secondary"
       >
         Examples are not exhaustive. This rule can also hide tracked or
         Gitignored documents in this directory that are not listed above.
@@ -587,7 +585,7 @@ function DiagnosticResults({
         ? `Partial comparison: ${elapsed(comparison.elapsedMs)} · ${comparison.entries.toLocaleString()} Markdown pathspec matches`
         : "Unknown — comparison could not be completed. Run the diagnostic again to retry it.";
   return (
-    <div className="mt-6 space-y-5 border-t border-slate-200 pt-5 dark:border-slate-700">
+    <div className="mt-6 space-y-5 border-t border-default pt-5">
       <div>
         <h3 className="font-semibold">Diagnostic results</h3>
         <p className="mt-1 break-words [overflow-wrap:anywhere] text-sm">
@@ -611,7 +609,7 @@ function DiagnosticResults({
           Slowest enumerated directories (approximate)
         </h4>
         {directories.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-muted">
             No directory timing is available. Run the diagnostic again to retry
             the bounded probe.
           </p>
@@ -620,7 +618,7 @@ function DiagnosticResults({
             {directories.map((directory) => (
               <li
                 key={directory.path}
-                className="rounded border border-slate-200 p-3 text-sm dark:border-slate-700"
+                className="rounded border border-default p-3 text-sm"
               >
                 <div className="flex flex-wrap justify-between gap-2">
                   <code className="break-all">{directory.path}</code>
@@ -632,7 +630,7 @@ function DiagnosticResults({
                 {directory.examples.length > 0 && (
                   <p
                     data-testid="scan-analysis-directory-examples"
-                    className="mt-1 break-all text-xs text-slate-500 dark:text-slate-400"
+                    className="mt-1 break-all text-xs text-muted"
                   >
                     Examples: {directory.examples.join(", ")}
                   </p>
@@ -648,7 +646,7 @@ function DiagnosticResults({
           {comparisonSummary}
         </p>
         {diagnostic.comparison.reason && (
-          <p className="break-words [overflow-wrap:anywhere] text-sm text-slate-500 dark:text-slate-400">
+          <p className="break-words [overflow-wrap:anywhere] text-sm text-muted">
             {diagnostic.comparison.reason}
           </p>
         )}
@@ -656,7 +654,7 @@ function DiagnosticResults({
       <div>
         <h4 className="font-medium">Evidence-backed exclusion ideas</h4>
         {diagnostic.recommendations.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-muted">
             No exclusion suggestions are supported by this result. Run the
             diagnostic again if it was partial; otherwise, keep the current
             settings.
@@ -666,7 +664,7 @@ function DiagnosticResults({
             {diagnostic.recommendations.map((recommendation) => (
               <li
                 key={recommendation.path}
-                className="rounded border border-slate-200 p-3 text-sm dark:border-slate-700"
+                className="rounded border border-default p-3 text-sm"
               >
                 <code className="break-all">{recommendation.path}</code>
                 <p className="mt-1 break-words [overflow-wrap:anywhere]">
@@ -679,7 +677,7 @@ function DiagnosticResults({
                 {recommendation.examples.length > 0 && (
                   <p
                     data-testid="scan-analysis-affected-paths"
-                    className="mt-1 break-all text-xs text-slate-500 dark:text-slate-400"
+                    className="mt-1 break-all text-xs text-muted"
                   >
                     Affected untracked, non-gitignored Markdown paths observed:{" "}
                     {recommendation.examples.join(", ")}

@@ -93,36 +93,11 @@ export const SURFACE: Record<ContrastMode, ColorToken> = {
 export const TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
   light: [
     ["amber-700", "amber-50"],
-    ["amber-700", "slate-100"],
-    ["blue-600", "slate-100"],
-    ["blue-700", "blue-50"],
-    ["blue-700", "slate-100"],
     ["blue-900", "blue-50"],
     ["blue-900", "slate-100"],
-    ["green-600", "green-50"],
-    ["green-700", "slate-100"],
-    ["purple-600", "purple-50"],
-    ["slate-500", "slate-100"],
-    ["slate-500", "slate-50"],
-    ["slate-500", "white"],
-    ["slate-600", "slate-100"],
-    ["slate-700", "white"],
     ["slate-900", "slate-100"],
-    ["slate-900", "slate-50"],
   ],
-  dark: [
-    ["amber-400", "slate-800"],
-    ["blue-100", "slate-800"],
-    ["blue-400", "slate-800"],
-    ["green-400", "slate-800"],
-    ["slate-100", "slate-800"],
-    ["slate-100", "slate-900"],
-    ["slate-200", "slate-800"],
-    ["slate-300", "slate-700"],
-    ["slate-300", "slate-800"],
-    ["slate-400", "slate-700"],
-    ["slate-400", "slate-800"],
-  ],
+  dark: [["blue-100", "slate-800"]],
 };
 
 /**

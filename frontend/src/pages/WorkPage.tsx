@@ -72,17 +72,17 @@ const STAGE_ROLE_LABELS: Record<StageRole, string> = {
 const stageBadgeClass = (role: StageRole | null | undefined): string => {
   switch (role) {
     case "open":
-      return "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/25";
+      return "bg-warning-wash text-warning-strong ring-1 ring-inset ring-warning-strong/20 dark:ring-warning-strong/25";
     case "ready":
-      return "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-950/50 dark:text-blue-300 dark:ring-blue-400/25";
+      return "bg-accent-wash text-accent-strong ring-1 ring-inset ring-accent-strong/20 dark:ring-accent-strong/25";
     case "built":
-      return "bg-green-50 text-green-600 ring-1 ring-inset ring-green-600/20 dark:bg-green-950/50 dark:text-green-300 dark:ring-green-400/25";
+      return "bg-success-wash text-success-strong ring-1 ring-inset ring-success-strong/20 dark:ring-success-strong/25";
     case "evergreen":
-      return "bg-purple-50 text-purple-600 ring-1 ring-inset ring-purple-600/20 dark:bg-purple-950/50 dark:text-purple-300 dark:ring-purple-400/25";
+      return "bg-review-wash text-review-strong ring-1 ring-inset ring-review-strong/20 dark:ring-review-strong/25";
     case "done":
-      return "bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-500/15 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-500/25";
+      return "bg-surface-subtle text-muted ring-1 ring-inset ring-slate-500/15 dark:ring-slate-500/25";
     default:
-      return "border border-dashed border-slate-300 bg-transparent text-slate-500 dark:border-slate-600 dark:text-slate-400";
+      return "border border-dashed border-strong bg-transparent text-muted";
   }
 };
 
@@ -426,13 +426,13 @@ export const WorkPage: React.FC = () => {
       <details className="text-xs">
         <summary
           aria-label={`Full details for ${document.title} — ${document.path}`}
-          className="absolute right-2 top-2 cursor-pointer list-none rounded px-1 text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-slate-300 dark:hover:bg-slate-700"
+          className="absolute right-2 top-2 cursor-pointer list-none rounded px-1 text-muted hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
         >
           <span aria-hidden="true">⋯</span>
           <span className="sr-only">Full details</span>
         </summary>
-        <div className="mt-2 w-full min-w-0 rounded-lg border border-slate-300 bg-white p-3 text-sm dark:border-slate-600 dark:bg-slate-800">
-          <p className="break-all font-mono text-xs text-slate-500 dark:text-slate-400">
+        <div className="mt-2 w-full min-w-0 rounded-lg border border-strong bg-surface-chrome p-3 text-sm">
+          <p className="break-all font-mono text-xs text-muted">
             {document.path}
           </p>
           <p className="mt-2">
@@ -451,7 +451,7 @@ export const WorkPage: React.FC = () => {
               {nextHasQuestion ? (
                 <AppLink
                   to={documentQuestionsUrl(document.path)}
-                  className="text-blue-700 hover:underline dark:text-blue-400"
+                  className="text-accent-strong hover:underline"
                 >
                   {document.next}
                 </AppLink>
@@ -464,19 +464,19 @@ export const WorkPage: React.FC = () => {
             <p className="mt-2">
               <AppLink
                 to={documentQuestionsUrl(document.path)}
-                className="text-blue-700 hover:underline dark:text-blue-400"
+                className="text-accent-strong hover:underline"
               >
                 {document.questions.length} question
                 {document.questions.length === 1 ? "" : "s"} on Questions
               </AppLink>
-              <span className="ml-2 text-slate-500 dark:text-slate-400">
+              <span className="ml-2 text-muted">
                 {openQuestions} open · {blockedQuestions} waiting ·{" "}
                 {answeredQuestions} answered
               </span>
             </p>
           )}
           {conflict && (
-            <p className="mt-2 font-medium text-amber-700 dark:text-amber-400">
+            <p className="mt-2 font-medium text-warning">
               Stage conflict: a ready/built stage has an open question.
             </p>
           )}
@@ -488,7 +488,7 @@ export const WorkPage: React.FC = () => {
                   {depIndex > 0 && ", "}
                   <AppLink
                     to={buildPath(dependency.target!)}
-                    className="text-blue-700 hover:underline dark:text-blue-400"
+                    className="text-accent-strong hover:underline"
                   >
                     {dependency.target}
                     {dependency.fragment ? `#${dependency.fragment}` : ""}
@@ -500,13 +500,13 @@ export const WorkPage: React.FC = () => {
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
             <AppLink
               to={buildPath(document.path)}
-              className="text-blue-700 hover:underline dark:text-blue-400"
+              className="text-accent-strong hover:underline"
             >
               Open document to comment
             </AppLink>
             <button
               type="button"
-              className="text-left text-blue-700 hover:underline dark:text-blue-400"
+              className="text-left text-accent-strong hover:underline"
               onClick={() => void copyTextOrWarn(proposal)}
             >
               Copy change request
@@ -519,23 +519,23 @@ export const WorkPage: React.FC = () => {
     return (
       <article
         key={document.path}
-        className="relative min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm dark:border-slate-700 dark:bg-slate-800"
+        className="relative min-w-0 rounded-lg border border-default bg-surface-chrome px-2.5 py-1.5 shadow-sm"
         data-work-document={document.path}
       >
         <div className="flex min-w-0 items-start gap-1.5">
-          <h4 className="min-w-0 flex-1 pr-5 text-[12px] font-semibold leading-[14px] text-slate-900 dark:text-slate-100">
+          <h4 className="min-w-0 flex-1 pr-5 text-[12px] font-semibold leading-[14px] text-primary">
             <AppLink
               to={buildPath(document.path)}
               aria-label={`${document.title} — ${document.path}`}
               title={`${document.title} — ${document.path}`}
-              className="line-clamp-2 break-words text-blue-700 hover:underline dark:text-blue-400"
+              className="line-clamp-2 break-words text-accent-strong hover:underline"
             >
               {document.title}
             </AppLink>
           </h4>
         </div>
         <p
-          className="mt-0 truncate font-mono text-[10px] leading-3 text-slate-500 dark:text-slate-400"
+          className="mt-0 truncate font-mono text-[10px] leading-3 text-muted"
           title={document.path}
         >
           {document.path}
@@ -559,7 +559,7 @@ export const WorkPage: React.FC = () => {
             <AppLink
               to={documentQuestionsUrl(document.path)}
               aria-label={`${document.questions.length} questions on Questions`}
-              className="shrink-0 rounded bg-blue-50 px-1 py-0.5 text-blue-700 hover:underline dark:bg-blue-950/60 dark:text-blue-300"
+              className="shrink-0 rounded bg-accent-wash px-1 py-0.5 text-accent-strong hover:underline"
             >
               {document.questions.length}Q
             </AppLink>
@@ -574,7 +574,7 @@ export const WorkPage: React.FC = () => {
           )}
           {document.next !== null && (
             <span
-              className="min-w-0 truncate text-slate-600 dark:text-slate-300"
+              className="min-w-0 truncate text-secondary"
               title={`Next: ${document.next}`}
             >
               {document.next}
@@ -607,23 +607,21 @@ export const WorkPage: React.FC = () => {
       <li
         key={`${item.target}:${item.fragment ?? ""}`}
         data-roadmap-item={item.target}
-        className={`rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 ${
+        className={`rounded border border-default px-2 py-1 text-xs ${
           role === "done"
-            ? "bg-slate-50/80 text-slate-600 dark:bg-slate-800/50 dark:text-slate-400"
-            : "bg-white dark:bg-slate-800"
+            ? "bg-surface-backdrop/80 text-secondary"
+            : "bg-surface-chrome"
         }`}
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="tabular-nums text-slate-500 dark:text-slate-400">
-            {position}.
-          </span>
+          <span className="tabular-nums text-muted">{position}.</span>
           <AppLink
             to={buildPath(document.path)}
-            className="font-semibold text-blue-700 hover:underline dark:text-blue-400"
+            className="font-semibold text-accent-strong hover:underline"
           >
             {document.title}
           </AppLink>
-          <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+          <span className="font-mono text-[10px] text-muted">
             {document.path}
           </span>
           <span
@@ -652,13 +650,13 @@ export const WorkPage: React.FC = () => {
           {item.openQuestions > 0 && (
             <AppLink
               to={documentQuestionsUrl(document.path)}
-              className="rounded bg-blue-50 px-1 py-0.5 text-[10px] text-blue-700 hover:underline dark:bg-blue-950/60 dark:text-blue-300"
+              className="rounded bg-accent-wash px-1 py-0.5 text-[10px] text-accent-strong hover:underline"
             >
               💬 {item.openQuestions} Q{item.openQuestions === 1 ? "" : "s"} →
             </AppLink>
           )}
           {(item.secondaryLinks?.length ?? 0) > 0 && (
-            <span className="rounded bg-slate-100 px-1 py-0.5 text-[10px] text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+            <span className="rounded bg-surface-subtle px-1 py-0.5 text-[10px] text-secondary">
               +{item.secondaryLinks!.length} linked
             </span>
           )}
@@ -667,7 +665,7 @@ export const WorkPage: React.FC = () => {
           document.planningActions === "none" ||
           (item.secondaryLinks?.length ?? 0) > 0) && (
           <details className="mt-0.5">
-            <summary className="w-fit cursor-pointer text-slate-500 dark:text-slate-300">
+            <summary className="w-fit cursor-pointer text-muted">
               Details
             </summary>
             {document.next !== null && (
@@ -679,7 +677,7 @@ export const WorkPage: React.FC = () => {
               <p className="mt-1">Planning actions: none</p>
             )}
             {(item.secondaryLinks?.length ?? 0) > 0 && (
-              <ul className="mt-1 space-y-0.5 text-slate-600 dark:text-slate-300">
+              <ul className="mt-1 space-y-0.5 text-secondary">
                 {item.secondaryLinks!.map((sec) => (
                   <li
                     key={`${sec.target}:${sec.fragment ?? ""}:${sec.line}`}
@@ -687,12 +685,12 @@ export const WorkPage: React.FC = () => {
                   >
                     <AppLink
                       to={buildPath(sec.target)}
-                      className="text-blue-700 hover:underline dark:text-blue-400"
+                      className="text-accent-strong hover:underline"
                     >
                       {sec.document.title}
                       {sec.fragment !== null ? `#${sec.fragment}` : ""}
                     </AppLink>
-                    <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                    <span className="font-mono text-[10px] text-muted">
                       {sec.target}
                     </span>
                     {sec.document.stage !== null &&
@@ -726,10 +724,8 @@ export const WorkPage: React.FC = () => {
       <li
         key={`inline:${item.line}`}
         data-roadmap-inline-item={item.line}
-        className={`rounded border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 ${
-          isChecked
-            ? "bg-slate-50/80 text-slate-500 dark:bg-slate-800/50 dark:text-slate-400"
-            : "bg-white dark:bg-slate-800"
+        className={`rounded border border-default px-2 py-1 text-xs ${
+          isChecked ? "bg-surface-backdrop/80 text-muted" : "bg-surface-chrome"
         }`}
       >
         <div className="flex items-start gap-1.5">
@@ -737,30 +733,30 @@ export const WorkPage: React.FC = () => {
             <CheckSquare
               size={13}
               aria-label="Done task"
-              className="mt-0.5 shrink-0 text-green-700 dark:text-green-400"
+              className="mt-0.5 shrink-0 text-success"
             />
           ) : isTask ? (
             <Square
               size={13}
               aria-label="Open task"
-              className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400"
+              className="mt-0.5 shrink-0 text-muted"
             />
           ) : (
             <CircleDot
               size={12}
               aria-hidden="true"
-              className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400"
+              className="mt-0.5 shrink-0 text-muted"
             />
           )}
           <div className="min-w-0 flex-1">
             <span
-              className={`font-medium ${isChecked ? "line-through" : "text-slate-900 dark:text-slate-100"}`}
+              className={`font-medium ${isChecked ? "line-through" : "text-primary"}`}
             >
               {item.title}
             </span>
             {item.detail !== null && (
               <p
-                className="mt-0.5 line-clamp-2 break-words text-[11px] text-slate-600 dark:text-slate-300"
+                className="mt-0.5 line-clamp-2 break-words text-[11px] text-secondary"
                 title={item.detail}
               >
                 {item.detail}
@@ -869,8 +865,8 @@ export const WorkPage: React.FC = () => {
               aria-label={`Milestone: ${heading ?? "Before the first heading"}`}
               className={`rounded-lg border p-2 ${
                 section.kind === "active" && totalVisible > 0
-                  ? "border-slate-200 bg-slate-100/60 dark:border-slate-700 dark:bg-slate-800/40"
-                  : "border-slate-200/80 bg-slate-50 dark:border-slate-700/80 dark:bg-slate-900/40"
+                  ? "border-default bg-surface-subtle/60"
+                  : "border-default/80 bg-surface-backdrop"
               }`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -897,7 +893,7 @@ export const WorkPage: React.FC = () => {
                     >
                       <span>{collapsed ? "▸" : "▾"}</span>
                       <span>{heading ?? "Before the first heading"}</span>
-                      <span className="font-normal tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-normal tabular-nums text-xs text-muted">
                         ({totalVisible})
                       </span>
                     </button>
@@ -905,7 +901,7 @@ export const WorkPage: React.FC = () => {
                     (heading ?? "Before the first heading")
                   )}
                 </h2>
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-secondary">
                   {section.stageCounts.map((entry) => (
                     <span
                       key={entry.stage ?? ""}
@@ -921,14 +917,14 @@ export const WorkPage: React.FC = () => {
                       onClick={() =>
                         updateUi((current) => ({ ...current, showDone: true }))
                       }
-                      className="rounded border border-slate-200 bg-white px-1 py-0.5 text-[10px] tabular-nums text-slate-500 hover:border-blue-400 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                      className="rounded border border-default bg-surface-chrome px-1 py-0.5 text-[10px] tabular-nums text-muted hover:border-blue-400 hover:text-body"
                       title="Show done-stage items in Overview"
                     >
                       +{hiddenDoneCount} done
                     </button>
                   )}
                   {section.blockedItemCount > 0 && (
-                    <span className="rounded bg-amber-50 px-1 py-0.5 font-medium tabular-nums text-amber-700 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-400/25">
+                    <span className="rounded bg-warning-wash px-1 py-0.5 font-medium tabular-nums text-warning ring-1 ring-inset ring-warning/20">
                       {section.blockedItemCount} blocked
                     </span>
                   )}
@@ -944,7 +940,7 @@ export const WorkPage: React.FC = () => {
                         path: questionsPagePath,
                         roadmap: roadmaps.length >= 2 ? board.roadmap : null,
                       })}
-                      className="font-medium tabular-nums text-blue-700 hover:underline dark:text-blue-400"
+                      className="font-medium tabular-nums text-accent-strong hover:underline"
                     >
                       Answer {section.openQuestionCount} question
                       {section.openQuestionCount === 1 ? "" : "s"} →
@@ -953,7 +949,7 @@ export const WorkPage: React.FC = () => {
                 </div>
               </div>
               {!collapsed && scopeText !== null && (
-                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                <p className="mt-0.5 text-xs text-secondary">
                   {clampedScope !== null && !scopeExpanded
                     ? `${clampedScope} `
                     : `${scopeText} `}
@@ -968,7 +964,7 @@ export const WorkPage: React.FC = () => {
                           return { ...current, expandedScopes: next };
                         })
                       }
-                      className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                      className="font-medium text-accent-strong hover:underline"
                     >
                       {scopeExpanded ? "Show less" : "Show more"}
                     </button>
@@ -977,7 +973,7 @@ export const WorkPage: React.FC = () => {
               )}
               {!collapsed &&
                 (totalVisible === 0 ? (
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-1 text-xs text-muted">
                     {hiddenDoneCount > 0
                       ? `${hiddenDoneCount} done item${hiddenDoneCount === 1 ? "" : "s"} hidden`
                       : "0 linked documents"}
@@ -992,7 +988,7 @@ export const WorkPage: React.FC = () => {
                               key={`${group.subheading ?? "top"}:${groupIndex}`}
                             >
                               {group.subheading !== null && (
-                                <h3 className="mt-2 mb-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                <h3 className="mt-2 mb-1 text-xs font-semibold text-secondary">
                                   {group.subheading}
                                 </h3>
                               )}
@@ -1021,7 +1017,7 @@ export const WorkPage: React.FC = () => {
             </section>
           );
         })}
-        <section className="rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+        <section className="rounded-lg border border-default bg-surface-chrome">
           <button
             type="button"
             aria-expanded={ui.offRoadmapOpen}
@@ -1040,10 +1036,10 @@ export const WorkPage: React.FC = () => {
             {board.notOnRoadmap.stageCounts.map(stageCountLabel).join(" · ")})
           </button>
           {ui.offRoadmapOpen && (
-            <div className="space-y-1 border-t border-slate-200 p-2 dark:border-slate-700">
+            <div className="space-y-1 border-t border-default p-2">
               <button
                 type="button"
-                className="text-xs text-blue-700 hover:underline dark:text-blue-400"
+                className="text-xs text-accent-strong hover:underline"
                 onClick={() =>
                   updateUi((current) => ({ ...current, view: "stage" }))
                 }
@@ -1112,7 +1108,7 @@ export const WorkPage: React.FC = () => {
     unavailableMessage = `Repository “${routeNamesRepo}” is not available; no other repository's index is shown.`;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+    <div className="flex h-full min-h-0 flex-col bg-surface-backdrop text-primary">
       <PlanningViewsHeader
         activeView="overview"
         isMultiRepo={isMultiRepo}
@@ -1128,7 +1124,7 @@ export const WorkPage: React.FC = () => {
               type="button"
               onClick={applyRefresh}
               aria-label="Refresh saved index updates"
-              className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+              className="inline-flex items-center gap-1 rounded-md bg-accent-solid px-2 py-1.5 text-xs font-medium text-on-accent hover:bg-accent-solid-hover"
             >
               <RefreshCw size={14} aria-hidden="true" /> Refresh
             </button>
@@ -1139,15 +1135,12 @@ export const WorkPage: React.FC = () => {
         ref={contentRef}
         tabIndex={-1}
         data-content-scroll
-        className="min-h-0 flex-1 overflow-y-auto bg-slate-50 text-slate-900 focus:outline-none dark:bg-slate-900 dark:text-slate-100"
+        className="min-h-0 flex-1 overflow-y-auto bg-surface-backdrop text-primary focus:outline-none"
       >
         <main className="mx-auto max-w-[90rem] px-4 py-2 sm:px-6 lg:px-8">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             {index !== null && (
-              <p
-                data-testid="work-counts"
-                className="text-xs text-slate-600 dark:text-slate-400"
-              >
+              <p data-testid="work-counts" className="text-xs text-secondary">
                 {matchedCount} matching · {index.documents.length} in applied
                 snapshot
               </p>
@@ -1157,7 +1150,7 @@ export const WorkPage: React.FC = () => {
                 <div
                   role="group"
                   aria-label="Overview view"
-                  className="inline-flex overflow-hidden rounded-md border border-slate-300 dark:border-slate-600"
+                  className="inline-flex overflow-hidden rounded-md border border-strong"
                 >
                   {(
                     [
@@ -1175,8 +1168,8 @@ export const WorkPage: React.FC = () => {
                       }
                       className={
                         view === mode
-                          ? "bg-blue-600 px-2 py-1.5 font-medium text-white disabled:opacity-50"
-                          : "bg-white px-2 py-1.5 font-medium text-slate-700 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200"
+                          ? "bg-accent-solid px-2 py-1.5 font-medium text-on-accent disabled:opacity-50"
+                          : "bg-surface-chrome px-2 py-1.5 font-medium text-body disabled:opacity-50"
                       }
                     >
                       {label}
@@ -1184,7 +1177,7 @@ export const WorkPage: React.FC = () => {
                   ))}
                 </div>
                 {roadmapBoard === null && (
-                  <span className="text-slate-500 dark:text-slate-400">
+                  <span className="text-muted">
                     No roadmap with linked sections is available.
                   </span>
                 )}
@@ -1199,7 +1192,7 @@ export const WorkPage: React.FC = () => {
                           roadmap: event.target.value,
                         }))
                       }
-                      className="rounded-md border border-slate-300 bg-white px-1 py-1 dark:border-slate-600 dark:bg-slate-800"
+                      className="rounded-md border border-strong bg-surface-chrome px-1 py-1"
                     >
                       {roadmaps.map((roadmap) => (
                         <option key={roadmap.path} value={roadmap.path}>
@@ -1264,8 +1257,8 @@ export const WorkPage: React.FC = () => {
                             }
                             className={`rounded-md border px-2 py-1.5 font-medium tabular-nums ${
                               ui.showDone
-                                ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-300"
-                                : "border-slate-300 bg-white text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                                ? "border-accent-strong bg-accent-wash text-accent-strong"
+                                : "border-strong bg-surface-chrome text-body hover:border-blue-400"
                             }`}
                           >
                             {ui.showDone
@@ -1296,7 +1289,7 @@ export const WorkPage: React.FC = () => {
                               };
                             })
                           }
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                          className="inline-flex items-center gap-1 rounded-md border border-strong bg-surface-chrome px-2 py-1.5 font-medium text-body hover:border-blue-400"
                         >
                           {allExpanded ? (
                             <ChevronsDownUp size={14} aria-hidden="true" />
@@ -1336,7 +1329,7 @@ export const WorkPage: React.FC = () => {
                             };
                           })
                         }
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-medium text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                        className="inline-flex items-center gap-1 rounded-md border border-strong bg-surface-chrome px-2 py-1.5 font-medium text-body hover:border-blue-400"
                       >
                         {allExpanded ? (
                           <ChevronsDownUp size={14} aria-hidden="true" />
@@ -1364,14 +1357,14 @@ export const WorkPage: React.FC = () => {
                     filter: event.target.value,
                   }))
                 }
-                className="w-48 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-normal dark:border-slate-600 dark:bg-slate-800"
+                className="w-48 rounded-md border border-strong bg-surface-chrome px-2 py-1.5 font-normal"
                 type="search"
               />
             </label>
           </div>
           {unavailableMessage !== null && (
             <section
-              className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800"
+              className="rounded-xl border border-default bg-surface-chrome p-6"
               role="status"
             >
               <h2 className="font-semibold">{unavailableMessage}</h2>
@@ -1380,7 +1373,7 @@ export const WorkPage: React.FC = () => {
                   {repos.map((repo) => (
                     <li key={repo.name}>
                       <AppLink
-                        className="text-blue-700 hover:underline dark:text-blue-400"
+                        className="text-accent-strong hover:underline"
                         to={workPath(true, repo.name)}
                       >
                         {repo.name}
@@ -1393,15 +1386,13 @@ export const WorkPage: React.FC = () => {
           )}
           {unavailableMessage === null && load.status !== "ready" && (
             <section
-              className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800"
+              className="rounded-xl border border-default bg-surface-chrome p-6"
               role={load.status === "error" ? "alert" : "status"}
             >
               {load.status === "error" ? (
                 <>
                   <h2 className="font-semibold">Planning index unavailable</h2>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-                    {load.message}
-                  </p>
+                  <p className="mt-2 text-sm text-secondary">{load.message}</p>
                   {!isStaticMode() && (
                     <button
                       type="button"
@@ -1421,7 +1412,7 @@ export const WorkPage: React.FC = () => {
             load.status === "ready" &&
             index === null && (
               <section
-                className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800"
+                className="rounded-xl border border-default bg-surface-chrome p-6"
                 role="status"
               >
                 Applying the first complete planning index…
@@ -1452,7 +1443,7 @@ export const WorkPage: React.FC = () => {
                             }),
                           );
                         }}
-                        className="rounded border border-slate-300 bg-white px-1.5 py-1 text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                        className="rounded border border-strong bg-surface-chrome px-1.5 py-1 text-body hover:border-blue-400"
                       >
                         {text}
                       </button>
@@ -1461,7 +1452,7 @@ export const WorkPage: React.FC = () => {
                         key={group.key}
                         href={`#${group.id}`}
                         aria-label={`Jump to ${group.label}: ${count} matching of ${group.documents.length} applied documents`}
-                        className="rounded border border-slate-300 bg-white px-1.5 py-1 text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                        className="rounded border border-strong bg-surface-chrome px-1.5 py-1 text-body hover:border-blue-400"
                       >
                         {text}
                       </a>
@@ -1483,7 +1474,7 @@ export const WorkPage: React.FC = () => {
                           ),
                         }))
                       }
-                      className="rounded border border-slate-300 bg-white px-1.5 py-1 text-slate-700 hover:border-blue-400 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
+                      className="rounded border border-strong bg-surface-chrome px-1.5 py-1 text-body hover:border-blue-400"
                     >
                       Expand all active stages
                     </button>
@@ -1503,7 +1494,7 @@ export const WorkPage: React.FC = () => {
                 index.skipped.length > 0 ||
                 index.unreadable.length > 0) && (
                 <section
-                  className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950/30"
+                  className="mb-5 rounded-xl border border-warning bg-warning-wash p-4 text-sm"
                   aria-label="Planning index coverage"
                 >
                   <h3 className="font-semibold">
@@ -1530,7 +1521,7 @@ export const WorkPage: React.FC = () => {
                 </section>
               )}
               {index.documents.length === 0 && (
-                <p className="mb-5 rounded-xl bg-white p-5 text-sm dark:bg-slate-800">
+                <p className="mb-5 rounded-xl bg-surface-chrome p-5 text-sm">
                   No planning documents are currently indexed. This is a
                   statement about this index only; see coverage above for
                   omissions.
@@ -1549,7 +1540,7 @@ export const WorkPage: React.FC = () => {
                           key={group.key}
                           id={group.id}
                           aria-label="Terminal/reference stage group"
-                          className="scroll-mt-2 rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
+                          className="scroll-mt-2 rounded-lg border border-default bg-surface-chrome"
                         >
                           <button
                             type="button"
@@ -1563,14 +1554,14 @@ export const WorkPage: React.FC = () => {
                             className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-semibold"
                           >
                             Terminal/reference
-                            <span className="text-xs font-normal text-slate-500 dark:text-slate-300">
+                            <span className="text-xs font-normal text-muted">
                               {filtered.length} matching ·{" "}
                               {group.documents.length} applied ·{" "}
                               {ui.terminalOpen ? "Hide" : "Show"}
                             </span>
                           </button>
                           {ui.terminalOpen && (
-                            <div className="border-t border-slate-200 p-2 dark:border-slate-700">
+                            <div className="border-t border-default p-2">
                               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
                                 {filtered.map((document) =>
                                   renderCard(document, index),
@@ -1617,7 +1608,7 @@ export const WorkPage: React.FC = () => {
                                   };
                                 })
                               }
-                              className="shrink-0 rounded p-0.5 text-slate-600 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-slate-300 dark:hover:bg-slate-700"
+                              className="shrink-0 rounded p-0.5 text-secondary hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-focus"
                             >
                               {collapsed ? (
                                 <ChevronRight size={16} aria-hidden="true" />
@@ -1629,7 +1620,7 @@ export const WorkPage: React.FC = () => {
                               {group.label}
                             </h2>
                           </div>
-                          <span className="shrink-0 text-[10px] text-slate-500 dark:text-slate-300">
+                          <span className="shrink-0 text-[10px] text-muted">
                             {group.role} · {filtered.length}
                             {ui.filter.trim()
                               ? ` of ${group.documents.length}`
@@ -1657,13 +1648,13 @@ export const WorkPage: React.FC = () => {
               )}
               {ui.filter.trim() !== "" && matchedCount === 0 && (
                 <p
-                  className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-800"
+                  className="mt-3 rounded-lg border border-default bg-surface-chrome p-3 text-sm"
                   role="status"
                 >
                   No documents match “{ui.filter}”.{" "}
                   <button
                     type="button"
-                    className="text-blue-700 underline dark:text-blue-400"
+                    className="text-accent-strong underline"
                     onClick={() =>
                       updateUi((current) => ({ ...current, filter: "" }))
                     }
@@ -1673,7 +1664,7 @@ export const WorkPage: React.FC = () => {
                 </p>
               )}
               <section
-                className="mt-10 border-t border-slate-200 pt-6 dark:border-slate-700"
+                className="mt-10 border-t border-default pt-6"
                 aria-labelledby="work-history-heading"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1683,22 +1674,19 @@ export const WorkPage: React.FC = () => {
                   >
                     Recent stage transitions
                   </h2>
-                  <span className="text-xs text-slate-500 dark:text-slate-300">
+                  <span className="text-xs text-muted">
                     Rolling 168-hour window · evidence dates, not implementation
                     dates
                   </span>
                 </div>
                 {history === null ? (
-                  <p
-                    className="mt-3 text-sm text-slate-500 dark:text-slate-300"
-                    role="status"
-                  >
+                  <p className="mt-3 text-sm text-muted" role="status">
                     Loading bounded transition evidence…
                   </p>
                 ) : (
                   <>
                     {history.status !== "complete" && (
-                      <div className="mt-3 text-xs text-slate-600 dark:text-slate-300">
+                      <div className="mt-3 text-xs text-secondary">
                         <p className="flex items-center gap-1.5" role="status">
                           <AlertCircle size={14} className="shrink-0" />
                           {history.status === "partial"
@@ -1729,7 +1717,7 @@ export const WorkPage: React.FC = () => {
                       </div>
                     )}
                     {historyEvents.length === 0 && (
-                      <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
+                      <p className="mt-3 text-sm text-secondary">
                         {history.status === "complete"
                           ? "No recent stage transitions were found in the inspected window."
                           : "No transitions can be confirmed from the available evidence."}
@@ -1740,11 +1728,11 @@ export const WorkPage: React.FC = () => {
                         {shownEvents.map((event) => (
                           <li
                             key={event.key}
-                            className="rounded-lg border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-800"
+                            className="rounded-lg border border-default bg-surface-chrome p-3 text-sm"
                           >
                             <AppLink
                               to={eventLink(event)}
-                              className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                              className="font-medium text-accent-strong hover:underline"
                             >
                               {event.path}
                             </AppLink>
@@ -1753,7 +1741,7 @@ export const WorkPage: React.FC = () => {
                                 ? `Document metadata evidence: stage entered ${event.to}`
                                 : `${event.from} → ${event.to}${event.conflict ? " · conflicts with current document metadata" : ""}`}
                             </p>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            <p className="mt-1 text-xs text-muted">
                               {event.source === "document-metadata"
                                 ? "Document metadata evidence"
                                 : `Git commit evidence${event.commit ? ` · ${event.commit.slice(0, 8)}` : ""}`}{" "}
@@ -1765,7 +1753,7 @@ export const WorkPage: React.FC = () => {
                             {event.source === "git" && (
                               <AppLink
                                 to={historyPath(event.path)}
-                                className="mt-1 inline-block text-xs text-blue-700 hover:underline dark:text-blue-400"
+                                className="mt-1 inline-block text-xs text-accent-strong hover:underline"
                               >
                                 View file history
                               </AppLink>
@@ -1784,7 +1772,7 @@ export const WorkPage: React.FC = () => {
                               showMoreEvents: true,
                             }))
                           }
-                          className="mt-3 rounded-lg border border-slate-300 px-3 py-2 text-sm text-blue-700 dark:border-slate-600 dark:text-blue-400"
+                          className="mt-3 rounded-lg border border-strong px-3 py-2 text-sm text-accent-strong"
                         >
                           Show more ({historyEvents.length - INITIAL_EVENTS}{" "}
                           remaining)
