@@ -169,8 +169,8 @@ export const ACCENT_ON_CHROME: Record<ContrastMode, readonly TextPair[]> = {
  * `textContrast.test.ts` holds the banner's classes to these values.
  */
 export const BANNER_TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
-  light: [["red-100", "red-600"]],
-  dark: [["red-100", "red-700"]],
+  light: [],
+  dark: [],
 };
 
 /**

@@ -245,7 +245,7 @@ export function TooltipLayer() {
       // Hidden until placed: it must be in the document to have a size at all,
       // and unplaced it would flash at the top-left corner.
       style={{ visibility: "hidden" }}
-      className="pointer-events-none fixed z-[300] w-max max-w-[min(22rem,calc(100vw-1rem))] rounded-md bg-slate-900 px-2 py-1.5 text-xs leading-snug whitespace-pre-line text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
+      className="pointer-events-none fixed z-[300] w-max max-w-[min(22rem,calc(100vw-1rem))] rounded-md bg-surface-inverted px-2 py-1.5 text-xs leading-snug whitespace-pre-line text-inverted shadow-lg"
     >
       {tip}
     </div>,

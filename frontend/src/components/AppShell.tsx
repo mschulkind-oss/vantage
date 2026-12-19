@@ -492,7 +492,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   );
 
   return (
-    <div className="flex flex-col h-screen bg-slate-50 dark:bg-slate-900 overflow-hidden text-slate-900 dark:text-slate-100">
+    <div className="flex flex-col h-screen bg-surface-backdrop overflow-hidden text-primary">
       {/* One tooltip layer for the whole app: the header's controls and every
           other control that carries `data-tip` are found by it rather than
           wrapped in one (`TooltipLayer`). */}
@@ -503,7 +503,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         {/* Mobile sidebar backdrop */}
         {showSidebar && sidebarOpen && (
           <div
-            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+            className="fixed inset-0 z-40 bg-surface-scrim backdrop-blur-sm md:hidden"
             onClick={() => setSidebarOpen(false)}
           />
         )}
@@ -514,7 +514,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             data-testid="sidebar"
             style={{ width: `${sidebarWidth}px` }}
             className={cn(
-              "flex-shrink-0 border-r border-slate-200 dark:border-slate-700 flex flex-col bg-white dark:bg-slate-800 shadow-sm relative",
+              "flex-shrink-0 border-r border-default flex flex-col bg-surface-chrome shadow-sm relative",
               "fixed inset-y-0 left-0 z-50 transition-transform duration-200 ease-in-out md:relative md:z-auto",
               sidebarOpen ? "translate-x-0" : "-translate-x-full",
               sidebarCollapsed
@@ -522,14 +522,14 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 : "md:translate-x-0",
             )}
           >
-            <div className="h-14 px-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+            <div className="h-14 px-4 border-b border-default flex items-center justify-between">
               <div className="flex items-center space-x-3">
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
                   <GitBranch size={18} className="text-white" />
                 </div>
                 <AppLink
                   to="/"
-                  className="font-semibold text-lg tracking-tight hover:text-blue-600 transition-colors no-underline text-inherit dark:text-slate-100"
+                  className="font-semibold text-lg tracking-tight hover:text-accent transition-colors no-underline text-primary dark:hover:text-primary"
                 >
                   Vantage
                 </AppLink>
@@ -539,7 +539,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                   href="https://github.com/mschulkind-oss/vantage"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                  className="p-1.5 rounded-md hover:bg-surface-hover text-muted hover:text-secondary transition-colors"
                   data-tip="View on GitHub"
                 >
                   <svg
@@ -555,7 +555,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 {/* The planning page (planning-index.md §6), also `g p`. */}
                 <AppLink
                   to={planningPath(isMultiRepo, currentRepo)}
-                  className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                  className="p-1.5 rounded-md hover:bg-surface-hover text-muted hover:text-secondary transition-colors"
                   aria-label="Questions"
                   data-tip="Questions (g p)"
                   onPointerEnter={prefetchPlanning}
@@ -580,7 +580,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                   onOpenStyleGuide={() => setStyleGuideOpen(true)}
                 />
                 <button
-                  className="hidden md:block p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                  className="hidden md:block p-1.5 rounded-md hover:bg-surface-hover text-muted hover:text-secondary transition-colors"
                   onClick={() => {
                     setSidebarCollapsed(true);
                   }}
@@ -590,7 +590,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                   <PanelLeftClose size={16} />
                 </button>
                 <button
-                  className="md:hidden p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
+                  className="md:hidden p-1.5 rounded-md hover:bg-surface-hover text-muted"
                   onClick={() => setSidebarOpen(false)}
                   aria-label="Close sidebar"
                 >
@@ -603,17 +603,17 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                   planning URL or its g p shortcut. */}
               <nav
                 aria-label="Overview and Questions pages"
-                className="mb-3 border-b border-slate-100 px-2 pb-3 dark:border-slate-700"
+                className="mb-3 border-b border-subtle px-2 pb-3"
               >
                 <AppLink
                   to={workPath(isMultiRepo, currentRepo)}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-body hover:bg-surface-hover"
                 >
                   <BriefcaseBusiness size={15} aria-hidden="true" /> Overview
                 </AppLink>
                 <AppLink
                   to={planningPath(isMultiRepo, currentRepo)}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-body hover:bg-surface-hover"
                 >
                   <ListChecks size={15} aria-hidden="true" /> Questions
                 </AppLink>
@@ -624,7 +624,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 {isMultiRepo && currentRepo && (
                   <AppLink
                     to="/"
-                    className="flex items-center py-2 px-2 mb-2 text-xs text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 border-b border-slate-100 dark:border-slate-700 no-underline"
+                    className="flex items-center py-2 px-2 mb-2 text-xs text-muted hover:text-accent border-b border-subtle no-underline"
                   >
                     <ChevronRight size={12} className="mr-1 rotate-180" />
                     <Database size={12} className="mr-1" />
@@ -655,24 +655,21 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
               <div
                 role="note"
                 aria-label="Recent files"
-                className="border-t border-slate-200 px-4 py-3 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400"
+                className="border-t border-default px-4 py-3 text-xs text-muted"
               >
                 Sidebar data is not refreshed during scan analysis.
               </div>
             )}
             {!scanAnalysisRoute && (!isMultiRepo || currentRepo) && (
-              <div className="border-t border-slate-200 dark:border-slate-700 px-2 py-2 shrink-0">
+              <div className="border-t border-default px-2 py-2 shrink-0">
                 <button
                   onClick={() => setRecentsScope("project")}
-                  className="px-2 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center space-x-1.5 hover:text-blue-600 dark:hover:text-blue-400 transition-colors w-full"
+                  className="px-2 py-1.5 text-xs font-semibold text-muted uppercase tracking-wider flex items-center space-x-1.5 hover:text-accent transition-colors w-full"
                 >
                   <Clock size={12} />
                   <span>Recent</span>
                   {isRecentLoading && (
-                    <Loader2
-                      size={10}
-                      className="animate-spin text-slate-500 dark:text-slate-400"
-                    />
+                    <Loader2 size={10} className="animate-spin text-muted" />
                   )}
                 </button>
                 <div className="space-y-0.5 overflow-y-auto h-40">
@@ -699,9 +696,9 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                             to={buildPath(file.path)}
                             className={cn(
                               "w-full flex items-start py-1.5 px-2 text-left rounded-md text-xs transition-all duration-150 no-underline",
-                              "hover:bg-slate-100 dark:hover:bg-slate-700",
+                              "hover:bg-surface-hover",
                               currentPath === file.path &&
-                                "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400",
+                                "bg-accent-wash text-accent-strong",
                               recentlyChangedPaths.has(file.path) &&
                                 "animate-flash-update",
                             )}
@@ -710,17 +707,15 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                               size={13}
                               className={cn(
                                 "mr-1.5 mt-0.5 shrink-0",
-                                file.untracked
-                                  ? "text-amber-700 dark:text-amber-400"
-                                  : "text-slate-500 dark:text-slate-400",
+                                file.untracked ? "text-warning" : "text-muted",
                               )}
                             />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-1">
-                                <span className="truncate text-slate-700 dark:text-slate-300 font-medium">
+                                <span className="truncate text-body font-medium">
                                   {fileName}
                                 </span>
-                                <span className="text-[10px] text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+                                <span className="text-[10px] text-muted whitespace-nowrap shrink-0">
                                   <RelativeTime
                                     date={file.date}
                                     addSuffix={false}
@@ -728,7 +723,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                                 </span>
                               </div>
                               {parentDir && (
-                                <div className="truncate text-slate-500 dark:text-slate-400">
+                                <div className="truncate text-muted">
                                   {parentDir}/
                                 </div>
                               )}
@@ -765,7 +760,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         {/* Main Content: the page's header and pane, and the degradation
             banner, which floats over the pane's bottom (the page leaves
             `bannerSpace` of room under its content for it). */}
-        <div className="relative flex-1 flex flex-col overflow-hidden bg-white dark:bg-slate-900 min-w-0">
+        <div className="relative flex-1 flex flex-col overflow-hidden bg-surface min-w-0">
           <ShellContext.Provider value={context}>
             {children}
           </ShellContext.Provider>
@@ -826,13 +821,10 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 /** The whole app's loading state, before the repositories are known. */
 export const ShellLoading: React.FC = () => (
-  <div className="flex h-screen bg-slate-50 dark:bg-slate-900 items-center justify-center">
+  <div className="flex h-screen bg-surface-backdrop items-center justify-center">
     <div className="flex flex-col items-center gap-3">
-      <Loader2
-        size={24}
-        className="animate-spin text-blue-600 dark:text-blue-400"
-      />
-      <p className="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
+      <Loader2 size={24} className="animate-spin text-accent" />
+      <p className="text-sm text-muted">Loading…</p>
     </div>
   </div>
 );
@@ -846,7 +838,7 @@ export const OpenSidebarButton: React.FC<{ shell: ShellControls }> = ({
 }) => (
   <button
     className={cn(
-      "p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 shrink-0",
+      "p-1.5 rounded-md hover:bg-surface-hover text-muted shrink-0",
       shell.sidebarCollapsed ? "" : "md:hidden",
     )}
     onClick={shell.openSidebar}
@@ -863,10 +855,9 @@ export interface ViewToggle {
   onToggle: () => void;
 }
 
-const toggleClass = (on: boolean) =>
-  on
-    ? "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30"
-    : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700";
+const TOGGLE_ON = "text-accent bg-accent-wash";
+const TOGGLE_OFF = "text-muted hover:bg-surface-hover";
+const toggleClass = (on: boolean) => (on ? TOGGLE_ON : TOGGLE_OFF);
 
 /**
  * The header's contents-column and full-width toggles, desktop-only, in the
@@ -921,8 +912,8 @@ export const ViewTogglesPanel: React.FC<{
     "hidden md:flex items-center gap-1.5 text-xs rounded-lg px-2 py-1.5 transition-colors cursor-pointer";
   const panelToggle = (on: boolean) =>
     on
-      ? "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30"
-      : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50";
+      ? "text-accent bg-accent-wash"
+      : "text-muted hover:bg-surface-hover-subtle";
   return (
     <>
       {contents !== null && (

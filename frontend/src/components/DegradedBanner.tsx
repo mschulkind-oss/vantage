@@ -141,7 +141,7 @@ export const DegradedBanner: React.FC<DegradedBannerProps> = ({
         return (
           <div
             key={key}
-            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-700 shadow-lg dark:border-amber-600 dark:bg-slate-800 dark:text-slate-200"
+            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-amber-300 bg-warning-wash px-4 py-3 text-sm text-warning shadow-lg dark:border-amber-600 dark:bg-surface-chrome dark:text-body"
           >
             <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1">

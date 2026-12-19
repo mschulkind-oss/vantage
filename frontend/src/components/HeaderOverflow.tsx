@@ -125,7 +125,7 @@ export function HeaderOverflow({ children, extra }: HeaderOverflowProps) {
       <button
         ref={triggerRef}
         type="button"
-        className="hdr-more items-center rounded-lg px-2 py-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors cursor-pointer"
+        className="hdr-more items-center rounded-lg px-2 py-1.5 text-muted hover:bg-surface-hover-subtle transition-colors cursor-pointer"
         aria-label="Toolbar actions"
         data-tip="Toolbar actions"
         aria-expanded={open}

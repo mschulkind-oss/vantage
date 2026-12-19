@@ -169,9 +169,6 @@ function surfaceOf(
 function textUsages(): Usage[] {
   const usages: Usage[] = [];
   for (const file of sources(SRC_ROOT)) {
-    // The banner's helper line has no surface on its own line; it is measured
-    // in `BANNER_TEXT_PAIRS` and checked by the banner test below instead.
-    if (file.endsWith("/ConnectionBanner.tsx")) continue;
     const lines = readFileSync(file, "utf8").split("\n");
     lines.forEach((text, index) => {
       const add = (mode: ContrastMode, ink: ColorToken) => {
@@ -322,20 +319,63 @@ describe("text against the surface it sits on", () => {
     expect(oneShade).toEqual([]);
   });
 
-  it("measures the connection banner's helper ink on its banner", () => {
-    // The helper line sits on the banner's own red, which no line in the
-    // scanner can name, so its ink is listed in `BANNER_TEXT_PAIRS` and pinned
-    // here to the classes the banner actually paints. The browser guard then
-    // measures each pair in every theme.
+  it("pins the shell and chrome to semantic classes, keeping the documented outliers", () => {
+    // PR 1 (§6): the shell paints semantic utilities. The brand gradient and its
+    // `text-white` icon (§3.6), the `bg-slate-200` loading placeholders and the
+    // sidebar resize handle's blue ramp (§4.1 outliers) stay on ramp utilities.
+    const shell = readFileSync(
+      join(SRC_ROOT, "components/AppShell.tsx"),
+      "utf8",
+    );
+    expect(shell).toContain("bg-surface-backdrop");
+    expect(shell).toContain("bg-surface-chrome");
+    expect(shell).toContain("bg-surface-scrim");
+    expect(shell).toContain("text-muted");
+    expect(shell).toContain("bg-gradient-to-br from-blue-500 to-indigo-600");
+    expect(shell).toContain('<GitBranch size={18} className="text-white" />');
+    expect(shell.match(/bg-slate-200 rounded/g)).toHaveLength(2);
+    expect(shell).toContain(
+      "hover:bg-blue-400/60 active:bg-blue-500/80 transition-colors",
+    );
+    expect(shell).toContain('isResizingSidebar && "bg-blue-500/80"');
+    const chrome = readFileSync(
+      join(SRC_ROOT, "components/TooltipLayer.tsx"),
+      "utf8",
+    );
+    expect(chrome).toContain("bg-surface-inverted");
+    expect(chrome).toContain("text-inverted");
+    const degraded = readFileSync(
+      join(SRC_ROOT, "components/DegradedBanner.tsx"),
+      "utf8",
+    );
+    expect(degraded).toContain(
+      "border-amber-300 bg-warning-wash px-4 py-3 text-sm text-warning",
+    );
+    expect(degraded).toContain("dark:bg-surface-chrome dark:text-body");
+    expect(degraded).toContain("hover:text-amber-900 dark:hover:text-white");
+    expect(degraded).toContain("hover:bg-black/5 dark:hover:bg-white/10");
+    const header = readFileSync(
+      join(SRC_ROOT, "components/HeaderOverflow.tsx"),
+      "utf8",
+    );
+    expect(header).toContain("text-muted hover:bg-surface-hover-subtle");
+  });
+
+  it("measures the connection banner's ink on its banner through the semantic pairs", () => {
+    // The banner now paints `text-on-accent` on `bg-danger-solid`, and its
+    // helper span inherits that ink. The semantic scanner reads the line, and
+    // `SEMANTIC_TEXT_PAIRS` records the pair. The legacy banner list is empty.
     const source = readFileSync(
       join(SRC_ROOT, "components/ConnectionBanner.tsx"),
       "utf8",
     );
-    expect(source).toContain("bg-red-600 dark:bg-red-700 text-white");
-    expect(source).toContain("text-red-100 text-xs");
-    expect(BANNER_TEXT_PAIRS).toEqual({
-      light: [["red-100", "red-600"]],
-      dark: [["red-100", "red-700"]],
+    expect(source).toContain("bg-danger-solid text-on-accent px-4");
+    expect(source).toContain('<span className="text-xs">');
+    expect(source).not.toMatch(/text-red-\d+|bg-red-\d+/);
+    expect(BANNER_TEXT_PAIRS).toEqual({ light: [], dark: [] });
+    expect(SEMANTIC_TEXT_PAIRS).toContainEqual({
+      ink: "--vantage-text-on-accent",
+      surface: "--vantage-danger-solid",
     });
     for (const mode of CONTRAST_MODES) {
       for (const [ink, surface] of BANNER_TEXT_PAIRS[mode]) {
