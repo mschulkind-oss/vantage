@@ -6,4 +6,6 @@ The order is the one thing this file holds that no other document can. Each entr
 
 ---
 
-No planned work is currently queued.
+## Next
+
+1. [Overview page redesign: hierarchy, disclosures, stage clarity, and freshness](docs/design/work-overview-redesign.md) — fix `Expand all` vs `Details`, hidden `done`-row stage badges, right-edge clipping, flat hierarchy, and settle open questions on Overview freshness, `Details` layout, file paths, and `CURRENT` presentation.
