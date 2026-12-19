@@ -69,10 +69,14 @@ import {
   CONTRAST_FLOOR,
   CONTRAST_MODES,
   REFERENCE_COLORS,
+  SEMANTIC_SURFACE,
+  SEMANTIC_TEXT_PAIRS,
+  SEMANTIC_TOKENS,
   SURFACE,
   TEXT_PAIRS,
   contrast,
   pairKey,
+  semanticSurfaceOf,
   type ColorToken,
   type ContrastMode,
   type TextPair,
@@ -367,5 +371,145 @@ describe("text against the surface it sits on", () => {
         (key) => !key.startsWith("slate"),
       ),
     ).toContain("blue-900 on blue-50");
+  });
+});
+
+/**
+ * The semantic ink and surface a line names, as the static semantic scan reads
+ * them. The unit is the line, like the legacy scanner above: a class string is
+ * written on one line, so a `text-*` and the `bg-*` it sits on are read together.
+ *
+ * Only bare class names are read. A variant-prefixed token (`hover:`, `dark:`)
+ * and an opacity modifier (`bg-surface/90`) are out of scope for PR 0 and are
+ * not read at all, so they neither name a pair nor count as a background.
+ */
+function semanticInkNamedBy(name: string): ColorToken | null {
+  const hue = /^(accent|review|danger|warning|success)(-strong)?$/.exec(name);
+  if (hue) return `--vantage-${hue[1]}-ink${hue[2] ? "-strong" : ""}`;
+  const token = `--vantage-text-${name}`;
+  return SEMANTIC_TOKENS.includes(token) ? token : null;
+}
+
+/** The semantic surface a `bg-*` base names, or `null` when it is not one. */
+function semanticSurfaceNamedBy(name: string): ColorToken | null {
+  const token = `--vantage-${name}`;
+  return SEMANTIC_TOKENS.includes(token) ? token : null;
+}
+
+function recorded(ink: ColorToken, surface: ColorToken, mode: ContrastMode) {
+  return SEMANTIC_TEXT_PAIRS.some(
+    (pair) => pair.ink === ink && semanticSurfaceOf(pair, mode) === surface,
+  );
+}
+
+/**
+ * The semantic ink/surface pairs one line paints that `SEMANTIC_TEXT_PAIRS`
+ * does not record, as `ink on surface (mode)`.
+ *
+ * Every semantic ink on the line is checked against every semantic `bg-*` the
+ * line names, in both modes. When the line names no semantic background, each
+ * ink is checked against the mode's {@link SEMANTIC_SURFACE} instead — a legacy
+ * `bg-blue-600` on the line does not suppress that default.
+ *
+ * This is the second half of the static guard: the legacy scanner only reads
+ * `text-<family>-<step>`, so without this pass a component that paints
+ * `text-body` on `bg-surface-strong` would pass both tests, though §5.2 says it
+ * must fail until that pair is recorded.
+ */
+function unrecordedSemanticPairs(line: string): string[] {
+  const inks: ColorToken[] = [];
+  const surfaces: ColorToken[] = [];
+  for (const token of line.split(/[\s"'`{}()[\],;]+/)) {
+    if (token.includes(":")) continue;
+    if (token.startsWith("text-")) {
+      const ink = semanticInkNamedBy(token.slice("text-".length));
+      if (ink) inks.push(ink);
+    } else if (token.startsWith("bg-")) {
+      const surface = semanticSurfaceNamedBy(token.slice("bg-".length));
+      if (surface) surfaces.push(surface);
+    }
+  }
+  const missing = new Set<string>();
+  for (const mode of CONTRAST_MODES) {
+    const onto =
+      surfaces.length > 0 ? [...new Set(surfaces)] : [SEMANTIC_SURFACE[mode]];
+    for (const ink of inks) {
+      for (const surface of onto) {
+        if (!recorded(ink, surface, mode)) {
+          missing.add(`${ink} on ${surface} (${mode})`);
+        }
+      }
+    }
+  }
+  return [...missing].sort();
+}
+
+describe("the semantic text pairs (PR 0)", () => {
+  it("names only tokens the semantic layer declares", () => {
+    const declared = new Set(SEMANTIC_TOKENS);
+    const named = SEMANTIC_TEXT_PAIRS.flatMap((p) =>
+      [p.ink, p.surface, p.backdrop].filter((t): t is string => !!t),
+    );
+    expect(named.filter((t) => !declared.has(t))).toEqual([]);
+  });
+
+  it("finds no semantic ink on a surface the pairs do not record", () => {
+    // `contrast.ts` declares the names as quoted list entries; it paints nothing.
+    const findings = sources(SRC_ROOT)
+      .filter((file) => !file.endsWith("/lib/contrast.ts"))
+      .flatMap((file) =>
+        readFileSync(file, "utf8")
+          .split("\n")
+          .flatMap((line) =>
+            unrecordedSemanticPairs(line).map(
+              (pair) => `${file.replace(/.*\/src\//, "src/")}: ${pair}`,
+            ),
+          ),
+      );
+    expect(findings).toEqual([]);
+  });
+
+  it("checks the mode's default surface when a line names only a legacy background", () => {
+    const findings = unrecordedSemanticPairs(
+      'className="text-on-accent bg-blue-600"',
+    );
+    expect(findings).toContain(
+      "--vantage-text-on-accent on --vantage-surface-subtle (light)",
+    );
+    expect(findings).toContain(
+      "--vantage-text-on-accent on --vantage-surface-chrome (dark)",
+    );
+  });
+
+  it("does not check the default surface when the line names a semantic background", () => {
+    const findings = unrecordedSemanticPairs(
+      'className="text-on-accent bg-accent-solid"',
+    );
+    expect(findings.some((f) => f.includes("surface-subtle"))).toBe(false);
+    expect(findings.some((f) => f.includes("surface-chrome"))).toBe(false);
+  });
+
+  it("rejects a semantic ink on an unrecorded surface, as §5.2 requires", () => {
+    expect(
+      unrecordedSemanticPairs('<p className="text-body bg-surface-strong">'),
+    ).toEqual([
+      "--vantage-text-body on --vantage-surface-strong (dark)",
+      "--vantage-text-body on --vantage-surface-strong (light)",
+    ]);
+  });
+
+  it("accepts a semantic ink on a recorded surface", () => {
+    expect(
+      unrecordedSemanticPairs('<p className="text-muted bg-surface">'),
+    ).toEqual([]);
+    expect(
+      unrecordedSemanticPairs(
+        '<p className="text-accent-strong bg-accent-wash">',
+      ),
+    ).toEqual([]);
+  });
+
+  it("holds 45 pairs, the count the design's §6 names", () => {
+    expect(SEMANTIC_TEXT_PAIRS).toHaveLength(45);
   });
 });

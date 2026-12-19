@@ -32,6 +32,253 @@
 @plugin "@tailwindcss/typography";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* PR 0 of docs/design/semantic-color-tokens.md: the 50 semantic role tokens.
+   Defaults live in @layer theme so an unlayered theme stylesheet outranks them.
+   `.dark` is declared after `:root` on purpose: both selectors have equal
+   specificity, so source order is what makes `.dark` win on `:root.dark`. */
+@layer theme {
+  :root {
+    --vantage-surface: var(--color-white);
+    --vantage-surface-backdrop: var(--color-slate-50);
+    --vantage-surface-chrome: var(--color-white);
+    --vantage-surface-subtle: var(--color-slate-100);
+    --vantage-surface-hover: var(--color-slate-100);
+    --vantage-surface-hover-subtle: var(--color-slate-50);
+    --vantage-surface-strong: var(--color-slate-200);
+    --vantage-surface-inverted: var(--color-slate-900);
+    --vantage-surface-scrim: color-mix(
+      in oklab,
+      var(--color-black) 50%,
+      transparent
+    );
+
+    --vantage-text-primary: var(--color-slate-900);
+    --vantage-text-body: var(--color-slate-700);
+    --vantage-text-secondary: var(--color-slate-600);
+    --vantage-text-muted: var(--color-slate-500);
+    --vantage-text-inverted: var(--color-white);
+    --vantage-text-on-accent: #ffffff;
+
+    --vantage-border-subtle: var(--color-slate-100);
+    --vantage-border: var(--color-slate-200);
+    --vantage-border-strong: var(--color-slate-300);
+    --vantage-focus-ring: var(--color-blue-500);
+
+    --vantage-accent-ink: var(--color-blue-600);
+    --vantage-accent-ink-strong: var(--color-blue-700);
+    --vantage-accent-wash: var(--color-blue-50);
+    --vantage-accent-wash-hover: var(--color-blue-100);
+    --vantage-accent-border: var(--color-blue-200);
+    --vantage-review-ink: var(--color-purple-600);
+    --vantage-review-ink-strong: var(--color-purple-700);
+    --vantage-review-wash: var(--color-purple-50);
+    --vantage-review-wash-hover: var(--color-purple-100);
+    --vantage-review-border: var(--color-purple-200);
+    --vantage-danger-ink: var(--color-red-600);
+    --vantage-danger-ink-strong: var(--color-red-700);
+    --vantage-danger-wash: var(--color-red-50);
+    --vantage-danger-wash-hover: var(--color-red-100);
+    --vantage-danger-border: var(--color-red-200);
+    --vantage-warning-ink: var(--color-amber-700);
+    --vantage-warning-ink-strong: var(--color-amber-700);
+    --vantage-warning-wash: var(--color-amber-50);
+    --vantage-warning-wash-hover: var(--color-amber-100);
+    --vantage-warning-border: var(--color-amber-200);
+    --vantage-success-ink: var(--color-green-700);
+    --vantage-success-ink-strong: var(--color-green-700);
+    --vantage-success-wash: var(--color-green-50);
+    --vantage-success-wash-hover: var(--color-green-100);
+    --vantage-success-border: var(--color-green-200);
+
+    --vantage-accent-solid: var(--color-blue-600);
+    --vantage-accent-solid-hover: var(--color-blue-700);
+    --vantage-danger-solid: var(--color-red-600);
+    --vantage-danger-solid-hover: var(--color-red-700);
+    --vantage-warning-solid: var(--color-amber-500);
+    --vantage-success-solid: var(--color-green-500);
+  }
+  .dark {
+    --vantage-surface: var(--color-slate-900);
+    --vantage-surface-backdrop: var(--color-slate-900);
+    --vantage-surface-chrome: var(--color-slate-800);
+    --vantage-surface-subtle: var(--color-slate-700);
+    --vantage-surface-hover: var(--color-slate-700);
+    --vantage-surface-hover-subtle: color-mix(
+      in oklab,
+      var(--color-slate-700) 50%,
+      transparent
+    );
+    --vantage-surface-strong: var(--color-slate-700);
+    --vantage-surface-inverted: var(--color-slate-100);
+    --vantage-surface-scrim: color-mix(
+      in oklab,
+      var(--color-black) 50%,
+      transparent
+    );
+
+    --vantage-text-primary: var(--color-slate-100);
+    --vantage-text-body: var(--color-slate-200);
+    --vantage-text-secondary: var(--color-slate-300);
+    --vantage-text-muted: var(--color-slate-400);
+    --vantage-text-inverted: var(--color-slate-900);
+    --vantage-text-on-accent: #ffffff;
+
+    --vantage-border-subtle: var(--color-slate-700);
+    --vantage-border: var(--color-slate-700);
+    --vantage-border-strong: var(--color-slate-600);
+    --vantage-focus-ring: var(--color-blue-500);
+
+    --vantage-accent-ink: var(--color-blue-400);
+    --vantage-accent-ink-strong: var(--color-blue-400);
+    --vantage-accent-wash: color-mix(
+      in oklab,
+      var(--color-blue-900) 30%,
+      transparent
+    );
+    --vantage-accent-wash-hover: color-mix(
+      in oklab,
+      var(--color-blue-900) 45%,
+      transparent
+    );
+    --vantage-accent-border: var(--color-blue-700);
+    --vantage-review-ink: var(--color-purple-400);
+    --vantage-review-ink-strong: var(--color-purple-300);
+    --vantage-review-wash: color-mix(
+      in oklab,
+      var(--color-purple-900) 30%,
+      transparent
+    );
+    --vantage-review-wash-hover: color-mix(
+      in oklab,
+      var(--color-purple-900) 45%,
+      transparent
+    );
+    --vantage-review-border: var(--color-purple-700);
+    --vantage-danger-ink: var(--color-red-400);
+    --vantage-danger-ink-strong: var(--color-red-300);
+    --vantage-danger-wash: color-mix(
+      in oklab,
+      var(--color-red-900) 30%,
+      transparent
+    );
+    --vantage-danger-wash-hover: color-mix(
+      in oklab,
+      var(--color-red-900) 45%,
+      transparent
+    );
+    --vantage-danger-border: var(--color-red-700);
+    --vantage-warning-ink: var(--color-amber-400);
+    --vantage-warning-ink-strong: var(--color-amber-300);
+    --vantage-warning-wash: color-mix(
+      in oklab,
+      var(--color-amber-900) 30%,
+      transparent
+    );
+    --vantage-warning-wash-hover: color-mix(
+      in oklab,
+      var(--color-amber-900) 45%,
+      transparent
+    );
+    --vantage-warning-border: var(--color-amber-800);
+    --vantage-success-ink: var(--color-green-400);
+    --vantage-success-ink-strong: var(--color-green-300);
+    --vantage-success-wash: color-mix(
+      in oklab,
+      var(--color-green-900) 30%,
+      transparent
+    );
+    --vantage-success-wash-hover: color-mix(
+      in oklab,
+      var(--color-green-900) 45%,
+      transparent
+    );
+    --vantage-success-border: var(--color-green-700);
+
+    --vantage-accent-solid: var(--color-blue-600);
+    --vantage-accent-solid-hover: var(--color-blue-700);
+    --vantage-danger-solid: var(--color-red-600);
+    --vantage-danger-solid-hover: var(--color-red-700);
+    --vantage-warning-solid: var(--color-amber-500);
+    --vantage-success-solid: var(--color-green-500);
+  }
+}
+
+/* Property-scoped bindings only (never --color-*): each namespace emits only
+   its own utilities, so `text-muted` cannot leak into `bg-muted`. `inline`
+   keeps `var(--vantage-*)` live on `.dark` subtrees. */
+@theme inline {
+  --background-color-surface: var(--vantage-surface);
+  --background-color-surface-backdrop: var(--vantage-surface-backdrop);
+  --background-color-surface-chrome: var(--vantage-surface-chrome);
+  --background-color-surface-subtle: var(--vantage-surface-subtle);
+  --background-color-surface-hover: var(--vantage-surface-hover);
+  --background-color-surface-hover-subtle: var(--vantage-surface-hover-subtle);
+  --background-color-surface-strong: var(--vantage-surface-strong);
+  --background-color-surface-inverted: var(--vantage-surface-inverted);
+  --background-color-surface-scrim: var(--vantage-surface-scrim);
+  --background-color-accent-wash: var(--vantage-accent-wash);
+  --background-color-accent-wash-hover: var(--vantage-accent-wash-hover);
+  --background-color-review-wash: var(--vantage-review-wash);
+  --background-color-review-wash-hover: var(--vantage-review-wash-hover);
+  --background-color-danger-wash: var(--vantage-danger-wash);
+  --background-color-danger-wash-hover: var(--vantage-danger-wash-hover);
+  --background-color-warning-wash: var(--vantage-warning-wash);
+  --background-color-warning-wash-hover: var(--vantage-warning-wash-hover);
+  --background-color-success-wash: var(--vantage-success-wash);
+  --background-color-success-wash-hover: var(--vantage-success-wash-hover);
+  --background-color-accent-solid: var(--vantage-accent-solid);
+  --background-color-accent-solid-hover: var(--vantage-accent-solid-hover);
+  --background-color-danger-solid: var(--vantage-danger-solid);
+  --background-color-danger-solid-hover: var(--vantage-danger-solid-hover);
+  --background-color-warning-solid: var(--vantage-warning-solid);
+  --background-color-success-solid: var(--vantage-success-solid);
+
+  --text-color-primary: var(--vantage-text-primary);
+  --text-color-body: var(--vantage-text-body);
+  --text-color-secondary: var(--vantage-text-secondary);
+  --text-color-muted: var(--vantage-text-muted);
+  --text-color-inverted: var(--vantage-text-inverted);
+  --text-color-on-accent: var(--vantage-text-on-accent);
+  --text-color-accent: var(--vantage-accent-ink);
+  --text-color-accent-strong: var(--vantage-accent-ink-strong);
+  --text-color-review: var(--vantage-review-ink);
+  --text-color-review-strong: var(--vantage-review-ink-strong);
+  --text-color-danger: var(--vantage-danger-ink);
+  --text-color-danger-strong: var(--vantage-danger-ink-strong);
+  --text-color-warning: var(--vantage-warning-ink);
+  --text-color-warning-strong: var(--vantage-warning-ink-strong);
+  --text-color-success: var(--vantage-success-ink);
+  --text-color-success-strong: var(--vantage-success-ink-strong);
+
+  --border-color-subtle: var(--vantage-border-subtle);
+  --border-color-default: var(--vantage-border);
+  --border-color-strong: var(--vantage-border-strong);
+  --border-color-accent: var(--vantage-accent-border);
+  --border-color-accent-strong: var(--vantage-accent-ink);
+  --border-color-review: var(--vantage-review-border);
+  --border-color-review-strong: var(--vantage-review-ink);
+  --border-color-danger: var(--vantage-danger-border);
+  --border-color-danger-strong: var(--vantage-danger-ink);
+  --border-color-warning: var(--vantage-warning-border);
+  --border-color-warning-strong: var(--vantage-warning-ink);
+  --border-color-success: var(--vantage-success-border);
+  --border-color-success-strong: var(--vantage-success-ink);
+
+  --ring-color-focus: var(--vantage-focus-ring);
+  --ring-color-accent: var(--vantage-accent-border);
+  --ring-color-accent-strong: var(--vantage-accent-ink);
+  --ring-color-review: var(--vantage-review-border);
+  --ring-color-review-strong: var(--vantage-review-ink);
+  --ring-color-danger: var(--vantage-danger-border);
+  --ring-color-danger-strong: var(--vantage-danger-ink);
+  --ring-color-warning: var(--vantage-warning-border);
+  --ring-color-warning-strong: var(--vantage-warning-ink);
+  --ring-color-success: var(--vantage-success-border);
+  --ring-color-success-strong: var(--vantage-success-ink);
+
+  --outline-color-focus: var(--vantage-focus-ring);
+}
+
 /* The vantage-md package ships its own components (e.g. the mermaid zoom
    modal). The app resolves it to package source (see vite.config.ts), so scan
    that source to keep classes used only inside the package from being purged. */

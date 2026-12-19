@@ -27,3 +27,20 @@ describe("cn utility", () => {
     expect(cn({ foo: true, bar: false, baz: true })).toBe("foo baz");
   });
 });
+
+describe("cn utility keeps the semantic classes", () => {
+  it("keeps a semantic text color alongside a font size", () => {
+    expect(cn("text-sm", "text-muted")).toBe("text-sm text-muted");
+    expect(cn("text-muted", "text-sm")).toBe("text-muted text-sm");
+  });
+
+  it("keeps a semantic ring color alongside a ring width", () => {
+    expect(cn("ring-2", "ring-focus")).toBe("ring-2 ring-focus");
+  });
+
+  it("replaces one semantic text color with another, not a font size", () => {
+    expect(cn("text-sm", "text-muted", "text-primary")).toBe(
+      "text-sm text-primary",
+    );
+  });
+});

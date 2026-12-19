@@ -255,3 +255,168 @@ export function contrast(a: string, b: string): number {
   const [x, y] = [luminance(a), luminance(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
+
+/*
+ * PR 0 of docs/design/semantic-color-tokens.md: the semantic layer's vocabulary
+ * and the pairs it is held to. Everything below names `--vantage-*` custom
+ * properties, which `index.css` declares on `:root` and `.dark` in `@layer
+ * theme`; `e2e/color_theme_contrast.spec.ts` resolves them in a browser and
+ * `textContrast.test.ts` scans class names against them.
+ */
+
+/** A semantic hue: its family in the Tailwind ramps, and its role name. */
+export const SEMANTIC_HUES = [
+  "accent",
+  "review",
+  "danger",
+  "warning",
+  "success",
+] as const;
+
+/** The five core roles every hue provides. */
+export const SEMANTIC_HUE_ROLES = [
+  "ink",
+  "ink-strong",
+  "wash",
+  "wash-hover",
+  "border",
+] as const;
+
+/** Neutral surfaces (9). */
+const SURFACE_TOKENS = [
+  "surface",
+  "surface-backdrop",
+  "surface-chrome",
+  "surface-subtle",
+  "surface-hover",
+  "surface-hover-subtle",
+  "surface-strong",
+  "surface-inverted",
+  "surface-scrim",
+] as const;
+
+/** Neutral text (6). */
+const TEXT_TOKENS = [
+  "text-primary",
+  "text-body",
+  "text-secondary",
+  "text-muted",
+  "text-inverted",
+  "text-on-accent",
+] as const;
+
+/** Neutral borders and focus (4). */
+const BORDER_TOKENS = [
+  "border-subtle",
+  "border",
+  "border-strong",
+  "focus-ring",
+] as const;
+
+/** Solid fills (6). */
+const SOLID_TOKENS = [
+  "accent-solid",
+  "accent-solid-hover",
+  "danger-solid",
+  "danger-solid-hover",
+  "warning-solid",
+  "success-solid",
+] as const;
+
+const HUE_TOKENS = SEMANTIC_HUES.flatMap((hue) =>
+  SEMANTIC_HUE_ROLES.map((role) => `${hue}-${role}`),
+);
+
+/** Every `--vantage-*` semantic role token PR 0 declares: 9 + 6 + 4 + 25 + 6 = 50. */
+export const SEMANTIC_TOKENS: readonly string[] = [
+  ...SURFACE_TOKENS,
+  ...TEXT_TOKENS,
+  ...BORDER_TOKENS,
+  ...HUE_TOKENS,
+  ...SOLID_TOKENS,
+].map((name) => `--vantage-${name}`);
+
+/** The surface a semantic ink is measured on, per mode, when no `bg-*` names another. */
+export const SEMANTIC_SURFACE: Record<ContrastMode, string> = {
+  light: "--vantage-surface-subtle",
+  dark: "--vantage-surface-chrome",
+};
+
+/**
+ * One semantic foreground/background pair. `backdrop`, when present, is painted
+ * first and `surface` composited over it (`source-over`), because `surface` is
+ * translucent (the `-wash` tokens in dark mode) and WCAG contrast is defined on
+ * the opaque result a reader actually sees.
+ */
+export interface SemanticTextPair {
+  readonly ink: string;
+  /** A token, or `null` for the mode's {@link SEMANTIC_SURFACE}. */
+  readonly surface: string | null;
+  readonly backdrop?: string;
+}
+
+/** The surface a pair sits on in a given mode: its own token, or the mode's default. */
+export function semanticSurfaceOf(
+  pair: SemanticTextPair,
+  mode: ContrastMode,
+): string {
+  return pair.surface ?? SEMANTIC_SURFACE[mode];
+}
+
+const INK_ON_WASH = (hue: string) => [
+  {
+    ink: `--vantage-${hue}-ink`,
+    surface: `--vantage-${hue}-wash`,
+    backdrop: "--vantage-surface-chrome",
+  },
+  {
+    ink: `--vantage-${hue}-ink`,
+    surface: `--vantage-${hue}-wash`,
+    backdrop: "--vantage-surface",
+  },
+  {
+    ink: `--vantage-${hue}-ink-strong`,
+    surface: `--vantage-${hue}-wash`,
+    backdrop: "--vantage-surface-chrome",
+  },
+  {
+    ink: `--vantage-${hue}-ink-strong`,
+    surface: `--vantage-${hue}-wash`,
+    backdrop: "--vantage-surface",
+  },
+];
+
+/**
+ * The 45 role pairs PR 0 holds to {@link CONTRAST_FLOOR}: 12 neutral text on
+ * neutral surfaces, 3 inverted/on-accent, 10 hue ink on `surface-subtle`, and
+ * 20 hue ink on translucent washes (composited over chrome and over canvas).
+ */
+export const SEMANTIC_TEXT_PAIRS: readonly SemanticTextPair[] = [
+  ...(
+    [
+      "--vantage-text-primary",
+      "--vantage-text-body",
+      "--vantage-text-secondary",
+      "--vantage-text-muted",
+    ] as const
+  ).flatMap((ink) =>
+    [
+      "--vantage-surface",
+      "--vantage-surface-chrome",
+      "--vantage-surface-subtle",
+    ].map((surface) => ({
+      ink,
+      surface,
+    })),
+  ),
+  { ink: "--vantage-text-inverted", surface: "--vantage-surface-inverted" },
+  { ink: "--vantage-text-on-accent", surface: "--vantage-accent-solid" },
+  { ink: "--vantage-text-on-accent", surface: "--vantage-danger-solid" },
+  ...SEMANTIC_HUES.flatMap((hue) =>
+    (["ink", "ink-strong"] as const).map((role) => ({
+      ink: `--vantage-${hue}-${role}`,
+      surface: null,
+    })),
+  ),
+  ...SEMANTIC_HUES.flatMap((hue) => INK_ON_WASH(hue)),
+];

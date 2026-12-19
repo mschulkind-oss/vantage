@@ -83,6 +83,12 @@
   --color-amber-400: #df8e1d;
   --color-amber-500: #df8e1d;
   --color-yellow-500: #df8e1d;
+
+  /* Semantic overrides (OQ-ST2 = A): the solid accent, which the built-in
+   * default (blue-600) does not carry clear of the 3:1 floor on Lila's dark
+   * ramp. Nothing paints these yet, so no existing component changes color. */
+  --vantage-accent-solid: var(--color-blue-600);
+  --vantage-accent-solid-hover: var(--color-blue-700);
 }
 
 /* ── dark: Mocha ── */
@@ -137,4 +143,8 @@
   --color-amber-400: #ebd391;
   --color-amber-500: #ebd391;
   --color-yellow-500: #ebd391;
+
+  /* Semantic overrides (OQ-ST2 = A): see the light block. */
+  --vantage-accent-solid: var(--color-blue-700);
+  --vantage-accent-solid-hover: var(--color-blue-800);
 }

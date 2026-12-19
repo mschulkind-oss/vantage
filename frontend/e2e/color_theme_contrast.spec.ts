@@ -50,11 +50,14 @@ import {
   CONTRAST_FLOOR,
   CONTRAST_MODES,
   REFERENCE_COLORS,
+  SEMANTIC_TEXT_PAIRS,
+  SEMANTIC_TOKENS,
   TEXT_PAIRS,
   colorVariable,
   contrast,
   measuredTokens,
   pairKey,
+  semanticSurfaceOf,
   type ColorToken,
   type ContrastMode,
   type TextPair,
@@ -75,6 +78,26 @@ interface Measured {
   colors: Record<ColorToken, string | null>;
   /** Computed colors of real elements, to prove the page moved at all. */
   page: Record<string, string>;
+  /** The PR 0 semantic layer, in this mode (see `measureSemantic`). */
+  semantic: SemanticMeasured;
+}
+
+/** One resolved semantic token: opaque `#rrggbb` and its alpha, 0–255. */
+interface SemanticColor {
+  hex: string;
+  alpha: number;
+}
+
+/** What the `--vantage-*` layer resolved to in one theme and mode. */
+interface SemanticMeasured {
+  /** Each name in `SEMANTIC_TOKENS`, or `null` when it could not be read. */
+  tokens: Record<string, SemanticColor | null>;
+  /**
+   * Each entry of `SEMANTIC_TEXT_PAIRS`, in order: the ink's surface as the
+   * reader sees it — the backdrop with the surface composited over it — or
+   * `null` when either end could not be read.
+   */
+  pairs: (string | null)[];
 }
 
 interface Theme {
@@ -120,6 +143,27 @@ async function offeredThemes(page: Page): Promise<Theme[]> {
 
 function hasDark(theme: Theme): boolean {
   return !/\(light only\)$/.test(theme.label);
+}
+
+/**
+ * Slate and the six built-in themes. The semantic guards require these in both
+ * modes: an unmeasured one is a failure, never a silent skip.
+ */
+const REQUIRED_THEMES = [
+  DEFAULT_THEME,
+  "catppuccin",
+  "gruvbox",
+  "lila",
+  "nord",
+  "solarized",
+  "tokyo-night",
+];
+
+/** The measurement of one theme in one mode, or a failure naming what is missing. */
+function measuredOf(theme: Theme, mode: ContrastMode): Measured {
+  const measured = theme.modes[mode];
+  if (!measured) throw new Error(`${theme.id} (${mode}) was not measured`);
+  return measured;
 }
 
 /** Pick `id` the way a reader does, and wait until its variables are in effect. */
@@ -168,7 +212,7 @@ async function chooseMode(page: Page, mode: ContrastMode): Promise<void> {
  *   color read back as this one's. A fresh context starts from black, so a
  *   color that cannot be painted reads as black and fails loudly.
  */
-async function measure(page: Page): Promise<Measured> {
+async function measure(page: Page): Promise<Omit<Measured, "semantic">> {
   // The property names are built out here rather than in the page, so the
   // `--color-` convention has one definition and it is the shared module's.
   const properties = TOKENS.map(
@@ -224,6 +268,104 @@ async function measure(page: Page): Promise<Measured> {
 }
 
 /**
+ * The `--vantage-*` layer, read the same way {@link measure} reads `--color-*`,
+ * plus the one thing that layer adds: translucent surfaces. A `-wash` in dark
+ * mode is a `color-mix()` with alpha, so the pair it sits under is measured on
+ * the opaque pixel a reader sees — `backdrop` painted first, `surface` on top
+ * (`source-over`) — not on the surface's own RGB.
+ *
+ * `mode` only selects which surface each pair names; the page reads whatever
+ * the active mode declares.
+ */
+async function measureSemantic(
+  page: Page,
+  mode: ContrastMode,
+): Promise<SemanticMeasured> {
+  const pairs = SEMANTIC_TEXT_PAIRS.map((pair) => ({
+    ink: pair.ink,
+    surface: semanticSurfaceOf(pair, mode),
+    backdrop: pair.backdrop ?? null,
+  }));
+  return page.evaluate(
+    ({ tokens, pairs }) => {
+      const root = document.documentElement;
+      // The computed color of a token, as the engine wrote it, or null when it
+      // is not a color. An invalid value (`10px`) makes `color: var(--x)`
+      // inherit from the parent, so one probe cannot tell a color from that
+      // inheritance: two probes under different sentinel parents agree only
+      // when the token itself resolved to a color.
+      const readUnder = (property: string, parent: string): string => {
+        const holder = document.createElement("span");
+        holder.style.display = "none";
+        holder.style.color = parent;
+        const probe = document.createElement("span");
+        probe.style.color = `var(${property})`;
+        holder.appendChild(probe);
+        root.appendChild(holder);
+        const computed = getComputedStyle(probe).color;
+        holder.remove();
+        return computed;
+      };
+      const computedOf = (property: string): string | null => {
+        const declared = getComputedStyle(root)
+          .getPropertyValue(property)
+          .trim();
+        if (!declared) return null;
+        const a = readUnder(property, "rgba(1, 2, 3, 0.25)");
+        const b = readUnder(property, "rgba(250, 251, 252, 0.5)");
+        return a && a === b ? a : null;
+      };
+      // A fresh canvas per paint, for the reason `measure` gives: a shared one
+      // would carry the previous color through an invalid assignment.
+      const paint = (
+        layers: string[],
+      ): [number, number, number, number] | null => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return null;
+        ctx.clearRect(0, 0, 1, 1);
+        for (const layer of layers) {
+          ctx.fillStyle = layer;
+          ctx.fillRect(0, 0, 1, 1);
+        }
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+        return [r, g, b, a];
+      };
+      const hex = ([r, g, b]: number[]) =>
+        `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+
+      const resolved: Record<string, SemanticColor | null> = {};
+      const css: Record<string, string | null> = {};
+      for (const token of tokens) {
+        const color = computedOf(token);
+        css[token] = color;
+        const painted = color ? paint([color]) : null;
+        resolved[token] = painted
+          ? { hex: hex(painted), alpha: painted[3] }
+          : null;
+      }
+
+      const composites = pairs.map(({ surface, backdrop }) => {
+        const top = css[surface] ?? computedOf(surface);
+        if (!top) return null;
+        const layers: string[] = [];
+        if (backdrop) {
+          const under = css[backdrop] ?? computedOf(backdrop);
+          if (!under) return null;
+          layers.push(under);
+        }
+        layers.push(top);
+        const painted = paint(layers);
+        return painted ? hex(painted) : null;
+      });
+      return { tokens: resolved, pairs: composites };
+    },
+    { tokens: [...SEMANTIC_TOKENS], pairs },
+  );
+}
+
+/**
  * Drive the picker over every theme the app offers, in both modes, and bring
  * back what each one resolved to. One pass, one page: nothing here reloads, so
  * the reader's own sequence of clicks is what the measurements come from.
@@ -243,7 +385,10 @@ async function scanThemes(page: Page): Promise<Theme[]> {
     for (const mode of CONTRAST_MODES) {
       if (mode === "dark" && !hasDark(theme)) continue;
       await chooseMode(page, mode);
-      theme.modes[mode] = await measure(page);
+      theme.modes[mode] = {
+        ...(await measure(page)),
+        semantic: await measureSemantic(page, mode),
+      };
     }
   }
   return themes;
@@ -433,6 +578,71 @@ test.describe("every color theme keeps the app's text legible", () => {
       }
     }
     expect(drifted).toEqual([]);
+  });
+});
+
+test.describe("the semantic layer resolves and holds the floor", () => {
+  test("measures Slate and all six built-in themes, in both modes", async ({
+    palettes,
+  }) => {
+    const ids = palettes.map((t) => t.id);
+    expect(ids, "the Colors select offered too few themes").toEqual(
+      expect.arrayContaining(REQUIRED_THEMES),
+    );
+    for (const id of REQUIRED_THEMES) {
+      const theme = palettes.find((t) => t.id === id);
+      expect(theme, id).toBeDefined();
+      expect(
+        CONTRAST_MODES.filter((mode) => !theme?.modes[mode]),
+        `${id} was not measured in these modes`,
+      ).toEqual([]);
+    }
+  });
+
+  test(`all ${SEMANTIC_TOKENS.length} semantic tokens resolve to a visible color in every theme and mode`, async ({
+    palettes,
+  }) => {
+    expect(SEMANTIC_TOKENS).toHaveLength(50);
+    for (const theme of palettes) {
+      for (const mode of CONTRAST_MODES) {
+        const measured = measuredOf(theme, mode);
+        expect(
+          SEMANTIC_TOKENS.filter((token) => {
+            const color = measured.semantic.tokens[token];
+            return !color || color.alpha === 0;
+          }),
+          `${theme.id} (${mode}) could not resolve these semantic tokens`,
+        ).toEqual([]);
+      }
+    }
+  });
+
+  test(`all ${SEMANTIC_TEXT_PAIRS.length} semantic text pairs clear ${CONTRAST_FLOOR}:1 in every theme and mode`, async ({
+    palettes,
+  }) => {
+    expect(SEMANTIC_TEXT_PAIRS).toHaveLength(45);
+    for (const theme of palettes) {
+      for (const mode of CONTRAST_MODES) {
+        const measured = measuredOf(theme, mode);
+        const failures: string[] = [];
+        SEMANTIC_TEXT_PAIRS.forEach((pair, i) => {
+          const ink = measured.semantic.tokens[pair.ink];
+          const surface = measured.semantic.pairs[i];
+          const label = `${pair.ink} on ${semanticSurfaceOf(pair, mode)}${pair.backdrop ? ` over ${pair.backdrop}` : ""}`;
+          if (!ink || surface === null) {
+            failures.push(`${label}: could not be measured`);
+            return;
+          }
+          const ratio = contrast(ink.hex, surface);
+          if (ratio < CONTRAST_FLOOR) {
+            failures.push(
+              `${label}: ${ink.hex} on ${surface} is ${format(ratio)}:1`,
+            );
+          }
+        });
+        expect(failures, `${theme.id} (${mode})`).toEqual([]);
+      }
+    }
   });
 });
 

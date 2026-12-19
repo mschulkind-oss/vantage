@@ -25,6 +25,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, it, expect } from "vitest";
+import { SEMANTIC_TOKENS } from "./contrast";
 
 /** See `directiveTheme.test.ts`: a literal URL here is rewritten by Vite. */
 function read(path: string): string {
@@ -503,4 +504,179 @@ describe("the review UI's colors", () => {
       "var(--color-amber-700)",
     );
   });
+});
+
+/** The body of the `@layer theme { … }` block, by brace matching. */
+function layerBody(css: string, name: string): string {
+  const start = css.indexOf(`@layer ${name} {`);
+  if (start >= 0) return blockAt(css, start, `@layer ${name}`);
+  const theme = css.indexOf(`@${name} {`);
+  expect(theme, `@${name}`).toBeGreaterThanOrEqual(0);
+  return blockAt(css, theme, `@${name}`);
+}
+
+/** The text of the `{ … }` block whose header starts at `start`, by brace matching. */
+function blockAt(css: string, start: number, what: string): string {
+  let depth = 0;
+  for (let i = css.indexOf("{", start); i < css.length; i++) {
+    if (css[i] === "{") depth++;
+    if (css[i] === "}" && --depth === 0) return css.slice(start, i + 1);
+  }
+  throw new Error(`unclosed ${what}`);
+}
+
+describe("the semantic token layer (PR 0)", () => {
+  const theme = layerBody(indexCss, "theme");
+  const root = declarations(ruleFor(theme, ":root").body);
+  const dark = declarations(ruleFor(theme, ".dark").body);
+  const inline = layerBody(indexCss, "theme inline");
+
+  it("declares exactly the fifty tokens the design names", () => {
+    expect(SEMANTIC_TOKENS).toHaveLength(50);
+  });
+
+  it("declares every semantic token on :root and on .dark in @layer theme", () => {
+    for (const token of SEMANTIC_TOKENS) {
+      expect(root, `:root ${token}`).toHaveProperty(token);
+      expect(dark, `.dark ${token}`).toHaveProperty(token);
+    }
+  });
+
+  it("defaults the dark solid accent to blue-600 and its hover to blue-700", () => {
+    expect(dark["--vantage-accent-solid"]).toBe("var(--color-blue-600)");
+    expect(dark["--vantage-accent-solid-hover"]).toBe("var(--color-blue-700)");
+  });
+
+  it("binds through @theme inline by property, never through a --color-* namespace", () => {
+    expect(inline).toContain(
+      "--background-color-surface: var(--vantage-surface);",
+    );
+    expect(inline).toContain("--text-color-muted: var(--vantage-text-muted);");
+    expect(inline).not.toMatch(
+      /--color-(?:surface|text|border|ring|outline|accent|danger|warning|success|review|focus)/,
+    );
+  });
+
+  it("declares .dark after :root, so equal specificity lets .dark win", () => {
+    expect(theme.indexOf(".dark {")).toBeGreaterThan(theme.indexOf(":root {"));
+  });
+
+  it("keeps every var() reference acyclic, through the semantic layer", () => {
+    const refs = (body: string) =>
+      [...body.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]);
+    // Each name maps to the names it reads. A reader cycle would be a
+    // `var()` that never resolves, which no assertion above would notice.
+    const graph = new Map<string, string[]>();
+    for (const body of [root, dark]) {
+      for (const [name, value] of Object.entries(body)) {
+        graph.set(name, [...(graph.get(name) ?? []), ...refs(value)]);
+      }
+    }
+    const visiting = new Set<string>();
+    const done = new Set<string>();
+    const cyclic: string[] = [];
+    const visit = (name: string): void => {
+      if (done.has(name)) return;
+      if (visiting.has(name)) {
+        cyclic.push(name);
+        return;
+      }
+      visiting.add(name);
+      for (const next of graph.get(name) ?? []) visit(next);
+      visiting.delete(name);
+      done.add(name);
+    };
+    for (const name of graph.keys()) visit(name);
+    expect(cyclic).toEqual([]);
+  });
+
+  it("binds only property-scoped utilities in @theme inline, each to a declared token", () => {
+    const bindings = [
+      ...inline.matchAll(/^\s*(--[\w-]+):\s*var\((--[\w-]+)\);/gm),
+    ].map((m) => ({ name: m[1], target: m[2] }));
+    expect(bindings.length).toBeGreaterThan(0);
+    const scoped = /^--(background|text|border|ring|outline)-color-[\w-]+$/;
+    const unscoped = bindings.filter((b) => !scoped.test(b.name));
+    expect(unscoped.map((b) => b.name)).toEqual([]);
+    const declaredNames = new Set([...Object.keys(root), ...Object.keys(dark)]);
+    const dangling = bindings.filter((b) => !declaredNames.has(b.target));
+    expect(dangling.map((b) => `${b.name} -> ${b.target}`)).toEqual([]);
+  });
+});
+
+/**
+ * The property-scoped `@theme inline` bindings each semantic token must have,
+ * one row per token, as the utilities of design §3 need them. A token whose
+ * binding is deleted fails here by name, even if the raw `--vantage-*` value
+ * still resolves in a browser.
+ */
+const REQUIRED_BINDINGS: Record<string, string[]> = {
+  "--vantage-surface": ["--background-color-surface"],
+  "--vantage-surface-backdrop": ["--background-color-surface-backdrop"],
+  "--vantage-surface-chrome": ["--background-color-surface-chrome"],
+  "--vantage-surface-subtle": ["--background-color-surface-subtle"],
+  "--vantage-surface-hover": ["--background-color-surface-hover"],
+  "--vantage-surface-hover-subtle": ["--background-color-surface-hover-subtle"],
+  "--vantage-surface-strong": ["--background-color-surface-strong"],
+  "--vantage-surface-inverted": ["--background-color-surface-inverted"],
+  "--vantage-surface-scrim": ["--background-color-surface-scrim"],
+  "--vantage-text-primary": ["--text-color-primary"],
+  "--vantage-text-body": ["--text-color-body"],
+  "--vantage-text-secondary": ["--text-color-secondary"],
+  "--vantage-text-muted": ["--text-color-muted"],
+  "--vantage-text-inverted": ["--text-color-inverted"],
+  "--vantage-text-on-accent": ["--text-color-on-accent"],
+  "--vantage-border-subtle": ["--border-color-subtle"],
+  "--vantage-border": ["--border-color-default"],
+  "--vantage-border-strong": ["--border-color-strong"],
+  "--vantage-focus-ring": ["--ring-color-focus", "--outline-color-focus"],
+  "--vantage-accent-solid": ["--background-color-accent-solid"],
+  "--vantage-accent-solid-hover": ["--background-color-accent-solid-hover"],
+  "--vantage-danger-solid": ["--background-color-danger-solid"],
+  "--vantage-danger-solid-hover": ["--background-color-danger-solid-hover"],
+  "--vantage-warning-solid": ["--background-color-warning-solid"],
+  "--vantage-success-solid": ["--background-color-success-solid"],
+};
+
+for (const hue of ["accent", "review", "danger", "warning", "success"]) {
+  Object.assign(REQUIRED_BINDINGS, {
+    [`--vantage-${hue}-ink`]: [
+      `--text-color-${hue}`,
+      `--border-color-${hue}-strong`,
+      `--ring-color-${hue}-strong`,
+    ],
+    [`--vantage-${hue}-ink-strong`]: [`--text-color-${hue}-strong`],
+    [`--vantage-${hue}-wash`]: [`--background-color-${hue}-wash`],
+    [`--vantage-${hue}-wash-hover`]: [`--background-color-${hue}-wash-hover`],
+    [`--vantage-${hue}-border`]: [
+      `--border-color-${hue}`,
+      `--ring-color-${hue}`,
+    ],
+  });
+}
+
+describe("every semantic token has its property-scoped binding (PR 0)", () => {
+  const inline = layerBody(indexCss, "theme inline");
+  const bindings = new Map(
+    [...inline.matchAll(/^\s*(--[\w-]+):\s*var\((--[\w-]+)\);/gm)].map((m) => [
+      m[1],
+      m[2],
+    ]),
+  );
+
+  it("covers exactly the fifty semantic tokens", () => {
+    expect(Object.keys(REQUIRED_BINDINGS).sort()).toEqual(
+      [...SEMANTIC_TOKENS].sort(),
+    );
+  });
+
+  it.each(SEMANTIC_TOKENS)(
+    "binds %s through a property-scoped namespace",
+    (token) => {
+      const names = REQUIRED_BINDINGS[token] ?? [];
+      expect(names.length).toBeGreaterThan(0);
+      const missing = names.filter((name) => bindings.get(name) !== token);
+      expect(missing, `${token} is missing these bindings`).toEqual([]);
+    },
+  );
 });
