@@ -214,7 +214,7 @@ Tailwind utilities omit the prefix via `@theme inline` ([§3.5](#35-tailwind-v4-
 | `--vantage-surface-subtle` | `bg-surface-subtle` | `var(--color-slate-100)` | `var(--color-slate-700)` | Neutral chips, raised list headers, segmented-control tracks, subtle wells (`FileTree.tsx:335`) |
 | `--vantage-surface-hover` | `bg-surface-hover` | `var(--color-slate-100)` | `var(--color-slate-700)` | Resting button/row hover fill on chrome and canvas (`FileTree.tsx:212`) |
 | `--vantage-surface-hover-subtle` | `bg-surface-hover-subtle` | `var(--color-slate-50)` | `color-mix(in oklab, var(--color-slate-700) 50%, transparent)` | Soft table/card row hover (`AppShell.tsx:866`) |
-| `--vantage-surface-strong` | `bg-surface-strong` | `var(--color-slate-200)` | `var(--color-slate-700)` | Pressed controls, `<kbd>` caps, hover on subtle chips (`KeyboardShortcuts.tsx:112`) |
+| `--vantage-surface-strong` | `bg-surface-strong` | `var(--color-slate-200)` | `var(--color-slate-700)` | Pressed controls, `<kbd>` caps, hover on subtle chips (`KeyboardShortcuts.tsx:248`) |
 | `--vantage-surface-inverted` | `bg-surface-inverted` | `var(--color-slate-900)` | `var(--color-slate-100)` | Tooltips and inverted floating tags (`TooltipLayer.tsx:248`) |
 | `--vantage-surface-scrim` | `bg-surface-scrim` | `color-mix(in oklab, var(--color-black) 50%, transparent)` | `color-mix(in oklab, var(--color-black) 50%, transparent)` | Modal and mobile-sidebar backdrops (`Modal.tsx:55`) |
 
@@ -395,7 +395,8 @@ against the workspace's `tailwindcss@4.3.3` compiler and `tailwind-merge`):
   `from-blue-500 to-indigo-600` app badges (`AppShell.tsx:527`,
   `RecentsModal.tsx:182`, `HistoryPage.tsx:108`, `RecentsPage.tsx:86` —
   including the inner `<GitBranch className="text-white" />` icon at
-  `AppShell.tsx:528`, which stays on `text-white` so the static semantic
+  `AppShell.tsx:528` and `<Clock className="text-white" />` icon at
+  `RecentsModal.tsx:183`, both staying on `text-white` so the static semantic
   scanner does not measure `text-on-accent` against `SEMANTIC_SURFACE` on a
   background-less line), two
   diff-header gradients (`DiffViewer.tsx:99-100`), and one purple review accent
@@ -458,22 +459,52 @@ policy (**A — bounded collapse with unified dark washes**).
    ramp step in **one** mode (light or dark, never both). Two-step snaps and
    two-mode snaps are forbidden unless explicitly approved by owner ruling.
    - **Outliers that would exceed this bound do not silently snap:** the small
-     set of rare opaque pairings that sit ≥2 steps away or differ in both modes
-     — `FilePicker.tsx:418` and `RoadmapPicker.tsx` selected-row
-     `text-blue-900 / dark:text-blue-100` (2 sites), `WorkPage.tsx:569` conflict
+     set of rare pairings that sit ≥2 steps away, differ in both modes, or have
+     no matching token in the 50-token vocabulary — `FilePicker.tsx:418` and
+     `ProjectPicker.tsx:213` selected-row `text-blue-900 / dark:text-blue-100`
+     (2 sites; fixing an earlier misattribution to `RoadmapPicker.tsx`, which
+     uses `text-blue-700 / dark:text-blue-400` at line 603 — their background
+     migrates to `bg-accent-wash` under the owner's 2026-12-19 ruling for
+     [OQ-ST1](#decision-ledger) = A ["migrate FilePicker.tsx and
+     ProjectPicker.tsx selected rows from bg-blue-50 dark:bg-blue-900/30 to
+     bg-accent-wash" and "update the two component test assertions in
+     frontend/src/components/FilePicker.test.tsx (lines 104-105) and
+     frontend/src/components/ProjectPicker.test.tsx (lines 81-82) to expect
+     bg-accent-wash"], while the ink stays on its ramp utilities because
+     snapping to `text-accent-strong` [`blue-700 / blue-400`] would exceed this
+     invariant without owner approval), `WorkPage.tsx:569` conflict
      badges `text-amber-700 / dark:text-amber-100` (3 sites),
      `PlanningLifecycleBanner.tsx:72` dashed `border-slate-500 /
      dark:border-slate-400` (1 site), `DegradedBanner.tsx:144` /
      `CommentSessionViews.tsx:209` `border-amber-300 / dark:border-amber-600|700`
-     (3 sites), `SettingsDropdown.tsx:164` `text-slate-900 / dark:text-white`
-     (1 site), and `DiffViewer.tsx:92, 174` modal header/footer chrome bars
+     (3 sites), `SettingsDropdown.tsx:164, 176` paired active Light/Dark mode
+     toggle buttons (`bg-slate-100 text-slate-900 dark:bg-slate-600
+     dark:text-white` and `bg-slate-700 text-white`, asserted by
+     `SettingsDropdown.test.tsx:436, 440, 459`, 2 sites), `RecentsModal.tsx:217`
+     animated refresh progress bar `bg-blue-500` (1 site, same shade in both
+     modes — snapping to `bg-accent-solid` [`blue-600 / blue-600`] would be a
+     two-mode snap, and `--vantage-focus-ring` has no `bg-*` utility by P3),
+     `RoadmapPicker.tsx:408` trigger hover border `hover:border-slate-400
+     dark:hover:border-slate-500` (1 site, one neutral border rung beyond
+     `border-strong` [`slate-300 / slate-600`]; the rest of line 408 migrates to
+     `border-strong bg-surface-chrome text-primary hover:bg-surface-hover-subtle
+     focus-visible:outline-focus`), `RoadmapPicker.tsx:498` translucent popover
+     ring `ring-slate-900/10 dark:ring-slate-100/15` (1 site, no neutral
+     `--ring-color-*` token in [§3.3](#33-neutral-borders-dividers-and-focus-4-tokens)),
+     `StyleGuideModal.tsx:38` copy-button hover `hover:bg-slate-50
+     dark:hover:bg-slate-600` (1 site — snapping to `hover:bg-surface-hover`
+     [`slate-100 / slate-700`] would move one step in both modes, violating this
+     invariant without owner approval; the rest of line 38 migrates to
+     `bg-surface-chrome border-default text-secondary`),
+     and `DiffViewer.tsx:92, 174` modal header/footer chrome bars
      `bg-slate-50 / dark:bg-slate-800` (2 sites, where mapping to
      `bg-surface-chrome` [`white / slate-800`] would cross from `slate-50` to
      the separate theme-overridable `--color-white` token and mapping to
      `bg-surface-backdrop` [`slate-50 / slate-900`] would flatten the bars into
      the modal's `slate-900` body in dark mode) — stay explicitly allowlisted on
      their existing ramp utilities rather than violating this invariant or the
-     cross-family bound below. For the two floating opaque warning
+     cross-family bound below (designer-proposed PR 2 allowlist additions,
+     overturnable by owner). For the two floating opaque warning
      toasts (`DegradedBanner.tsx:144` and `CommentSessionViews.tsx:209`),
      composing `bg-warning-wash dark:bg-surface-chrome` and
      `text-warning dark:text-primary` / `dark:text-body` preserves opaque dark
@@ -553,11 +584,16 @@ same-step minor-family normalizations second, opacity normalizations last).
 | `text-slate-500 / dark:text-slate-300` (6) | `text-muted` (`500 / 400`) | Light exact; dark +1 step deeper |
 | `border-slate-200 / dark:border-slate-600` (17) | `border-default` (`200 / 700`) for panels; `border-strong` (`300 / 600`) for inputs | ±1 step in one mode only |
 | `border-slate-100 / dark:border-slate-600` (3) | `border-subtle` (`100 / 700`) | Light exact; dark +1 step softer |
-| `bg-slate-50 / dark:bg-slate-800` (3 inset/gutter sites: `DiffViewer.tsx:66`, `ScanAnalysisPage.tsx:277`, `PlanningQuestionCard.tsx:1990`; 2 modal chrome bars in `DiffViewer.tsx:92, 174` stay allowlisted per [§4.1](#41-hard-invariants-hold-under-every-pr)) | `bg-surface-backdrop` (`50 / 900`) | Light exact; dark +1 step darker on `slate` (no `slate-50 → white` cross-family shift) |
+| `bg-slate-50 / dark:bg-slate-800` and `bg-slate-50 / dark:bg-slate-800/80` (4 inset/gutter/footer sites: `DiffViewer.tsx:66`, `ScanAnalysisPage.tsx:277`, `PlanningQuestionCard.tsx:1990`, and `KeyboardShortcuts.tsx:245` footer below a `bg-surface-chrome` body; 2 modal chrome bars in `DiffViewer.tsx:92, 174` stay allowlisted per [§4.1](#41-hard-invariants-hold-under-every-pr)) | `bg-surface-backdrop` (`50 / 900`) | Light exact; dark +1 step darker on `slate` (no `slate-50 → white` cross-family shift; separates `KeyboardShortcuts.tsx:245` from its `bg-surface-chrome` body) |
 | `bg-white / dark:bg-slate-700` (2) | `bg-surface-chrome` (`white / 800`) | Light exact (`white`); dark +1 step darker on `slate` |
+| `bg-slate-200 / dark:bg-slate-600` (1, `SettingsDropdown.tsx:136`) | `bg-surface-strong` (`200 / 700`) | Light exact; dark +1 step darker |
 | `bg-slate-100 / dark:bg-slate-800` (5) | `bg-surface-subtle` (`100 / 700`) | Light exact; dark -1 step lighter |
 | `bg-slate-50 / dark:bg-slate-700` (3) | `bg-surface-subtle` (`100 / 700`) | Light +1 step darker; dark exact |
+| `hover:bg-slate-50 / dark:hover:bg-slate-700` (4, `SettingsDropdown.tsx:165, 177`, `FilePicker.tsx:419`, `ProjectPicker.tsx:214`) | `hover:bg-surface-hover` (`100 / 700`) | Light +1 step darker; dark exact |
+| `bg-slate-50 / dark:bg-slate-700/20` (1, `RecentsModal.tsx:280` zebra stripe) | `bg-surface-hover-subtle` (`50 / 700/50`) | Light exact; dark stays on translucent `slate-700` (+30 pp opacity over `bg-surface-chrome`) |
+| `group-hover:text-slate-900 / dark:group-hover:text-white` and `hover:text-slate-900 / dark:hover:text-white` (6, `SettingsDropdown.tsx:228, 252, 277, 289, 301, 317`) | `group-hover:text-primary` / `hover:text-primary` (`900 / 100`) | **Designer proposal (overturnable by owner):** light exact; dark moves hover emphasis ink off overloaded `--color-white` onto the theme's brightest neutral text rung `slate-100` |
 | `text-blue-700 / dark:text-blue-300` (6) | `text-accent-strong` (`700 / 400`) | Light exact; dark +1 step deeper |
+| `border-blue-500 / dark:border-blue-400` (1, `RoadmapPicker.tsx:410`) | `border-accent-strong` (`600 / 400`) | Light +1 step darker; dark exact |
 | `text-amber-600 / dark:text-amber-400` (6) | `text-warning` (`700 / 400`) | Light +1 step darker (fixes 2.92:1 → 4.59:1); dark exact |
 | `text-green-600 / dark:text-green-400` (4) | `text-success` (`700 / 400`) | Light +1 step darker (fixes 2.94:1 → 4.51:1); dark exact |
 | `border-amber-600 / dark:border-amber-400` (5, `PlanningLifecycleBanner.tsx`) | `border-warning-strong` (`amber-700 / 400`) | Light +1 step darker; dark exact |
@@ -658,15 +694,24 @@ checkable assertions before any component moves:
      resolution in PR 0; whenever a migrated component paints text directly on
      one of these surfaces (for example `text-primary` on
      `bg-surface-backdrop` at `AppShell.tsx:495` in PR 1, or `text-body` on
-     `bg-surface-strong` in later PRs), `textContrast.test.ts` flags it until
-     that pair is added to `SEMANTIC_TEXT_PAIRS`. The PR 0 count of **45** is a
-     starting floor, not a fixed ceiling: starting in PR 1 (which appends
+     `bg-surface-strong` at `SettingsDropdown.tsx:136` / `KeyboardShortcuts.tsx:248`
+     and `bg-surface-backdrop` at `StyleGuideModal.tsx:55` in PR 2),
+     `textContrast.test.ts` flags it until that pair is added to
+     `SEMANTIC_TEXT_PAIRS`. The PR 0 count of **45** is a
+     starting floor, not a fixed ceiling: PR 1 appends
      `{ ink: "--vantage-text-primary", surface: "--vantage-surface-backdrop" }`,
-     raising the count to 46), the length checks in
+     and PR 2 appends
+     `{ ink: "--vantage-text-body", surface: "--vantage-surface-strong" }` and
+     `{ ink: "--vantage-text-body", surface: "--vantage-surface-backdrop" }`
+     (also switching the unrecorded-surface unit test fixture at
+     [`textContrast.test.ts`](../../frontend/src/lib/textContrast.test.ts#L492-L498)
+     from `bg-surface-strong` to a surface that remains unrecorded, such as
+     `bg-surface-hover` or `bg-surface-scrim`); whichever migration PR lands
+     first relaxes the length checks in
      [`textContrast.test.ts`](../../frontend/src/lib/textContrast.test.ts#L513)
      and
      [`color_theme_contrast.spec.ts`](../../frontend/e2e/color_theme_contrast.spec.ts#L623)
-     assert `SEMANTIC_TEXT_PAIRS.length >= 45` (`toBeGreaterThanOrEqual(45)`)
+     to assert `SEMANTIC_TEXT_PAIRS.length >= 45` (`toBeGreaterThanOrEqual(45)`)
      rather than an exact `toHaveLength(45)` so subsequent migration PRs can
      record newly exercised surface pairs without count churn.
 3. **Static drift scanner (`textContrast.test.ts`).** Keeps scanning legacy
@@ -689,7 +734,18 @@ checkable assertions before any component moves:
    `ACCENT_ON_CHROME`) and updates the banner test in
    [`textContrast.test.ts`](../../frontend/src/lib/textContrast.test.ts#L325)
    to pin the semantic classes, empty `BANNER_TEXT_PAIRS`, and the
-   `SEMANTIC_TEXT_PAIRS` entry.
+   `SEMANTIC_TEXT_PAIRS` entry. Similarly, when PR 2 migrates
+   `FilePicker.tsx:418` and `ProjectPicker.tsx:213` to
+   `bg-accent-wash text-blue-900 dark:text-blue-100` (keeping the allowlisted
+   ink per [§4.1](#41-hard-invariants-hold-under-every-pr)), the legacy
+   `surfaceOf` scanner sees no legacy `bg-*` on those lines and falls back to
+   `SURFACE` (`slate-100` light, `slate-800` dark), so PR 2 updates
+   `TEXT_PAIRS` in [`contrast.ts`](../../frontend/src/lib/contrast.ts) to
+   record `["blue-900", "slate-100"]` (light) and `["blue-100", "slate-800"]`
+   (dark) (both tokens already live in `REFERENCE_COLORS` and clear `3:1`
+   across Slate and all six built-in themes) while pruning retired legacy
+   pairs (such as `["blue-900", "blue-50"]` if no remaining legacy site paints
+   it).
 4. **CSS wiring guard (`colorThemeCss.test.ts`).** Asserts every semantic
    variable in `SEMANTIC_TOKENS` is declared on both `:root` and `.dark` inside
    `@layer theme` with `.dark` declared after `:root` (required because both
@@ -745,7 +801,7 @@ The **Utilities** column reports exact named Tailwind color utility occurrences
 in the PR's files at commit `4d93f05f` ([§2](#2-current-state-inventory)): PRs
 1–7 partition all **51** files and **2,359** utilities in `frontend/src/`
 (inclusive of the 19 decorative gradient utilities kept on ramps per
-[§3.6](#36-what-stays-off-semantic-tokens-by-design), the 12 allowlisted
+[§3.6](#36-what-stays-off-semantic-tokens-by-design), the 17 allowlisted
 non-collapsing outlier sites per [§4.1](#41-hard-invariants-hold-under-every-pr),
 and any `ACCENT_ON_CHROME` glyphs deferred to Roadmap #2). PR 8 normalizes the
 **32** `gray`/`yellow` utilities in `MermaidDiagram.tsx`, leaving the remaining
@@ -756,7 +812,7 @@ consumers (`2,359 + 32 + 86 = 2,477`).
 | :--- | :--- | ---: | :--- | :--- |
 | **PR 0** | **Foundation (0 JSX files):** add 50 `--vantage-*` defaults (`@layer theme`) and property-scoped `@theme inline` bindings in `frontend/src/index.css`; add the `--vantage-accent-solid` / `--vantage-accent-solid-hover` semantic overrides to `frontend/src/themes/lila.css` (`:root` and `:root.dark` under [OQ-ST2](#decision-ledger) = A); add `SEMANTIC_TOKENS`, `SEMANTIC_SURFACE`, `SEMANTIC_TEXT_PAIRS` (45 baseline role pairs), and the dual-scanner bridge to `contrast.ts`, `textContrast.test.ts`, `colorThemeCss.test.ts`, `utils.test.ts` (`cn()` merge checks), and `color_theme_contrast.spec.ts` | 0 | Rulings on [OQ-ST1](#OQ-ST1), [OQ-ST2](#OQ-ST2) | Zero visual change; all 50 `--vantage-*` tokens resolve to valid colors in both modes, and all 45 baseline role pairs in `SEMANTIC_TEXT_PAIRS` (with translucent `-wash` surfaces composited over `--vantage-surface-chrome` and `--vantage-surface`) clear 3:1 across Slate + 6 built-in themes in Playwright; unit + CSS tests pass |
 | **PR 1** | **Shell & global chrome (5):** `AppShell.tsx`, `TooltipLayer.tsx`, `ConnectionBanner.tsx`, `DegradedBanner.tsx`, `HeaderOverflow.tsx`; plus contrast-guard updates in `contrast.ts`, `textContrast.test.ts`, and `color_theme_contrast.spec.ts` | 134 | PR 0 | Sidebar, header, canvas, tooltips, and banners use semantic classes; `{ ink: "--vantage-text-primary", surface: "--vantage-surface-backdrop" }` added to `SEMANTIC_TEXT_PAIRS` (`>= 45` length floor in unit & Playwright specs); `ConnectionBanner.tsx` inherits `text-on-accent` on `bg-danger-solid` and empties `BANNER_TEXT_PAIRS`; before/after Slate screenshots reviewed |
-| **PR 2** | **Modals, pickers & settings (9):** `SettingsDropdown.tsx`, `RoadmapPicker.tsx`, `RecentsModal.tsx`, `FilePicker.tsx`, `KeyboardShortcuts.tsx`, `ProjectPicker.tsx`, `StyleGuideModal.tsx`, `Modal.tsx`, `AnchoredMenu.tsx` | 404 | PR 0 | All dialogs, menus, and pickers use semantic classes (normalizes `Modal.tsx:67`'s stray `gray-100`); `SettingsDropdown.test.tsx` and contrast guards pass |
+| **PR 2** | **Modals, pickers & settings (9):** `SettingsDropdown.tsx`, `RoadmapPicker.tsx`, `RecentsModal.tsx`, `FilePicker.tsx`, `KeyboardShortcuts.tsx`, `ProjectPicker.tsx`, `StyleGuideModal.tsx`, `Modal.tsx`, `AnchoredMenu.tsx`; plus test & contrast-guard updates in `FilePicker.test.tsx`, `ProjectPicker.test.tsx`, `contrast.ts`, `textContrast.test.ts`, and `color_theme_contrast.spec.ts` | 404 | PR 0 | All dialogs, menus, and pickers use semantic classes (normalizes `Modal.tsx:67`'s stray `gray-100` to `hover:bg-surface-hover`, maps `KeyboardShortcuts.tsx:245` footer to `bg-surface-backdrop` and `:248` `<kbd>` to `bg-surface-strong`, migrates `FilePicker.tsx:418` and `ProjectPicker.tsx:213` selected-row backgrounds to `bg-accent-wash` with matching test updates, and keeps only [§3.6](#36-what-stays-off-semantic-tokens-by-design) [`RecentsModal.tsx:182-183`] and [§4.1](#41-hard-invariants-hold-under-every-pr) [`FilePicker.tsx:418` & `ProjectPicker.tsx:213` `text-blue-900 / dark:text-blue-100`, `SettingsDropdown.tsx:164, 176`, `RecentsModal.tsx:217`, `RoadmapPicker.tsx:408` hover border, `RoadmapPicker.tsx:498` ring, `StyleGuideModal.tsx:38` copy-button hover] allowlisted sites on ramp utilities); updates `TEXT_PAIRS` (prunes retired legacy entries and records `["blue-900", "slate-100"]` light + `["blue-100", "slate-800"]` dark for the allowlisted picker ink on `bg-accent-wash`), appends `{ ink: "--vantage-text-body", surface: "--vantage-surface-strong" }` and `{ ink: "--vantage-text-body", surface: "--vantage-surface-backdrop" }` to `SEMANTIC_TEXT_PAIRS` (`>= 45` length floor in unit & Playwright specs, switching `textContrast.test.ts:492-498`'s unrecorded-surface fixture off `bg-surface-strong`); `SettingsDropdown.test.tsx`, `FilePicker.test.tsx`, `ProjectPicker.test.tsx`, `RoadmapPicker.test.tsx`, and contrast guards pass |
 | **PR 3** | **Viewer, directory & outline chrome (11):** `ViewerPage.tsx`, `DirectoryViewer.tsx`, `MarkdownViewer.tsx` (app wrapper), `StarredSection.tsx`, `ReferencedBy.tsx`, `CollapsedFolders.tsx`, `TableOfContents.tsx`, `StarButton.tsx`, `RecentFilePopover.tsx`, `RemoveBookmarkButton.tsx`, `CopyRequestButton.tsx` | 351 | PR 0 | Document viewer chrome, directory listings, and TOC use semantic classes; `prose-*` utilities remain untouched |
 | **PR 4** | **Git, history, diff & file tree (3):** `HistoryPage.tsx`, `DiffViewer.tsx`, `FileTree.tsx` | 228 | PR 0 | Tree rows, commit list, and diff hunks use semantic classes; 2 decorative gradients stay on ramps |
 | **PR 5** | **Review UI components, JSX only (7):** `ReviewPanel.tsx`, `ReviewControls.tsx`, `ReviewCommentPopover.tsx`, `UnsavedComments.tsx`, `EnterReviewDialog.tsx`, `CommentSessionViews.tsx`, `CommentsDriftedIndicator.tsx` | 236 | PR 0 | Review JSX uses semantic classes (`bg-review-wash`, `text-review`, etc.); `index.css` review CSS rules (already on `--color-*` ramps as of `4d93f05f`) stay unchanged |
@@ -852,7 +908,7 @@ live in [`color-themes.md` §Why it's this way](../reference/color-themes.md#why
 | D2 | **Designer proposal:** Decouple `--vantage-surface` (canvas) from `--vantage-surface-chrome` (sidebar/bars/menus) and `--vantage-text-on-accent` (`#ffffff`) from `--color-white` | 2026-12-18 | [§2.3](#23-structural-role-collisions-hurting-built-in-themes-today), [§3.1](#31-neutral-surfaces-9-tokens), [§3.2](#32-neutral-text-6-tokens) | — |
 | D3 | **Designer proposal (revised 2026-12-19, overturnable by owner):** Floor light `--vantage-warning-ink` at `amber-700` (4.59:1) and `--vantage-success-ink` at `green-700` (4.51:1), default dark `--vantage-accent-ink-strong` to `blue-400` (matching 27 existing sites), reuse `--vantage-<h>-ink` for `border-<h>-strong`/`ring-<h>-strong`, and default dark `--vantage-accent-solid` / `--vantage-accent-solid-hover` to `blue-600` / `blue-700` (clearing 3:1 with `#ffffff` across Slate and 5 of 6 built-in themes; `lila.css` overrides to `blue-700` / `blue-800` in `:root.dark` and `blue-600` / `blue-700` in `:root` under [OQ-ST2](#decision-ledger) = A) | 2026-12-19 | [§3.2](#32-neutral-text-6-tokens), [§3.4](#34-semantic-hues-31-tokens-across-5-hues), [§4.2](#42-canonical-collapse-map-for-the-drifting-tail), [§6](#6-pr-by-pr-migration-sequence) | — |
 | D4 | **Designer proposal:** Exclude `packages/vantage-md/src/` from host `@theme inline` utilities to keep npm consumers self-contained; normalize its 32 `gray`/`yellow` utilities onto same-step `slate`/`amber` | 2026-12-18 | [§5.3](#53-the-packagesvantage-md-package-boundary) | — |
-| D5 | **Designer proposal (revised 2026-12-19, overturnable by owner):** Land a dual-scanner contrast bridge in PR 0 (all 50 tokens resolving + 45 baseline foreground/background role pairs in `SEMANTIC_TEXT_PAIRS` with composited wash backdrops) before migrating any component, followed by 7 area PRs covering all 51 `frontend/src/` files and 1 cleanup/guard PR; grow `SEMANTIC_TEXT_PAIRS` beyond the 45-pair PR 0 floor as migration PRs paint text directly on previously unrecorded surfaces (PR 1 appends `--vantage-text-primary` on `--vantage-surface-backdrop` for `AppShell.tsx:495` and relaxes the `toHaveLength(45)` checks in `textContrast.test.ts` and `color_theme_contrast.spec.ts` to `>= 45`), and migrate `ConnectionBanner.tsx:30,38` to `bg-danger-solid text-on-accent` with `<span className="text-xs">` inheriting `text-on-accent` (clearing `3:1` across all built-in themes and emptying `BANNER_TEXT_PAIRS`) | 2026-12-19 | [§4.2](#42-canonical-collapse-map-for-the-drifting-tail), [§5.2](#52-the-dual-scanner-bridge-during-migration), [§6](#6-pr-by-pr-migration-sequence) | — |
+| D5 | **Designer proposal (revised 2026-12-19, overturnable by owner):** Land a dual-scanner contrast bridge in PR 0 (all 50 tokens resolving + 45 baseline foreground/background role pairs in `SEMANTIC_TEXT_PAIRS` with composited wash backdrops) before migrating any component, followed by 7 area PRs covering all 51 `frontend/src/` files and 1 cleanup/guard PR; grow `SEMANTIC_TEXT_PAIRS` beyond the 45-pair PR 0 floor as migration PRs paint text directly on previously unrecorded surfaces (PR 1 appends `--vantage-text-primary` on `--vantage-surface-backdrop` for `AppShell.tsx:495`; PR 2 appends `--vantage-text-body` on `--vantage-surface-strong` and `--vantage-surface-backdrop`, switches `textContrast.test.ts:492-498`'s unrecorded-surface fixture off `bg-surface-strong`, updates `TEXT_PAIRS` for the allowlisted `text-blue-900 / dark:text-blue-100` ink on semantic `bg-accent-wash` in `FilePicker.tsx:418` and `ProjectPicker.tsx:213`, and records the PR 2 allowlist and collapse-map clarifications in [§3.6](#36-what-stays-off-semantic-tokens-by-design), [§4.1](#41-hard-invariants-hold-under-every-pr), and [§4.2](#42-canonical-collapse-map-for-the-drifting-tail); whichever PR lands first relaxes `toHaveLength(45)` in `textContrast.test.ts` and `color_theme_contrast.spec.ts` to `>= 45`), and migrate `ConnectionBanner.tsx:30,38` to `bg-danger-solid text-on-accent` with `<span className="text-xs">` inheriting `text-on-accent` (clearing `3:1` across all built-in themes and emptying `BANNER_TEXT_PAIRS`) | 2026-12-19 | [§3.6](#36-what-stays-off-semantic-tokens-by-design), [§4.1](#41-hard-invariants-hold-under-every-pr), [§4.2](#42-canonical-collapse-map-for-the-drifting-tail), [§5.2](#52-the-dual-scanner-bridge-during-migration), [§6](#6-pr-by-pr-migration-sequence) | — |
 | OQ-ST1 | **Owner ruling (Option A — bounded collapse with before/after visual review):** Collapse to the semantic roles we actually need (50 tokens) and no more; judge whether any Slate look shift matters by showing before/after comparisons in both light and dark modes during migration and iterating where needed. | 2026-12-18 | [§4](#4-bounding-built-in-look-shifts), [§6](#6-pr-by-pr-migration-sequence) | — |
 | OQ-ST2 | **Owner ruling (Option A — public two-tier contract):** Do not artificially limit what themes can override — keep ramp themes working unchanged and allow themes to override `--vantage-*` semantic tokens directly (documented in `userguide/guides/themes.md` in PR 8 once all migrated files have exercised the names). | 2026-12-18 | [§3.5](#35-tailwind-v4-wiring-and-layering), [§6](#6-pr-by-pr-migration-sequence) | — |
 
