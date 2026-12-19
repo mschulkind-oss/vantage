@@ -4,167 +4,122 @@ date: 2026-12-19
 status: draft
 stage: DESIGN
 tags: [frontend, work-overview, ux, planning]
-summary: "Fixes interaction bugs and visual noise on the Overview page (By roadmap): separates section collapse from item details, stops counting hidden done rows in header badges, clarifies CURRENT / done-role stages, improves visual hierarchy, and revisits Overview auto-refresh."
+summary: "Fixes interaction bugs and visual noise on the Overview page (By roadmap): auto-refreshes Overview, separates section collapse from self-describing item details, demotes file paths to a quiet subtitle line, stops counting hidden done rows in header badges, and settles how done/CURRENT links on roadmaps should be handled."
 ---
 
 # Overview page redesign: hierarchy, disclosures, stage clarity, and freshness
 
-**Status:** 2026-12-19. Design (`DESIGN`; four open questions for review in
-Vantage's Questions view). Derived from a review of
+**Status:** 2026-12-19. Design (`DESIGN`; [OQ-WO1](#OQ-WO1)–[OQ-WO3](#OQ-WO3)
+settled, [OQ-WO4](#OQ-WO4) open). Derived from a review of
 [`WorkPage.tsx`](../../frontend/src/pages/WorkPage.tsx) against
 [`work-overview.md`](../reference/work-overview.md).
 
-> **In short.** The Overview page (`By roadmap`) currently has four concrete
-> interaction/data bugs (`Expand all` never opens `Details`, hidden `done` rows
-> leave ghost stage badges like `CURRENT 1`, multi-link bullets can hide active
-> plans behind a `done` primary link, and right-hand summary chips clip) plus a
-> flat visual hierarchy where cards, bold blue titles, full monospace paths,
-> repeated stage pills, and `▸ Details` rows all compete at equal weight.
+> **In short.** The Overview page (`By roadmap`) will auto-refresh automatically
+> when repository files change, replace nested row cards with a milestone-first
+> list (quiet path subtitles, aligned stage column, self-describing inline
+> detail triggers), separate section collapse from item details, fix right-edge
+> clipping, and stop leaking hidden `done`-role rows into section header badges.
+> One question remains open: whether active roadmap sections linking to
+> `done`-role docs (like `stage: CURRENT` references) should also trigger a
+> `vantage-check` warning.
 
-## 1. Confirmed defects to fix outright
+## 1. Settled design decisions
 
-These do not need a product ruling and are part of the fix pass regardless of
-how the open questions below are settled:
+### 1.1 Always auto-refresh Overview
 
-1. **Separate section collapse from item details.** `Expand all` currently
-   mutates only `collapsedSections`, `expandedSections`, and `expandedScopes`
-   ([`WorkPage.tsx`](../../frontend/src/pages/WorkPage.tsx#L1269-L1301)) and
-   never touches row-level `<details>` elements. When visible sections are open
-   but an offscreen section is closed, click 1 appears to do nothing and click 2
-   collapses every visible milestone. Rename this control to **Expand sections /
-   Collapse sections** (uncoupled from scope text), and keep row inspection
-   independent.
-2. **Stop counting hidden rows in section header badges.** Section counts like
-   `(3)` count visible rows while `stageCounts` (`CURRENT 1`) is precomputed in
-   [`work.ts`](../../packages/vantage-md/src/planning/work.ts#L319-L332) over
-   all resolved documents, including hidden `done`-role rows and secondary
-   links. Compute header stage pills strictly from visible rows, and represent
-   hidden rows with one explicit reveal chip (for example, `1 hidden`) rather
-   than a ghost stage pill.
-3. **Fix multi-link hiding.** A grouped roadmap bullet is currently hidden when
-   its *first* linked document has a `done` role
-   ([`WorkPage.tsx`](../../frontend/src/pages/WorkPage.tsx#L785-L787)), which
-   can hide an active `DECIDED` companion build plan linked on the same bullet.
-   Hide a grouped row only when *every* linked document in it has a `done` role.
-4. **Fix right-edge clipping.** Constrain the board flex tracks with `min-w-0`
-   and path truncation/wrapping so right-hand summary chips and the filter input
-   never clip at `1280×800`, wide desktop, or narrow viewports.
-5. **Visual hierarchy cleanup.** Replace nested row cards inside milestone cards
-   with a compact list separated by light hairline dividers. Make milestone
-   headings the strongest anchor, keep item titles in the primary track, and
-   align stage chips in a predictable status column rather than ragged inline
-   pills. Preserve roadmap order and exact saved stage names (P1–P3 of
-   [`work-overview.md`](../reference/work-overview.md)).
-6. **Filter and accessibility polish.** Announce when a nonempty filter widens
+Overview is read-only and has no unsaved inline answers. Incoming planning-index
+updates apply automatically on Overview without a manual `Refresh` button or an
+`"in applied snapshot"` banner, updating P5 of
+[`work-overview.md`](../reference/work-overview.md) for Overview while keeping
+manual refresh on Questions ([OQ-WO1](#OQ-WO1)).
+
+### 1.2 Self-describing inline item details
+
+Replace the bare `▸ Details` second-line disclosure on linked roadmap rows with
+an inline, content-hinting trigger (such as `Next step` or `2 linked docs`) on
+rows that carry extra metadata. Inside the expanded panel, label each block's
+provenance explicitly: **Saved next step (frontmatter)**, **Related documents**,
+and **Maintenance** ([OQ-WO2](#OQ-WO2)).
+
+### 1.3 Visual hierarchy and quiet file-path subtitles
+
+Replace nested row cards inside milestone cards with a compact list separated by
+light hairline dividers. Make milestone headings the strongest visual anchor,
+keep item titles in the primary track, place file paths (`docs/design/….md`) on
+a tight muted subtitle line beneath the title so duplicate titles remain
+distinguishable without fighting the title ([OQ-WO3](#OQ-WO3)), and align stage
+chips in a predictable status column. Preserve roadmap order and exact saved
+stage names (P1–P3 of [`work-overview.md`](../reference/work-overview.md)).
+
+### 1.4 Confirmed defects fixed in the same pass
+
+1. **Separate section collapse from item details.** Rename `Expand all`
+   ([`WorkPage.tsx`](../../frontend/src/pages/WorkPage.tsx#L1269-L1301)) to
+   **Expand sections / Collapse sections**, uncouple it from scope-text
+   expansion, and keep row inspection independent.
+2. **Stop counting hidden rows in section header badges.** Compute section
+   header stage pills strictly from visible rows rather than precomputed
+   `stageCounts` over hidden `done`-role and secondary docs
+   ([`work.ts`](../../packages/vantage-md/src/planning/work.ts#L319-L332)). Show
+   hidden rows as one explicit reveal chip (for example, `1 hidden`) instead of
+   a ghost stage pill.
+3. **Fix multi-link hiding.** Hide a grouped roadmap bullet only when *every*
+   linked document in it has a `done` role, not merely its first link
+   ([`WorkPage.tsx`](../../frontend/src/pages/WorkPage.tsx#L785-L787)).
+4. **Fix right-edge clipping.** Constrain board flex tracks with `min-w-0` and
+   path truncation/wrapping so summary chips and the filter input never clip at
+   `1280×800`, wide desktop, or narrow viewports.
+5. **Filter and accessibility polish.** Announce when a nonempty filter widens
    search to include hidden items; count both linked documents and inline
-   roadmap bullets in filter totals and empty states; give roadmap `Details`
+   roadmap bullets in filter totals and empty states; give roadmap detail
    disclosures title-and-path accessible names; and add keyboard expand +
    roadmap source links for clamped inline bullets.
 
-## 2. Background on `CURRENT 1`
+## 2. Why `CURRENT 1` appeared on the roadmap
 
-`CURRENT` is not a custom "active work" state invented by another repo. The
-`system-doc` skill asks agents to stamp maintained reference docs with
-`stage: CURRENT`, and `.vantage.toml` maps `CURRENT = "done"` (meaning "no
-longer a live design proposal"). Showing `CURRENT 1` as a pill on a roadmap
-milestone — especially while the row itself is hidden by `Show done` — makes it
-read like "1 item currently in progress." Fixing defect #2 removes the ghost
-badge; [OQ-WO4](#OQ-WO4) decides how `done`-role reference stages should be
-labeled going forward.
+`stage: CURRENT` is the `system-doc` convention for a maintained reference
+document (typically under `docs/reference/`), mapped to the `done` role in
+`.vantage.toml` (`CURRENT = "done"`). It appeared on a roadmap milestone
+because an active roadmap section linked to a `stage: CURRENT` document — either
+as a background reference link or a graduated doc that was never removed from
+the roadmap — and Overview hid the row under `Show done` while leaving its
+`CURRENT 1` stage badge in the section header. Fixing the ghost badge removes
+the contradiction; [OQ-WO4](#OQ-WO4) decides whether `vantage-check` should also
+warn when an active roadmap section links to a `done`-role document.
+
+## Decision Ledger
+
+| ID | Decision | Date | Governing section |
+|---|---|---|---|
+| OQ-WO1 | **A** — Always auto-refresh Overview when repository files change; remove manual `Refresh` and `"in applied snapshot"` on Overview. | 2026-12-19 | [§1.1 Always auto-refresh Overview](#11-always-auto-refresh-overview) |
+| OQ-WO2 | **A** — Replace bare `Details` with a self-describing inline trigger and explicitly labeled provenance blocks inside. | 2026-12-19 | [§1.2 Self-describing inline item details](#12-self-describing-inline-item-details) |
+| OQ-WO3 | **A** — Put file paths on a quiet, muted subtitle line beneath the item title. | 2026-12-19 | [§1.3 Visual hierarchy and quiet file-path subtitles](#13-visual-hierarchy-and-quiet-file-path-subtitles) |
 
 ## Open Questions
 
-1. 💬 **OQ-WO1: Should Overview auto-refresh when the repository changes?**
+1. 💬 **OQ-WO4: Should active roadmap sections warn when they link to a `done`-role doc (such as `CURRENT`, `GRADUATED`, or `SUPERSEDED`)?**
 
-   Questions holds an applied snapshot so inline answers and radio buttons do
-   not jump under your cursor. Overview is read-only, yet it currently holds a
-   manual snapshot (`39 in applied snapshot` + `Refresh`) under P5 of
-   [`work-overview.md`](../reference/work-overview.md).
+   A maintained reference doc (`stage: CURRENT`) or retired design doc
+   (`GRADUATED`, `SUPERSEDED`) is not upcoming work, so linking it inside an
+   active roadmap section (outside `## Recently shipped` or other excluded
+   sections) is usually either a stale roadmap entry or a mis-staged design doc.
+   Fixing the ghost badge in [§1.4](#14-confirmed-defects-fixed-in-the-same-pass) ensures hidden rows never leave stray header
+   pills; this question decides whether `vantage-check` should also catch those
+   links at check time.
 
-   - **A — Always auto-refresh Overview.** Apply incoming index updates
-     immediately on Overview (updating P5 for this read-only view) and remove
-     the manual `Refresh` / snapshot banner there.
-   - **B — Auto-refresh when idle.** Apply updates immediately when no filter is
-     typed and no detail panel is open; if you are actively filtering or reading
-     an expanded panel, hold the update behind a quiet `Apply updates` pill.
-   - **C — Keep manual Refresh.** Keep strict P5 stability, but remove `"in
-     applied snapshot"` jargon and show only `Apply updates` when newer data
-     arrives.
+   - **A — Warn in `vantage-check` (`planning/done-on-roadmap`) + clarify Overview.**
+     Add a default `warning` rule when an active (non-excluded) roadmap section
+     links to a `done`-role document, and explain each stage's configured role
+     in Overview's tooltip (`CURRENT — done (no longer a live proposal)`).
+   - **B — Fix Overview only.** Stop showing ghost badges for hidden rows and
+     clarify the tooltip/toggle, while allowing `done`-role reference links on
+     active roadmap sections without a `vantage-check` warning.
 
-   <!-- vantage: question id=OQ-WO1 leaning="B — auto-refresh when idle: Overview stays fresh during normal browsing without collapsing an open detail panel or shifting a filtered list while you read it." -->
+   <!-- vantage: question id=OQ-WO4 leaning="A — warn in vantage-check: active roadmap sections should list upcoming work, not retired designs or reference docs; a warning catches stale links and mis-staged docs early while remaining suppressible per repo." -->
 
-   _Leaning:_ B. Overview stays fresh during normal browsing without shifting a
-   filtered list or open inspection panel underneath you.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-2. 💬 **OQ-WO2: How should `Details` work on linked roadmap rows?**
-
-   Today `▸ Details` appears only when a linked doc has frontmatter `next:`,
-   `planning-actions: none`, or secondary links on the same roadmap bullet. It
-   never shows the roadmap bullet's prose, adds a second line to every row even
-   when closed, and gives no hint what is inside or where the data came from.
-
-   - **A — Self-describing inline trigger.** Keep a disclosure on rows that have
-     extra metadata, move it inline on the row with a content-hinting label
-     (`Next step`, `2 linked docs`), and label each block's provenance inside
-     (**Saved next step (frontmatter)**, **Related documents**, **Maintenance**).
-   - **B — Inline `next:` and disclose only related docs.** Show frontmatter
-     `next:` as a quiet single-line subtitle when present, and show a disclosure
-     trigger only when a bullet groups multiple linked documents.
-
-   <!-- vantage: question id=OQ-WO2 leaning="A — self-describing inline trigger: keeps rows scannable and uniform while telling you why the toggle is there and where the text came from." -->
-
-   _Leaning:_ A. Keeps rows compact and uniform while making the disclosure's
-   contents and frontmatter provenance obvious.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-3. 💬 **OQ-WO3: How prominent should file paths be in roadmap rows?**
-
-   Full monospace paths (`docs/design/…md`) currently sit inline beside titles
-   at similar visual weight, pushing stage pills into ragged positions and
-   making milestones feel like a raw file listing.
-
-   - **A — Quiet subtitle line.** Place the path on a tight, muted second line
-     under the title so duplicate titles remain distinguishable without
-     competing with the title.
-   - **B — Inspect / hover only (unless titles collide).** Omit paths from the
-     default row and show them inside the item's inspection panel and tooltip,
-     rendering an inline disambiguator only when two rows share a title.
-
-   <!-- vantage: question id=OQ-WO3 leaning="A — quiet subtitle line: preserves instant path recognition for repo owners while restoring visual hierarchy." -->
-
-   _Leaning:_ A. Preserves instant path recognition for repo owners while
-   letting titles and milestone headings lead visually.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
-
-4. 💬 **OQ-WO4: How should `done`-role stages like `CURRENT` be presented on Overview?**
-
-   Because `system-doc` uses `stage: CURRENT` and `.vantage.toml` maps
-   `CURRENT = "done"`, maintained reference docs are lumped under `Show done`
-   and carry bare `CURRENT` pills that look like active work.
-
-   - **A — Honest UI copy, keep existing stage roles.** Keep the 4 roles in
-     `[planning.stages]`, rename Overview's toggle from `Show done` to `Show
-     reference / retired`, and explain each stage's configured role in its
-     tooltip/inspection (e.g. `CURRENT — maintained reference, not an active
-     proposal`).
-   - **B — Add a `reference` role in `[planning.stages]`.** Introduce a fifth
-     role (`reference`) distinct from `done` so maintained system docs are never
-     grouped with shipped or retired plans.
-
-   <!-- vantage: question id=OQ-WO4 leaning="A — honest UI copy first: fixes the user confusion immediately without requiring every repository to migrate its .vantage.toml stage table." -->
-
-   _Leaning:_ A. Fixes the confusion immediately without a schema change or
-   forcing every repository to update `.vantage.toml`.
+   _Leaning:_ A. Active roadmap sections should list upcoming work, not retired
+   designs or reference docs; a warning catches stale links and mis-staged docs
+   early while remaining suppressible per repo.
 
    **Answer:**
 
