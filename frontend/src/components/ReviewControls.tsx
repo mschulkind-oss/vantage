@@ -106,10 +106,10 @@ export const ReviewControls: React.FC<ReviewControlsProps> = ({
           className={cn(
             "flex items-center gap-1.5 text-xs rounded-lg px-2 py-1.5 transition-colors cursor-pointer",
             exitConfirm
-              ? "text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 ring-1 ring-red-300 dark:ring-red-700"
+              ? "text-danger bg-danger-wash ring-1 ring-danger"
               : isReviewMode
-                ? "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 ring-1 ring-purple-300 dark:ring-purple-700"
-                : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50",
+                ? "text-review bg-review-wash ring-1 ring-review"
+                : "text-muted hover:bg-surface-hover-subtle",
           )}
           data-tip={toggleTitle}
         >
@@ -140,16 +140,13 @@ export const ReviewControls: React.FC<ReviewControlsProps> = ({
                 // background is also what lets the contrast guard measure the
                 // ink against a palette color rather than the chrome
                 // (`lib/textContrast.test.ts`).
-                "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-900/30 hover:bg-purple-100 dark:hover:bg-purple-900/50",
+                "text-review bg-review-wash hover:bg-review-wash-hover",
               )}
             >
               <ReservedLabel
                 icon={
                   copied ? (
-                    <Check
-                      size={RESERVED_ICON_SIZE}
-                      className="text-green-700 dark:text-green-400"
-                    />
+                    <Check size={RESERVED_ICON_SIZE} className="text-success" />
                   ) : (
                     <ClipboardCopy size={RESERVED_ICON_SIZE} />
                   )
@@ -168,8 +165,8 @@ export const ReviewControls: React.FC<ReviewControlsProps> = ({
               className={cn(
                 "flex items-center gap-1.5 text-xs rounded-lg px-2 py-1.5 transition-colors cursor-pointer",
                 dismissConfirm
-                  ? "text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 hover:bg-red-100 dark:hover:bg-red-900/50"
-                  : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50",
+                  ? "text-danger bg-danger-wash hover:bg-danger-wash-hover"
+                  : "text-muted hover:bg-surface-hover-subtle",
               )}
             >
               {/* The label can be any of three things — how much the sweep
@@ -203,7 +200,7 @@ export const ReviewControls: React.FC<ReviewControlsProps> = ({
             onClick={onManage}
             aria-label="Manage comments"
             data-tip="Manage comments"
-            className="flex items-center rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors cursor-pointer"
+            className="flex items-center rounded-lg p-1.5 text-muted hover:bg-surface-hover-subtle transition-colors cursor-pointer"
           >
             <MessageSquare
               size={RESERVED_ICON_SIZE}

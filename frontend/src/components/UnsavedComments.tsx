@@ -48,7 +48,7 @@ const ReopenedBox: React.FC<{ box: CommentBox; onClose: () => void }> = ({
         box={box}
         onClose={close}
         rows={3}
-        className="w-full text-sm rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-2 py-1.5 resize-y focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="w-full text-sm rounded-md border border-strong bg-surface text-body px-2 py-1.5 resize-y focus:outline-none focus:ring-2 focus:ring-focus"
       />
       <CommentBoxFoot box={box} onClose={close} />
     </div>
@@ -100,7 +100,7 @@ const UnsavedBoxes: React.FC = () => {
       data-unsaved-comments
       role="region"
       aria-label="Comments not saved"
-      className="fixed bottom-4 left-4 z-[95] w-80 max-w-[calc(100vw-32px)] rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-700 shadow-lg dark:border-amber-700 dark:bg-slate-800 dark:text-slate-100"
+      className="fixed bottom-4 left-4 z-[95] w-80 max-w-[calc(100vw-32px)] rounded-lg border border-amber-300 bg-warning-wash p-3 text-xs text-warning shadow-lg dark:border-amber-700 dark:bg-surface-chrome dark:text-primary"
     >
       <div className="flex items-center gap-2">
         <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
@@ -121,7 +121,7 @@ const UnsavedBoxes: React.FC = () => {
           {shown.map((box) => (
             <li
               key={`${box.subject.kind}:${box.subject.commentId}:${box.subject.replyId ?? ""}`}
-              className="rounded border border-amber-200 bg-white/60 p-2 dark:border-amber-800 dark:bg-slate-900/60"
+              className="rounded border border-warning bg-surface/60 p-2"
             >
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate">

@@ -121,12 +121,12 @@ export const ReviewCommentPopover: React.FC<ReviewCommentPopoverProps> = ({
     <div
       ref={popoverRef}
       data-comment-popover
-      className="fixed z-[100] w-[440px] max-w-[calc(100vw-32px)] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl"
+      className="fixed z-[100] w-[440px] max-w-[calc(100vw-32px)] bg-surface-chrome border border-default rounded-lg shadow-xl"
       style={{ top, left }}
       onMouseDown={(e) => e.stopPropagation()} // prevent outside-click handler
     >
-      <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div className="px-3 py-2 border-b border-default flex items-center justify-between">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
           <MessageSquarePlus size={12} />
           {label}
         </div>
@@ -135,20 +135,17 @@ export const ReviewCommentPopover: React.FC<ReviewCommentPopoverProps> = ({
           onClick={cancel}
           title="Close"
           aria-label="Close"
-          className="p-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
+          className="p-0.5 rounded hover:bg-surface-hover text-muted"
         >
           <X size={14} />
         </button>
       </div>
       <div className="p-3 space-y-2">
-        <div className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 rounded px-2 py-1.5 border-l-2 border-blue-400 max-h-24 overflow-y-auto whitespace-pre-wrap">
+        <div className="text-xs text-muted bg-surface-backdrop rounded px-2 py-1.5 border-l-2 border-blue-400 max-h-24 overflow-y-auto whitespace-pre-wrap">
           {truncated}
         </div>
         {cue !== null && (
-          <div
-            data-testid="ownership-cue"
-            className="text-[11px] text-slate-500 dark:text-slate-400"
-          >
+          <div data-testid="ownership-cue" className="text-[11px] text-muted">
             ({cue})
           </div>
         )}
@@ -159,7 +156,7 @@ export const ReviewCommentPopover: React.FC<ReviewCommentPopoverProps> = ({
           onCancel={cancel}
           placeholder="Your comment..."
           rows={6}
-          className="w-full text-sm rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-3 py-2 resize-y min-h-[120px] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="w-full text-sm rounded-md border border-default bg-surface text-body px-3 py-2 resize-y min-h-[120px] focus:outline-none focus:ring-2 focus:ring-focus focus:border-transparent"
         />
         <StaleBuffer box={box} />
         {confirmation}

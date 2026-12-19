@@ -33,7 +33,7 @@ export function EnterReviewDialog({
   const action = kind === "take" ? OQ_LABEL : OQ_ANSWER_LABEL;
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-surface-scrim p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}
@@ -44,7 +44,7 @@ export function EnterReviewDialog({
         aria-modal="true"
         aria-labelledby="enter-review-title"
         aria-describedby="enter-review-body"
-        className="w-full max-w-md rounded-lg bg-white p-5 text-sm shadow-xl dark:bg-slate-800 dark:text-slate-100"
+        className="w-full max-w-md rounded-lg bg-surface-chrome p-5 text-sm text-primary shadow-xl"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
@@ -110,7 +110,7 @@ export function EntryNotice({
   return createPortal(
     <div
       role="status"
-      className="fixed bottom-4 left-1/2 z-50 flex max-w-lg -translate-x-1/2 items-start gap-3 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-800 shadow-md dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+      className="fixed bottom-4 left-1/2 z-50 flex max-w-lg -translate-x-1/2 items-start gap-3 rounded-md border border-strong bg-surface-chrome px-4 py-2 text-sm text-primary shadow-md"
     >
       <span>{text}</span>
       <button

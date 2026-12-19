@@ -303,18 +303,15 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   return createPortal(
     <>
       <div className="fixed inset-0 z-[90] bg-black/20" onClick={onClose} />
-      <div className="fixed right-0 top-0 bottom-0 z-[91] w-96 max-w-[90vw] bg-white dark:bg-slate-800 border-l border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col">
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
+      <div className="fixed right-0 top-0 bottom-0 z-[91] w-96 max-w-[90vw] bg-surface-chrome border-l border-default shadow-2xl flex flex-col">
+        <div className="px-4 py-3 border-b border-default flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
-            <MessageSquare
-              size={16}
-              className="text-slate-500 dark:text-slate-400"
-            />
-            <span className="font-semibold text-sm text-slate-800 dark:text-slate-200">
+            <MessageSquare size={16} className="text-muted" />
+            <span className="font-semibold text-sm text-body">
               Review Comments
             </span>
             {activeCount > 0 && (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">
+              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-accent-wash-hover text-accent-strong">
                 {activeCount}
               </span>
             )}
@@ -327,7 +324,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                   e.stopPropagation();
                   setMenuOpen((v) => !v);
                 }}
-                className="p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
+                className="p-1 rounded-md hover:bg-surface-hover text-muted"
                 title="More actions"
               >
                 <MoreHorizontal size={18} />
@@ -342,7 +339,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                 <div onClick={(e) => e.stopPropagation()}>
                   <button
                     onClick={handleEndReview}
-                    className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+                    className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-danger hover:bg-danger-wash transition-colors"
                   >
                     <Trash2 size={12} />
                     {confirmEnd
@@ -354,7 +351,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
             </div>
             <button
               onClick={onClose}
-              className="p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
+              className="p-1 rounded-md hover:bg-surface-hover text-muted"
             >
               <X size={18} />
             </button>
@@ -362,12 +359,9 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
         </div>
 
         {commandError && (
-          <div className="px-3 py-2 border-b border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/20 flex items-start gap-2">
-            <AlertCircle
-              size={13}
-              className="mt-0.5 shrink-0 text-red-600 dark:text-red-400"
-            />
-            <div className="min-w-0 flex-1 text-[11px] text-red-700 dark:text-red-300">
+          <div className="px-3 py-2 border-b border-red-200 dark:border-red-900/50 bg-danger-wash flex items-start gap-2">
+            <AlertCircle size={13} className="mt-0.5 shrink-0 text-danger" />
+            <div className="min-w-0 flex-1 text-[11px] text-danger-strong">
               <p className="font-medium">Not saved: {commandError.message}</p>
               {commandError.draft && (
                 <p className="mt-0.5 whitespace-pre-wrap break-words opacity-80">
@@ -377,7 +371,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
             </div>
             <button
               onClick={clearCommandError}
-              className="shrink-0 p-0.5 rounded text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40"
+              className="shrink-0 p-0.5 rounded text-danger-strong hover:bg-danger-wash-hover"
               title="Dismiss"
             >
               <X size={12} />
@@ -386,7 +380,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
         )}
 
         {comments.length > 0 && (
-          <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700/50 flex flex-wrap gap-1.5">
+          <div className="px-3 py-2 border-b border-subtle flex flex-wrap gap-1.5">
             {(["all", "needs_agent", "answered", "resolved"] as Filter[]).map(
               (f) => {
                 const count = counts[f];
@@ -396,8 +390,8 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                     onClick={() => setFilter(f)}
                     className={
                       filter === f
-                        ? "px-2 py-0.5 text-[11px] rounded-full bg-blue-600 text-white"
-                        : "px-2 py-0.5 text-[11px] rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
+                        ? "px-2 py-0.5 text-[11px] rounded-full bg-accent-solid text-on-accent"
+                        : "px-2 py-0.5 text-[11px] rounded-full bg-surface-subtle text-secondary hover:bg-surface-strong"
                     }
                   >
                     {FILTER_LABEL[f]} ({count})
@@ -410,7 +404,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
 
         <div className="flex-1 overflow-y-auto">
           {comments.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-48 text-slate-500 dark:text-slate-400 text-sm">
+            <div className="flex flex-col items-center justify-center h-48 text-muted text-sm">
               <MessageSquare size={24} className="mb-2 opacity-40" />
               <p>No comments yet</p>
               <p className="text-xs mt-1">
@@ -418,11 +412,11 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
               </p>
             </div>
           ) : visible.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-32 text-slate-500 dark:text-slate-400 text-sm">
+            <div className="flex flex-col items-center justify-center h-32 text-muted text-sm">
               <p>No comments in this view</p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
+            <div className="divide-y divide-subtle">
               {visible.map((c) => {
                 const agentReaction = hasAgentReaction(c);
                 // Reply is offered once the agent has answered; Dismiss is
@@ -440,14 +434,14 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                         title="Jump to this comment in the document"
                         className={
                           c.resolved
-                            ? "flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 flex-1 cursor-pointer"
-                            : "text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 rounded px-2 py-1 border-l-2 border-blue-400 line-clamp-2 flex-1 cursor-pointer"
+                            ? "flex items-center gap-1.5 text-xs text-muted flex-1 cursor-pointer"
+                            : "text-xs text-muted bg-surface-backdrop rounded px-2 py-1 border-l-2 border-blue-400 line-clamp-2 flex-1 cursor-pointer"
                         }
                       >
                         {c.resolved && (
                           <CheckCircle2
                             size={12}
-                            className="text-green-700 dark:text-green-400 shrink-0"
+                            className="text-success shrink-0"
                           />
                         )}
                         <span
@@ -467,7 +461,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                             // (hover: hover) — the bare opacity-0 was not, so
                             // on a touch screen Edit and Delete sat at zero
                             // opacity with no gesture that could reveal them.
-                            className="p-1 rounded [@media(hover:hover)]:opacity-0 group-hover:opacity-100 hover:bg-blue-50 dark:hover:bg-blue-900/30 text-slate-500 dark:text-slate-400 hover:text-blue-500 transition-opacity"
+                            className="p-1 rounded [@media(hover:hover)]:opacity-0 group-hover:opacity-100 hover:bg-accent-wash text-muted hover:text-blue-500 transition-opacity"
                             title="Edit comment"
                           >
                             <Pencil size={12} />
@@ -480,8 +474,8 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                           onClick={() => handleDeleteComment(c.id)}
                           className={
                             confirmDeleteId === c.id
-                              ? "flex items-center gap-1 px-1.5 py-1 rounded text-[10px] font-medium bg-red-600 text-white"
-                              : "p-1 rounded [@media(hover:hover)]:opacity-0 group-hover:opacity-100 hover:bg-red-50 dark:hover:bg-red-900/30 text-slate-500 dark:text-slate-400 hover:text-red-500 transition-opacity"
+                              ? "flex items-center gap-1 px-1.5 py-1 rounded text-[10px] font-medium bg-danger-solid text-on-accent"
+                              : "p-1 rounded [@media(hover:hover)]:opacity-0 group-hover:opacity-100 hover:bg-danger-wash text-muted hover:text-red-500 transition-opacity"
                           }
                           title={
                             confirmDeleteId === c.id
@@ -504,15 +498,15 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                       <p
                         className={
                           c.resolved
-                            ? "mt-1 text-xs text-slate-500 dark:text-slate-400 whitespace-pre-wrap line-through"
-                            : "mt-1.5 text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap"
+                            ? "mt-1 text-xs text-muted whitespace-pre-wrap line-through"
+                            : "mt-1.5 text-sm text-body whitespace-pre-wrap"
                         }
                       >
                         {c.comment}
                         {ownershipCue(c) !== null && (
                           <span
                             data-testid="ownership-cue"
-                            className="ml-2 text-[11px] no-underline text-slate-500 dark:text-slate-400"
+                            className="ml-2 text-[11px] no-underline text-muted"
                             title={c.ownership_reason}
                           >
                             ({ownershipCue(c)})
@@ -544,7 +538,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                         {isPendingForAgent(c) && (
                           <button
                             onClick={() => handleCopyComment(c.id)}
-                            className="flex items-center gap-1 px-2 py-1 text-[11px] rounded text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                            className="flex items-center gap-1 px-2 py-1 text-[11px] rounded text-accent border border-accent hover:bg-accent-wash"
                             title="Copy this comment thread to send back to the agent"
                           >
                             {copiedId === c.id ? (
@@ -565,7 +559,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                         {showReply && (
                           <button
                             onClick={() => openReply(c)}
-                            className="px-2 py-1 text-[11px] rounded text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                            className="px-2 py-1 text-[11px] rounded text-secondary border border-strong hover:bg-surface-hover"
                           >
                             Reply
                           </button>
@@ -573,7 +567,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                         {showDismiss && (
                           <button
                             onClick={() => dismissComment(c.id)}
-                            className="px-2 py-1 text-[11px] rounded text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                            className="px-2 py-1 text-[11px] rounded text-secondary border border-strong hover:bg-surface-hover"
                             title="Dismiss this comment"
                           >
                             Dismiss
@@ -587,14 +581,14 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
                           <>
                             <button
                               onClick={() => unresolveComment(c.id)}
-                              className="px-2 py-1 text-[11px] rounded text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                              className="px-2 py-1 text-[11px] rounded text-secondary border border-strong hover:bg-surface-hover"
                               title="Reopen this comment without writing a reply"
                             >
                               Reopen
                             </button>
                             <button
                               onClick={() => openReply(c)}
-                              className="px-2 py-1 text-[11px] rounded text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                              className="px-2 py-1 text-[11px] rounded text-accent border border-accent hover:bg-accent-wash"
                             >
                               Reopen &amp; Reply
                             </button>
@@ -610,13 +604,13 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
         </div>
 
         {comments.length > 0 && (
-          <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-700 flex items-center gap-2 shrink-0">
+          <div className="px-4 py-3 border-t border-default flex items-center gap-2 shrink-0">
             {activeCount > 0 && (
               <button
                 onClick={handleDismiss}
                 className={`flex items-center justify-center gap-1.5 min-w-[160px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                   confirmDismiss
-                    ? "bg-red-600 text-white hover:bg-red-700"
+                    ? "bg-danger-solid text-on-accent hover:bg-danger-solid-hover"
                     : "bg-slate-700 dark:bg-slate-600 text-white hover:bg-slate-800 dark:hover:bg-slate-500"
                 }`}
               >
@@ -631,7 +625,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
             <button
               onClick={handleCopy}
               disabled={pendingCount === 0}
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-accent-solid text-on-accent hover:bg-accent-solid-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {copied ? (
                 <>
@@ -735,7 +729,7 @@ const PanelBox: React.FC<{
         onCancel={cancel}
         rows={rows}
         placeholder={placeholder}
-        className="w-full text-sm rounded-md border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-2 py-1.5 resize-y min-h-[40px] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        className="w-full text-sm rounded-md border border-accent bg-surface text-body px-2 py-1.5 resize-y min-h-[40px] focus:outline-none focus:ring-2 focus:ring-focus focus:border-transparent"
       />
       <StaleBuffer box={box} />
       {confirmation}

@@ -361,6 +361,53 @@ describe("text against the surface it sits on", () => {
     expect(header).toContain("text-muted hover:bg-surface-hover-subtle");
   });
 
+  it("migrates the review UI components onto semantic utilities (PR 5)", () => {
+    const read = (name: string) =>
+      readFileSync(join(SRC_ROOT, "components", name), "utf8");
+    const panel = read("ReviewPanel.tsx");
+    expect(panel).toContain("bg-accent-wash-hover text-accent-strong");
+    expect(panel).toContain("text-muted bg-surface-backdrop");
+    expect(panel).toContain("hover:bg-danger-wash");
+    expect(panel).toContain("text-danger-strong hover:bg-danger-wash-hover");
+    expect(panel).toContain("border-accent");
+    expect(panel).toContain("border-strong");
+    expect(panel).toContain("bg-accent-solid text-on-accent");
+    // Allowlisted outliers stay on their ramp utilities (design §4.1).
+    expect(panel).toContain("border-red-200 dark:border-red-900/50");
+    expect(panel).toContain("bg-black/20");
+    expect(panel).toContain("hover:text-blue-500");
+    expect(panel).toContain("hover:text-red-500");
+    expect(panel).toContain(
+      "bg-slate-700 dark:bg-slate-600 text-white hover:bg-slate-800 dark:hover:bg-slate-500",
+    );
+    const controls = read("ReviewControls.tsx");
+    expect(controls).toContain(
+      "text-review bg-review-wash hover:bg-review-wash-hover",
+    );
+    expect(controls).toContain("ring-1 ring-danger");
+    expect(controls).toContain("ring-1 ring-review");
+    const popover = read("ReviewCommentPopover.tsx");
+    expect(popover).toContain("text-xs text-muted bg-surface-backdrop");
+    expect(popover).toContain("border-l-2 border-blue-400");
+    const unsaved = read("UnsavedComments.tsx");
+    expect(unsaved).toContain("bg-warning-wash p-3 text-xs text-warning");
+    expect(unsaved).toContain("border border-warning bg-surface/60 p-2");
+    // Outer warning borders and amber hover fills stay on ramp utilities.
+    expect(unsaved).toContain("border-amber-300 bg-warning-wash");
+    expect(unsaved).toContain("dark:border-amber-700 dark:bg-surface-chrome");
+    expect(unsaved).toContain("hover:bg-amber-100 dark:hover:bg-amber-900");
+    const session = read("CommentSessionViews.tsx");
+    expect(session).toContain("border border-warning bg-surface/60 p-2");
+    expect(session).toContain("border-amber-300 bg-warning-wash");
+    expect(session).toContain("dark:border-amber-700 dark:bg-surface-chrome");
+    const dialog = read("EnterReviewDialog.tsx");
+    expect(dialog).toContain("text-sm text-primary");
+    // The backdrop snaps to the shared scrim token (design §4.1 Invariant 4).
+    expect(dialog).toContain("bg-surface-scrim p-4");
+    expect(dialog).not.toContain("bg-black/40");
+    expect(read("CommentsDriftedIndicator.tsx")).toContain("text-warning");
+  });
+
   it("measures the connection banner's ink on its banner through the semantic pairs", () => {
     // The banner now paints `text-on-accent` on `bg-danger-solid`, and its
     // helper span inherits that ink. The semantic scanner reads the line, and
@@ -547,6 +594,18 @@ describe("the semantic text pairs (PR 0)", () => {
         '<p className="text-accent-strong bg-accent-wash">',
       ),
     ).toEqual([]);
+  });
+
+  it("records the two PR 5 semantic pairs with their compositing backdrop", () => {
+    expect(SEMANTIC_TEXT_PAIRS).toContainEqual({
+      ink: "--vantage-text-muted",
+      surface: "--vantage-surface-backdrop",
+    });
+    expect(SEMANTIC_TEXT_PAIRS).toContainEqual({
+      ink: "--vantage-accent-ink-strong",
+      surface: "--vantage-accent-wash-hover",
+      backdrop: "--vantage-surface-chrome",
+    });
   });
 
   it("holds at least the 45 PR 0 baseline pairs (PR 1+ append to it)", () => {

@@ -122,7 +122,7 @@ const SessionReport: React.FC<{ session: CommentSession }> = ({ session }) => {
   );
   const conflict = session.conflict;
   return (
-    <li className="rounded border border-amber-200 bg-white/60 p-2 dark:border-amber-800 dark:bg-slate-900/60">
+    <li className="rounded border border-warning bg-surface/60 p-2">
       {session.phase === "restoring" && <p role="status">Restoring…</p>}
       {retrying && (
         <>
@@ -206,7 +206,7 @@ export const SessionReports: React.FC = () => {
       data-session-reports
       role="region"
       aria-label="Answers being restored"
-      className="fixed bottom-4 right-4 z-[95] w-80 max-w-[calc(100vw-32px)] rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-700 shadow-lg dark:border-amber-700 dark:bg-slate-800 dark:text-slate-100"
+      className="fixed bottom-4 right-4 z-[95] w-80 max-w-[calc(100vw-32px)] rounded-lg border border-amber-300 bg-warning-wash p-3 text-xs text-warning shadow-lg dark:border-amber-700 dark:bg-surface-chrome dark:text-primary"
     >
       <ul className="space-y-2">
         {pending.map((s) => (
