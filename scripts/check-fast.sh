@@ -30,7 +30,7 @@
 # HOW IT CHOOSES. select_path, below, is a table from one staged path to the
 # checks that read it. Three rules keep it honest:
 #   - Files every check depends on (the manifests, the lockfile, the Justfile,
-#     a package's tsconfig, eslint, vite or vitest config) run the whole gate.
+#     a package's tsconfig, oxlint, vite or vitest config) run the whole gate.
 #   - So does a path the table has never met. Being slow on a new kind of file
 #     costs a minute; passing it unchecked costs a red CI run.
 #   - A check that is cheap over everything runs over everything. go vet,
@@ -43,7 +43,7 @@
 #
 # The plan is one line per reason, `<check><TAB><path>`: the check, and the
 # staged path that called for it. For the checks that take files (gofmt,
-# prettier, eslint:*, vitest:frontend) those paths are the files they check.
+# prettier, oxlint:*, vitest:frontend) those paths are the files they check.
 
 set -eu
 
@@ -71,10 +71,10 @@ prettier_glob() {
     return 1
 }
 
-# A JavaScript or TypeScript module: what eslint may lint and vitest may import.
-# eslint is handed every one and left to apply its own config, which is why it
-# runs with --no-warn-ignored: a file its config does not cover is skipped, as
-# `eslint .` skips it.
+# A JavaScript or TypeScript module: what oxlint may lint and vitest may import.
+# oxlint is handed every one and left to apply its own config, which is why it
+# runs from the package directory: a file its config ignores is skipped, as
+# `oxlint` skips it.
 is_module() {
     case $p in
     *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs | *.mts | *.cts) return 0 ;;
@@ -88,7 +88,7 @@ is_ts() {
 }
 
 lint() {
-    if [ -n "$here" ] && is_module; then emit "eslint:$1"; fi
+    if [ -n "$here" ] && is_module; then emit "oxlint:$1"; fi
     if [ -n "$here" ] && prettier_glob "$p"; then emit prettier; fi
 }
 
@@ -206,11 +206,11 @@ select_path() {
         emit script:test-check-fast ;;
 
     frontend/src/*) frontend_src ;;
-    # Playwright specs: `eslint .` lints them, and nothing else but the
+    # Playwright specs: `oxlint` lints them, and nothing else but the
     # document check reads them.
     frontend/e2e/*) lint frontend ;;
     frontend/README.md | frontend/index.html | frontend/.gitignore) ;;
-    # The measurement harness (`just planning-perf`): `eslint .` lints it,
+    # The measurement harness (`just planning-perf`): `oxlint` lints it,
     # prettier formats it, and `tsc --build` type-checks it through
     # tsconfig.perf.json. No test runs it, and nothing in src/ imports it.
     frontend/perf/*)
@@ -218,13 +218,13 @@ select_path() {
         typecheck frontend
         ;;
     # Anything else in frontend/ is its configuration: the manifest, the
-    # tsconfigs, and the eslint, vite, vitest, playwright, postcss and tailwind
+    # tsconfigs, and the oxlint, vite, vitest, playwright, postcss and tailwind
     # configs. A directory the table has never met lands here too.
     frontend/*) emit full ;;
 
     packages/vantage-md/src/*) vantage_md_src ;;
     # The build configuration: only `just _published-package` runs it, and
-    # eslint and prettier read it. tsc's include is src alone.
+    # oxlint and prettier read it. tsc's include is src alone.
     packages/vantage-md/tsdown.config.ts)
         lint vantage-md
         emit published
@@ -490,15 +490,15 @@ job_prettier() {
     with_paths "$(paths_for prettier)" npx prettier --check
 }
 
-# eslint runs from the workspace, as `npm run lint` does, so that each package's
-# own eslint.config.js decides.
-job_eslint() {
+# oxlint runs from the workspace, as `npm run lint` does, so that each package's
+# own .oxlintrc.json decides.
+job_oxlint() {
     case $1 in
     frontend) _dir=frontend ;;
     *) _dir=packages/$1 ;;
     esac
-    _files=$(paths_for "eslint:$1" | sed "s|^$_dir/||")
-    cd "$_dir" && with_paths "$_files" npx eslint --max-warnings 0 --no-warn-ignored
+    _files=$(paths_for "oxlint:$1" | sed "s|^$_dir/||")
+    cd "$_dir" && with_paths "$_files" npx oxlint --deny-warnings --report-unused-disable-directives
 }
 
 job_tsc() {
@@ -551,7 +551,7 @@ if has gofmt; then launch gofmt job_gofmt; fi
 if has go; then launch go job_go; fi
 if has prettier; then launch prettier job_prettier; fi
 for _ws in frontend vantage-md vantage-check; do
-    if has "eslint:$_ws"; then launch "eslint:$_ws" job_eslint "$_ws"; fi
+    if has "oxlint:$_ws"; then launch "oxlint:$_ws" job_oxlint "$_ws"; fi
 done
 for _ws in frontend vantage-md vantage-check; do
     if has "tsc:$_ws"; then launch "tsc:$_ws" job_tsc "$_ws"; fi

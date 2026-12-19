@@ -136,7 +136,7 @@ async function newPage(browser: Browser, options: FlowOptions) {
       try {
         // The browser profile's storage, seeded before the app runs, as a
         // reader's earlier choice would leave it: no preference of the app's.
-        // eslint-disable-next-line no-restricted-syntax
+        // oxlint-disable-next-line no-restricted-globals
         localStorage.setItem("vantage:planningPageSize", String(size));
       } catch {
         // A page with no storage keeps the default size.

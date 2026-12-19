@@ -70,7 +70,7 @@ function serve(): void {
     };
   });
   mockedGet.mockImplementation(async (_url, config) => {
-    const path = (config?.params as { path: string }).path;
+    const path = (config?.params as { path?: string } | undefined)?.path ?? "";
     return { data: stored[path] ?? null };
   });
 }

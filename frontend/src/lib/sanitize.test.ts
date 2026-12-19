@@ -678,11 +678,14 @@ describe("the class allowlist", () => {
     ];
     try {
       render(
-        createElement(ReactMarkdown, {
-          remarkPlugins,
-          rehypePlugins: instrumented,
-          children: features,
-        }),
+        createElement(
+          ReactMarkdown,
+          {
+            remarkPlugins,
+            rehypePlugins: instrumented,
+          },
+          features,
+        ),
       );
     } finally {
       cleanup();

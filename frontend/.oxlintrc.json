@@ -1,0 +1,45 @@
+{
+  "$schema": "../node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react"],
+  "env": {
+    "browser": true
+  },
+  "ignorePatterns": ["dist", "coverage"],
+  "rules": {
+    "no-unused-vars": ["error", { "ignoreRestSiblings": true }],
+    "typescript/no-explicit-any": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "react/only-export-components": ["error", { "allowConstantExport": true }],
+    "no-restricted-globals": [
+      "error",
+      {
+        "name": "localStorage",
+        "message": "Use readPreference/writePreference/clearPreference/subscribePreference from src/lib/preferences.ts — a preference read here would not follow the reader to another tab."
+      },
+      {
+        "name": "sessionStorage",
+        "message": "Use readPreference/writePreference/clearPreference/subscribePreference from src/lib/preferences.ts — a preference read here would not follow the reader to another tab."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["src/main.tsx"],
+      "rules": {
+        "react/only-export-components": "off"
+      }
+    },
+    {
+      "files": [
+        "src/lib/preferences.ts",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "e2e/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-globals": "off"
+      }
+    }
+  ]
+}

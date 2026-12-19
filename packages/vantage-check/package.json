@@ -14,7 +14,7 @@
     "build": "bun ./scripts/build.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives",
     "format": "prettier --write 'src/**/*.ts' 'test/**/*.ts' 'scripts/**/*.ts'",
     "format:check": "prettier --check 'src/**/*.ts' 'test/**/*.ts' 'scripts/**/*.ts'"
   },
@@ -36,14 +36,10 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.3",
-    "eslint": "^10.7.0",
-    "globals": "^17.11.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.71.0",
     "vitest": "^5.0.0"
   }
 }

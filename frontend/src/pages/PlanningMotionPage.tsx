@@ -346,6 +346,7 @@ export default function PlanningMotionPage() {
     opened.current = true;
     if (asked === null || asked === "before") return;
     const ms = Number(asked);
+    // oxlint-disable-next-line react/set-state-in-effect -- one-shot initial seek from URL query
     if (Number.isFinite(ms)) seek(ms);
   }, [asked, supported, seek]);
 

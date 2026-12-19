@@ -133,23 +133,23 @@ expect_checks "shared Go testdata" "M internal/repoconfig/testdata/shared-config
 
 leaf="M frontend/src/lib/headerFit.ts"
 expect_checks "one frontend module" "$leaf" \
-    "docs prettier eslint:frontend tsc:frontend vitest:frontend vitest:disk"
+    "docs prettier oxlint:frontend tsc:frontend vitest:frontend vitest:disk"
 expect_files "one frontend module" "$leaf" vitest:frontend "frontend/src/lib/headerFit.ts"
-expect_files "one frontend module" "$leaf" eslint:frontend "frontend/src/lib/headerFit.ts"
+expect_files "one frontend module" "$leaf" oxlint:frontend "frontend/src/lib/headerFit.ts"
 expect_checks "a frontend test" "M frontend/src/lib/headerFit.test.ts" \
-    "docs prettier eslint:frontend tsc:frontend vitest:frontend vitest:disk"
+    "docs prettier oxlint:frontend tsc:frontend vitest:frontend vitest:disk"
 expect_checks "a frontend stylesheet" "M frontend/src/index.css" "docs prettier vitest:disk"
 expect_checks "a deleted frontend module" "D frontend/src/lib/headerFit.ts" \
     "docs tsc:frontend vitest:all vitest:disk"
 expect_checks "a deleted stylesheet still type-checks" "D frontend/src/themes/lila.css" \
     "docs tsc:frontend vitest:disk"
 expect_checks "the test setup file" "M frontend/src/test/setup.ts" \
-    "docs prettier eslint:frontend tsc:frontend vitest:frontend vitest:all vitest:disk"
-expect_checks "a Playwright spec" "M frontend/e2e/basic.spec.ts" "docs eslint:frontend"
+    "docs prettier oxlint:frontend tsc:frontend vitest:frontend vitest:all vitest:disk"
+expect_checks "a Playwright spec" "M frontend/e2e/basic.spec.ts" "docs oxlint:frontend"
 expect_checks "an e2e fixture document" "M frontend/e2e/fixtures/test_repo/page1.md" "docs vitest:vantage-check"
 expect_checks "the frontend's index.html" "M frontend/index.html" "docs"
 expect_checks "a measurement harness module" "M frontend/perf/planning/run.ts" \
-    "docs prettier eslint:frontend tsc:frontend"
+    "docs prettier oxlint:frontend tsc:frontend"
 expect_files "a measurement harness module" "M frontend/perf/planning/run.ts" prettier \
     "frontend/perf/planning/run.ts"
 expect_checks "a deleted harness module" "D frontend/perf/planning/run.ts" "docs tsc:frontend"
@@ -161,30 +161,30 @@ expect_checks "the harness's tsconfig" "M frontend/tsconfig.perf.json" "docs ful
 rename="D frontend/src/lib/headerFit.ts
 A frontend/src/lib/headerFitting.ts"
 expect_checks "a renamed frontend module" "$rename" \
-    "docs prettier eslint:frontend tsc:frontend vitest:frontend vitest:all vitest:disk"
+    "docs prettier oxlint:frontend tsc:frontend vitest:frontend vitest:all vitest:disk"
 expect_files "a renamed frontend module" "$rename" prettier "frontend/src/lib/headerFitting.ts"
 expect_files "a renamed frontend module" "$rename" docs "frontend/src/lib/headerFit.ts
 frontend/src/lib/headerFitting.ts"
 
 vmd="M packages/vantage-md/src/pipeline.ts"
 expect_checks "one vantage-md module" "$vmd" \
-    "docs prettier eslint:vantage-md tsc:vantage-md tsc:frontend tsc:vantage-check published self-check vitest:frontend vitest:disk vitest:vantage-check"
+    "docs prettier oxlint:vantage-md tsc:vantage-md tsc:frontend tsc:vantage-check published self-check vitest:frontend vitest:disk vitest:vantage-check"
 expect_checks "a vantage-md stylesheet" "M packages/vantage-md/src/styles/directives.css" \
     "docs published vitest:disk"
 expect_checks "a vantage-md release check" "M packages/vantage-md/scripts/check-published-css.mjs" \
-    "docs eslint:vantage-md published"
+    "docs oxlint:vantage-md published"
 expect_checks "the published-types consumer" "M packages/vantage-md/typetest/consumer.ts" \
-    "docs eslint:vantage-md published"
+    "docs oxlint:vantage-md published"
 expect_checks "the vantage-md build configuration" "M packages/vantage-md/tsdown.config.ts" \
-    "docs prettier eslint:vantage-md published"
+    "docs prettier oxlint:vantage-md published"
 expect_checks "a vantage-md README" "M packages/vantage-md/README.md" "docs vitest:vantage-check"
 
 expect_checks "one vantage-check module" "M packages/vantage-check/src/main.ts" \
-    "docs prettier eslint:vantage-check tsc:vantage-check vitest:vantage-check self-check"
+    "docs prettier oxlint:vantage-check tsc:vantage-check vitest:vantage-check self-check"
 expect_checks "a vantage-check test" "M packages/vantage-check/test/slugs.test.ts" \
-    "docs prettier eslint:vantage-check tsc:vantage-check vitest:vantage-check"
+    "docs prettier oxlint:vantage-check tsc:vantage-check vitest:vantage-check"
 expect_checks "the vantage-check build script" "M packages/vantage-check/scripts/build.ts" \
-    "docs prettier eslint:vantage-check tsc:vantage-check vitest:vantage-check self-check"
+    "docs prettier oxlint:vantage-check tsc:vantage-check vitest:vantage-check self-check"
 
 expect_checks "the commit-message policy" "M scripts/check-commit-messages.sh" "docs script:test-commit-messages"
 expect_checks "the commit-msg hook" "M scripts/hooks/commit-msg" "docs script:test-commit-messages"
@@ -195,7 +195,7 @@ expect_checks "a script the gate never runs" "M scripts/build-site.sh" "docs"
 # What every check reads, and what the table has never met: the whole gate.
 for _p in package.json package-lock.json Justfile mise.toml .prettierrc.json .vantage.toml \
     frontend/package.json frontend/tsconfig.app.json frontend/vite.config.ts \
-    frontend/vitest.config.ts frontend/eslint.config.js frontend/public/icon.svg \
+    frontend/vitest.config.ts frontend/.oxlintrc.json frontend/public/icon.svg \
     packages/vantage-md/package.json \
     packages/vantage-check/vitest.config.ts packages/vantage-check/bin/new \
     newdir/thing.txt Makefile; do
@@ -216,7 +216,7 @@ M internal/git/service.go
 M frontend/src/lib/headerFit.ts
 M LICENSE"
 expect_checks "a mix" "$mix" \
-    "docs vitest:repo vitest:vantage-check go gofmt prettier eslint:frontend tsc:frontend vitest:frontend vitest:disk"
+    "docs vitest:repo vitest:vantage-check go gofmt prettier oxlint:frontend tsc:frontend vitest:frontend vitest:disk"
 expect_files "a mix runs the document check for every path" "$mix" docs "docs/development.md
 internal/git/service.go
 frontend/src/lib/headerFit.ts

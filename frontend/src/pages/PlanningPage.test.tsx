@@ -404,7 +404,8 @@ function serveReviews(): void {
     const shell = shellAnswer(String(url));
     if (shell !== undefined) return { data: shell };
     if (String(url).endsWith("/review")) {
-      const path = (config?.params as { path: string }).path;
+      const path =
+        (config?.params as { path?: string } | undefined)?.path ?? "";
       const comments = reviews[path];
       return { data: comments ? { file_path: path, comments } : null };
     }
@@ -437,7 +438,8 @@ function serveReviews(): void {
     }
     if (String(url).includes("-comment-session")) {
       // Editing sessions (lib/commentSession.ts): always open, never stale.
-      const path = (config?.params as { path: string }).path;
+      const path =
+        (config?.params as { path?: string } | undefined)?.path ?? "";
       const b = body as { comment_id: string; session_id: string };
       return {
         data: {
@@ -452,7 +454,8 @@ function serveReviews(): void {
       };
     }
     if (String(url).endsWith("/review/comments")) {
-      const path = (config?.params as { path: string }).path;
+      const path =
+        (config?.params as { path?: string } | undefined)?.path ?? "";
       const { session_id: _session, ...fields } = body as ReviewComment & {
         session_id?: string;
       };
@@ -465,7 +468,8 @@ function serveReviews(): void {
       return { data };
     }
     if (String(url).endsWith("/review/bind-comment-question")) {
-      const path = (config?.params as { path: string }).path;
+      const path =
+        (config?.params as { path?: string } | undefined)?.path ?? "";
       const b = body as { comment_id: string; question_id: string };
       binds.push({ path, body: b });
       if (bindRefusalReason !== null) {
@@ -484,7 +488,7 @@ function serveReviews(): void {
     throw new Error(`unexpected POST ${url}`);
   });
   vi.mocked(axios.patch).mockImplementation(async (url, body, config) => {
-    const path = (config?.params as { path: string }).path;
+    const path = (config?.params as { path?: string } | undefined)?.path ?? "";
     const id = decodeURIComponent(String(url).split("/").pop() ?? "");
     const text = (body as { comment: string }).comment;
     reviews[path] = (reviews[path] ?? []).map((c) =>
@@ -1870,7 +1874,8 @@ describe("your own actions (planning-index.md §6.4)", () => {
     const tree = todoTree(4);
     seed(tree);
     vi.mocked(axios.delete).mockImplementation(async (url, config) => {
-      const path = (config?.params as { path: string }).path;
+      const path =
+        (config?.params as { path?: string } | undefined)?.path ?? "";
       const id = String(url).split("/").pop();
       reviews[path] = (reviews[path] ?? []).filter((c) => c.id !== id);
       return { data: { file_path: path, comments: reviews[path] } };
@@ -3423,7 +3428,8 @@ describe("the reviews, in one request (planning-index.md §9.3)", () => {
       .mock.calls.filter(([url]) => String(url).endsWith("/planning/reviews"));
 
   const pathsOf = (at: number) =>
-    (reviewRequests()[at]?.[1] as { paths: string[] }).paths;
+    (reviewRequests()[at]?.[1] as { paths?: string[] } | undefined)?.paths ??
+    [];
 
   it("reads the cards' documents, and every one holding a question that needs you, with their inputs, in one POST, and none with a GET", async () => {
     await renderPage();
