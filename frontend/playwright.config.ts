@@ -76,7 +76,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `cd .. && TARGET_REPO=frontend/e2e/fixtures/test_repo "${backendBinary}" serve --port 8101 --no-open & VITE_API_TARGET=http://localhost:8101 VITE_WS_TARGET=ws://localhost:8101 npm run dev -- --port 5201`,
+    command: `cd .. && TARGET_REPO=frontend/e2e/fixtures/test_repo "${backendBinary}" serve --port 8101 --no-open & VITE_API_TARGET=http://localhost:8101 VITE_WS_TARGET=ws://localhost:8101 npm run dev -- --port 5201 --configLoader runner`,
     // Readiness must mean BOTH servers: Vite and the Go backend behind its
     // /api proxy. The backend binary is built before Playwright applies the
     // isolated app HOME below, so the shared Go module cache stays warm; the
@@ -91,6 +91,9 @@ export default defineConfig({
       HOME: runHome,
       USERPROFILE: runHome,
       XDG_CONFIG_HOME: join(runHome, ".config"),
+      // Vite's dependency cache, kept out of frontend/node_modules: a read-only
+      // node_modules (a review lane) would otherwise fail the server with EROFS.
+      VITE_CACHE_DIR: join(runHome, ".vite"),
     },
   },
 });

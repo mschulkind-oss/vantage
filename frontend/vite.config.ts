@@ -90,6 +90,9 @@ export default defineConfig(({ mode }) => {
       plugins: () => [planningScannerId({ repoRoot, guard: true })],
     },
     envDir: envDir,
+    // Overridden by the Playwright webServer (playwright.config.ts) so the cache
+    // never lands in a read-only node_modules. Unset, Vite keeps its default.
+    cacheDir: process.env.VITE_CACHE_DIR || undefined,
     resolve: {
       dedupe: ["react", "react-dom"],
       // Resolve the in-repo vantage-md package to its TypeScript source, not
