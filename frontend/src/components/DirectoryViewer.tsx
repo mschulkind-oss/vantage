@@ -87,26 +87,24 @@ export const DirectoryViewer: React.FC<DirectoryViewerProps> = ({ nodes }) => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
+      <div className="bg-surface-chrome border border-default rounded-lg overflow-hidden">
         <table className="w-full text-sm text-left">
-          <thead className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700">
+          <thead className="bg-surface-backdrop/80 border-b border-default">
             <tr>
-              <th className="px-4 py-2 font-medium text-slate-600 dark:text-slate-400">
-                Name
-              </th>
-              <th className="px-4 py-2 font-medium text-slate-600 dark:text-slate-400">
+              <th className="px-4 py-2 font-medium text-muted">Name</th>
+              <th className="px-4 py-2 font-medium text-muted">
                 Commit Message
               </th>
-              <th className="px-4 py-2 font-medium text-slate-600 dark:text-slate-400 text-right">
+              <th className="px-4 py-2 font-medium text-muted text-right">
                 Time
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+          <tbody className="divide-y divide-subtle">
             {nodes.map((node) => (
               <tr
                 key={node.path}
-                className="hover:bg-blue-50/50 dark:hover:bg-slate-700/50 group transition-colors"
+                className="hover:bg-accent-wash/50 dark:hover:bg-surface-hover-subtle group transition-colors"
               >
                 <td className="px-4 py-2">
                   <AppLink
@@ -114,37 +112,27 @@ export const DirectoryViewer: React.FC<DirectoryViewerProps> = ({ nodes }) => {
                     className="flex items-center space-x-3 no-underline"
                   >
                     {node.is_dir ? (
-                      <Folder
-                        size={18}
-                        className="text-blue-600 dark:text-blue-400 shrink-0"
-                      />
+                      <Folder size={18} className="text-accent shrink-0" />
                     ) : (
-                      <File
-                        size={18}
-                        className="text-slate-500 dark:text-slate-400 shrink-0"
-                      />
+                      <File size={18} className="text-muted shrink-0" />
                     )}
-                    <span className="text-blue-600 dark:text-blue-400 group-hover:underline truncate font-medium">
+                    <span className="text-accent group-hover:underline truncate font-medium">
                       {node.name}
                     </span>
                   </AppLink>
                 </td>
-                <td className="px-4 py-2 text-slate-500 dark:text-slate-400">
+                <td className="px-4 py-2 text-muted">
                   <span className="truncate block max-w-md">
                     {node.last_commit?.message || (
-                      <span className="text-slate-500 dark:text-slate-400">
-                        —
-                      </span>
+                      <span className="text-muted">—</span>
                     )}
                   </span>
                 </td>
-                <td className="px-4 py-2 text-slate-500 dark:text-slate-400 text-right whitespace-nowrap">
+                <td className="px-4 py-2 text-muted text-right whitespace-nowrap">
                   {node.last_commit?.date ? (
                     <RelativeTime date={node.last_commit.date} />
                   ) : (
-                    <span className="text-slate-500 dark:text-slate-400">
-                      —
-                    </span>
+                    <span className="text-muted">—</span>
                   )}
                 </td>
               </tr>
@@ -154,10 +142,10 @@ export const DirectoryViewer: React.FC<DirectoryViewerProps> = ({ nodes }) => {
       </div>
 
       {readme && (
-        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
-          <div className="bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 px-4 py-2 flex items-center space-x-2">
-            <File size={16} className="text-slate-500 dark:text-slate-400" />
-            <span className="font-medium text-slate-700 dark:text-slate-300 text-sm">
+        <div className="bg-surface-chrome border border-default rounded-lg overflow-hidden">
+          <div className="bg-surface-backdrop/80 border-b border-default px-4 py-2 flex items-center space-x-2">
+            <File size={16} className="text-muted" />
+            <span className="font-medium text-body text-sm">
               {readme.path.split("/").pop()}
             </span>
           </div>

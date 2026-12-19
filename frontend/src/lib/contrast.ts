@@ -92,11 +92,8 @@ export const SURFACE: Record<ContrastMode, ColorToken> = {
  */
 export const TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
   light: [
-    ["amber-600", "amber-50"],
     ["amber-700", "amber-50"],
     ["amber-700", "slate-100"],
-    ["blue-600", "blue-50"],
-    ["blue-500", "slate-100"],
     ["blue-600", "slate-100"],
     ["blue-700", "blue-50"],
     ["blue-700", "slate-100"],
@@ -105,15 +102,11 @@ export const TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
     ["green-600", "green-50"],
     ["green-700", "slate-100"],
     ["purple-600", "purple-50"],
-    ["red-600", "slate-100"],
-    ["red-700", "slate-100"],
     ["slate-500", "slate-100"],
     ["slate-500", "slate-50"],
     ["slate-500", "white"],
     ["slate-600", "slate-100"],
-    ["slate-700", "slate-100"],
     ["slate-700", "white"],
-    ["slate-800", "slate-100"],
     ["slate-900", "slate-100"],
     ["slate-900", "slate-50"],
   ],
@@ -122,7 +115,6 @@ export const TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
     ["blue-100", "slate-800"],
     ["blue-400", "slate-800"],
     ["green-400", "slate-800"],
-    ["red-400", "slate-800"],
     ["slate-100", "slate-800"],
     ["slate-100", "slate-900"],
     ["slate-200", "slate-800"],
@@ -130,7 +122,6 @@ export const TEXT_PAIRS: Record<ContrastMode, readonly TextPair[]> = {
     ["slate-300", "slate-800"],
     ["slate-400", "slate-700"],
     ["slate-400", "slate-800"],
-    ["slate-900", "slate-100"],
   ],
 };
 

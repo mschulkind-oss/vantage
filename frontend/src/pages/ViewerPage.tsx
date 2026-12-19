@@ -846,25 +846,23 @@ export const ViewerPage: React.FC = () => {
       {/* Diff Viewer Modal */}
       {showDiff &&
         (isDiffLoading ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl p-8 flex flex-col items-center">
-              <div className="w-10 h-10 border-4 border-slate-200 dark:border-slate-600 border-t-blue-600 rounded-full animate-spin mb-4" />
-              <p className="text-slate-600 dark:text-slate-300 font-medium">
-                Loading diff...
-              </p>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-scrim backdrop-blur-sm">
+            <div className="bg-surface-chrome rounded-xl shadow-2xl p-8 flex flex-col items-center">
+              <div className="w-10 h-10 border-4 border-default border-t-accent rounded-full animate-spin mb-4" />
+              <p className="text-secondary font-medium">Loading diff...</p>
             </div>
           </div>
         ) : diff ? (
           <DiffViewer diff={diff} onClose={closeDiff} />
         ) : (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-            <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl p-8 flex flex-col items-center">
-              <p className="text-slate-600 dark:text-slate-300 font-medium mb-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-scrim backdrop-blur-sm">
+            <div className="bg-surface-chrome rounded-xl shadow-2xl p-8 flex flex-col items-center">
+              <p className="text-secondary font-medium mb-4">
                 Could not load diff
               </p>
               <button
                 onClick={closeDiff}
-                className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition-colors"
+                className="px-4 py-2 bg-surface-inverted text-inverted text-sm font-medium rounded-lg hover:bg-surface-inverted/90 transition-colors"
               >
                 Close
               </button>
@@ -912,7 +910,7 @@ export const ViewerPage: React.FC = () => {
         <div
           ref={headerRef}
           data-testid="viewer-header"
-          className="viewer-header h-14 border-b border-slate-200 dark:border-slate-700 flex items-center px-3 md:px-6 justify-between shrink-0 bg-white dark:bg-slate-800 gap-2"
+          className="viewer-header h-14 border-b border-default flex items-center px-3 md:px-6 justify-between shrink-0 bg-surface-chrome gap-2"
         >
           <div className="hdr-lead flex items-center gap-2">
             <OpenSidebarButton shell={shell} />
@@ -925,7 +923,7 @@ export const ViewerPage: React.FC = () => {
             <nav className="hdr-crumbs flex items-center text-sm gap-1 min-w-0 overflow-hidden">
               <AppLink
                 to={crumbRoot.href}
-                className="hdr-repo text-slate-500 dark:text-slate-400 hover:text-blue-600 font-medium transition-colors shrink-0 no-underline"
+                className="hdr-repo text-muted hover:text-accent font-medium transition-colors shrink-0 no-underline"
               >
                 {crumbRoot.label}
               </AppLink>
@@ -933,13 +931,10 @@ export const ViewerPage: React.FC = () => {
                 <span className="hdr-dirs items-center gap-1 shrink-0">
                   {breadcrumbDirs.map((part, i) => (
                     <React.Fragment key={i}>
-                      <ChevronRight
-                        size={14}
-                        className="text-slate-500 dark:text-slate-400 shrink-0"
-                      />
+                      <ChevronRight size={14} className="text-muted shrink-0" />
                       <AppLink
                         to={breadcrumbDirHref(i)}
-                        className="text-slate-500 dark:text-slate-400 hover:text-blue-600 transition-colors no-underline"
+                        className="text-muted hover:text-accent transition-colors no-underline"
                       >
                         {part}
                       </AppLink>
@@ -959,7 +954,7 @@ export const ViewerPage: React.FC = () => {
               >
                 <ChevronRight
                   size={14}
-                  className="hdr-sep text-slate-500 dark:text-slate-400 shrink-0"
+                  className="hdr-sep text-muted shrink-0"
                 />
                 <CollapsedFolders
                   root={crumbRoot}
@@ -969,10 +964,7 @@ export const ViewerPage: React.FC = () => {
               </span>
               {breadcrumbLeaf && (
                 <>
-                  <ChevronRight
-                    size={14}
-                    className="text-slate-500 dark:text-slate-400 shrink-0"
-                  />
+                  <ChevronRight size={14} className="text-muted shrink-0" />
                   {/* The last thing in the header to give up room, and
                           then it keeps its extension: only the stem truncates.
                           The ellipsis is the only place any of the path is
@@ -981,7 +973,7 @@ export const ViewerPage: React.FC = () => {
                   <span
                     data-testid="breadcrumb-name"
                     className={cn(
-                      "hdr-name flex min-w-0 font-semibold text-slate-900 dark:text-slate-100",
+                      "hdr-name flex min-w-0 font-semibold text-primary",
                       leafStem.length >= 3 && "hdr-stem-floor",
                     )}
                     data-tip={currentPath ?? undefined}
@@ -1034,14 +1026,14 @@ export const ViewerPage: React.FC = () => {
                       className={cn(
                         "hdr-copy-path flex items-center rounded-lg p-1.5 transition-colors",
                         repoRootPath
-                          ? "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer"
+                          ? "text-muted hover:bg-surface-hover-subtle cursor-pointer"
                           : "invisible",
                       )}
                     >
                       {pathCopied ? (
                         <Check
                           size={RESERVED_ICON_SIZE}
-                          className="text-green-700 dark:text-green-400"
+                          className="text-success"
                         />
                       ) : (
                         <Copy size={RESERVED_ICON_SIZE} />
@@ -1079,7 +1071,7 @@ export const ViewerPage: React.FC = () => {
                 <button
                   onClick={handleCommitClick}
                   className={cn(
-                    "flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 px-2 py-1.5 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/50 transition-colors cursor-pointer",
+                    "flex items-center gap-1.5 text-xs text-success bg-success-wash px-2 py-1.5 rounded-lg hover:bg-success-wash-hover transition-colors cursor-pointer",
                     lateUnless(firstPaint.status),
                   )}
                   data-tip={`${gitStatusWord(fileGitStatus)} — view uncommitted changes`}
@@ -1103,14 +1095,14 @@ export const ViewerPage: React.FC = () => {
                     fetchDiff(currentPath, latestCommit.hexsha)
                   }
                   className={cn(
-                    "hdr-commit hidden sm:flex items-center gap-3 min-w-0 text-xs group cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-lg px-2 py-1.5 -mx-2 transition-colors",
+                    "hdr-commit hidden sm:flex items-center gap-3 min-w-0 text-xs group cursor-pointer hover:bg-surface-hover-subtle rounded-lg px-2 py-1.5 -mx-2 transition-colors",
                     lateUnless(firstPaint.status),
                   )}
                   // The subject is the first thing the header gives up, so
                   // the tooltip is where it can still be read in full.
                   data-tip={`${latestCommit.message}\n${formatDateTime(latestCommit.date)} — click to view diff`}
                 >
-                  <div className="flex items-center gap-1.5 shrink-0 text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center gap-1.5 shrink-0 text-muted">
                     <Clock size={14} />
                     <span data-testid="header-time" className="hdr-time">
                       <RelativeTime date={latestCommit.date} />
@@ -1123,14 +1115,11 @@ export const ViewerPage: React.FC = () => {
                       <span>{formatDateTime(latestCommit.date)}</span>
                     </span>
                   </div>
-                  <div className="hdr-subject flex items-center gap-1.5 min-w-0 bg-slate-100 dark:bg-slate-700 group-hover:bg-slate-200 dark:group-hover:bg-slate-600 px-2.5 py-1.5 rounded-md transition-colors">
-                    <MessageSquare
-                      size={12}
-                      className="shrink-0 text-slate-500 dark:text-slate-400"
-                    />
+                  <div className="hdr-subject flex items-center gap-1.5 min-w-0 bg-surface-subtle group-hover:bg-surface-strong px-2.5 py-1.5 rounded-md transition-colors">
+                    <MessageSquare size={12} className="shrink-0 text-muted" />
                     <span
                       data-testid="commit-subject"
-                      className="hdr-subject-text font-medium text-slate-700 dark:text-slate-200 truncate max-w-[200px]"
+                      className="hdr-subject-text font-medium text-body truncate max-w-[200px]"
                     >
                       {latestCommit.message}
                     </span>
@@ -1146,7 +1135,7 @@ export const ViewerPage: React.FC = () => {
                     fetchDiff(currentPath, latestCommit.hexsha)
                   }
                   className={cn(
-                    "sm:hidden flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-lg px-2 py-1.5 transition-colors",
+                    "sm:hidden flex items-center gap-1.5 text-xs text-muted hover:bg-surface-hover-subtle rounded-lg px-2 py-1.5 transition-colors",
                     lateUnless(firstPaint.status),
                   )}
                   data-tip="View diff"
@@ -1169,7 +1158,7 @@ export const ViewerPage: React.FC = () => {
                           : `/history/${currentPath}`
                       }
                       className={cn(
-                        "flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-lg px-2 py-1.5 transition-colors no-underline",
+                        "flex items-center gap-1.5 text-xs text-muted hover:text-accent hover:bg-surface-hover-subtle rounded-lg px-2 py-1.5 transition-colors no-underline",
                         lateUnless(firstPaint.history),
                       )}
                       data-tip={`View full history: ${history.length} ${plural(history.length, "commit")}`}
@@ -1189,8 +1178,8 @@ export const ViewerPage: React.FC = () => {
                     className={cn(
                       "flex items-center gap-1.5 text-xs rounded-lg px-2 py-1.5 transition-colors cursor-pointer",
                       showRaw
-                        ? "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30"
-                        : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50",
+                        ? "text-accent bg-accent-wash"
+                        : "text-muted hover:bg-surface-hover-subtle",
                     )}
                     data-tip={showRaw ? "View rendered" : "View raw markdown"}
                   >
@@ -1225,7 +1214,7 @@ export const ViewerPage: React.FC = () => {
                 <button
                   onClick={() => currentPath && fetchWorkingDiff(currentPath)}
                   className={cn(
-                    "flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 px-2 sm:px-3 py-1.5 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer",
+                    "flex items-center gap-1.5 text-xs text-warning bg-warning-wash px-2 sm:px-3 py-1.5 rounded-lg hover:bg-warning-wash-hover transition-colors cursor-pointer",
                     lateUnless(firstPaint.status),
                   )}
                   data-tip="Untracked file — view file content as diff"
@@ -1237,7 +1226,7 @@ export const ViewerPage: React.FC = () => {
               {showGitMetadata && fileMtime && (
                 <div
                   className={cn(
-                    "hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 px-2 py-1.5",
+                    "hidden sm:flex items-center gap-1.5 text-xs text-muted px-2 py-1.5",
                     lateUnless(firstPaint.mtime),
                   )}
                   data-tip={formatDateTime(fileMtime)}
@@ -1264,8 +1253,8 @@ export const ViewerPage: React.FC = () => {
                   className={cn(
                     "flex items-center gap-1.5 text-xs rounded-lg px-2 py-1.5 transition-colors cursor-pointer",
                     showRaw
-                      ? "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30"
-                      : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50",
+                      ? "text-accent bg-accent-wash"
+                      : "text-muted hover:bg-surface-hover-subtle",
                   )}
                   data-tip={showRaw ? "View rendered" : "View raw markdown"}
                 >
@@ -1305,9 +1294,8 @@ export const ViewerPage: React.FC = () => {
           data-content-scroll
           tabIndex={-1}
           className={cn(
-            "flex-1 overflow-y-auto bg-white dark:bg-slate-900 outline-none",
-            isReviewMode &&
-              "ring-1 ring-inset ring-purple-200 dark:ring-purple-800/50",
+            "flex-1 overflow-y-auto bg-surface outline-none",
+            isReviewMode && "ring-1 ring-inset ring-review",
           )}
         >
           <div
@@ -1339,22 +1327,17 @@ export const ViewerPage: React.FC = () => {
               )}
             >
               {error ? (
-                <div className="flex flex-col items-center justify-center h-64 text-red-700 dark:text-red-400">
-                  <div className="w-16 h-16 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center mb-4">
-                    <AlertCircle
-                      size={32}
-                      className="text-red-700 dark:text-red-400"
-                    />
+                <div className="flex flex-col items-center justify-center h-64 text-danger">
+                  <div className="w-16 h-16 rounded-full bg-danger-wash flex items-center justify-center mb-4">
+                    <AlertCircle size={32} className="text-danger" />
                   </div>
                   {/* Stepped per mode, like every other red ink in the app
                           (`DiffViewer`, `ReviewPanel`): `red-600` is 2.8:1 on
                           the dark content surface, and this is the sentence
                           that says what went wrong. */}
-                  <p className="text-lg font-medium text-red-600 dark:text-red-400">
-                    {error}
-                  </p>
+                  <p className="text-lg font-medium text-danger">{error}</p>
                   {currentPath && (
-                    <p className="text-sm text-red-700 dark:text-red-400 mt-1 font-mono">
+                    <p className="text-sm text-danger mt-1 font-mono">
                       {currentPath}
                     </p>
                   )}
@@ -1365,7 +1348,7 @@ export const ViewerPage: React.FC = () => {
                     // the thing returns. Saying so stops the reader reaching
                     // for a reload that does nothing extra. A static export has
                     // no socket, so nothing there comes back by itself.
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">
+                    <p className="text-sm text-muted mt-3">
                       Waiting — this page loads it automatically if it comes
                       back.
                     </p>
@@ -1373,7 +1356,7 @@ export const ViewerPage: React.FC = () => {
                   <div className="mt-4 flex items-center gap-2">
                     <AppLink
                       to="/"
-                      className="px-4 py-2 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium rounded-lg hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors no-underline inline-block"
+                      className="px-4 py-2 bg-surface-inverted text-inverted text-sm font-medium rounded-lg hover:bg-surface-inverted/90 transition-colors no-underline inline-block"
                     >
                       Go to Home
                     </AppLink>
@@ -1396,18 +1379,16 @@ export const ViewerPage: React.FC = () => {
                   </div>
                 </div>
               ) : isLoading && !fileContent && !currentDirectory ? (
-                <div className="flex flex-col items-center justify-center h-64 text-slate-500 dark:text-slate-400">
+                <div className="flex flex-col items-center justify-center h-64 text-muted">
                   <Loader2
                     size={32}
-                    className="animate-spin text-blue-600 dark:text-blue-400 mb-4"
+                    className="animate-spin text-accent mb-4"
                   />
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Loading...
-                  </p>
+                  <p className="text-sm text-muted">Loading...</p>
                 </div>
               ) : fileContent ? (
                 fileContent.encoding === "binary" ? (
-                  <div className="flex flex-col items-center justify-center h-64 text-slate-500 dark:text-slate-400 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800">
+                  <div className="flex flex-col items-center justify-center h-64 text-muted border-2 border-dashed border-default rounded-xl bg-surface-chrome">
                     <File size={48} className="mb-3" />
                     <p className="text-sm">
                       Binary file content cannot be displayed.
@@ -1425,13 +1406,13 @@ export const ViewerPage: React.FC = () => {
                               setTimeout(() => setCopied(false), 2000);
                             });
                           }}
-                          className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-md transition-colors z-10"
+                          className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-muted bg-surface-subtle hover:bg-surface-strong rounded-md transition-colors z-10"
                           title="Copy to clipboard"
                         >
                           {copied ? <Check size={12} /> : <Copy size={12} />}
                           {copied ? "Copied!" : "Copy"}
                         </button>
-                        <pre className="p-4 pr-24 text-sm font-mono whitespace-pre-wrap break-words bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-auto max-h-[80vh] text-slate-700 dark:text-slate-300">
+                        <pre className="p-4 pr-24 text-sm font-mono whitespace-pre-wrap break-words bg-surface-chrome border border-default rounded-lg overflow-auto max-h-[80vh] text-body">
                           {fileContent.content}
                         </pre>
                       </div>
@@ -1455,10 +1436,10 @@ export const ViewerPage: React.FC = () => {
                 <div className="max-w-2xl mx-auto w-full py-12 md:py-16">
                   <div className="flex items-end justify-between mb-8">
                     <div>
-                      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">
+                      <h1 className="text-2xl font-bold text-primary tracking-tight">
                         Projects
                       </h1>
-                      <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                      <p className="text-sm text-muted mt-1">
                         {repos.length}{" "}
                         {repos.length === 1 ? "repository" : "repositories"}
                       </p>
@@ -1473,9 +1454,9 @@ export const ViewerPage: React.FC = () => {
                       }
                       className={cn(
                         "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors",
-                        "border border-slate-200 dark:border-slate-700",
-                        "text-slate-500 dark:text-slate-400",
-                        "hover:bg-slate-50 dark:hover:bg-slate-800",
+                        "border border-default",
+                        "text-muted",
+                        "hover:bg-surface-hover-subtle",
                       )}
                       title={
                         repoSortMode === "alphabetical"
@@ -1496,7 +1477,7 @@ export const ViewerPage: React.FC = () => {
                       )}
                     </button>
                   </div>
-                  <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden bg-white dark:bg-slate-800/50 shadow-sm divide-y divide-slate-100 dark:divide-slate-700/50">
+                  <div className="border border-default rounded-xl overflow-hidden bg-surface-chrome/50 shadow-sm divide-y divide-subtle">
                     {sortedRepos().map((repo) => (
                       <AppLink
                         key={repo.name}
@@ -1506,20 +1487,17 @@ export const ViewerPage: React.FC = () => {
                         }}
                         className={cn(
                           "flex items-center gap-3 px-5 py-4 no-underline transition-colors group",
-                          "hover:bg-blue-50/50 dark:hover:bg-slate-700/40",
+                          "hover:bg-accent-wash/50 dark:hover:bg-surface-subtle/40",
                         )}
                       >
-                        <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center shrink-0 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors">
-                          <FolderGit2
-                            size={18}
-                            className="text-blue-500 dark:text-blue-400"
-                          />
+                        <div className="w-9 h-9 rounded-lg bg-accent-wash flex items-center justify-center shrink-0 group-hover:bg-accent-wash-hover transition-colors">
+                          <FolderGit2 size={18} className="text-accent" />
                         </div>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate text-[15px]">
+                        <span className="font-semibold text-body truncate text-[15px]">
                           {repo.name}
                         </span>
                         {repo.last_activity && (
-                          <span className="ml-auto pl-4 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0 tabular-nums">
+                          <span className="ml-auto pl-4 text-xs text-muted whitespace-nowrap shrink-0 tabular-nums">
                             <RelativeTime date={repo.last_activity} />
                           </span>
                         )}
@@ -1528,14 +1506,14 @@ export const ViewerPage: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center h-64 text-slate-500 dark:text-slate-400">
-                  <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-4">
+                <div className="flex flex-col items-center justify-center h-64 text-muted">
+                  <div className="w-16 h-16 rounded-full bg-surface-subtle flex items-center justify-center mb-4">
                     <GitBranch size={32} />
                   </div>
-                  <p className="text-lg font-medium text-slate-500 dark:text-slate-400">
+                  <p className="text-lg font-medium text-muted">
                     Select a file or folder to browse
                   </p>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  <p className="text-sm text-muted mt-1">
                     Vantage supports Markdown and Mermaid diagrams
                   </p>
                 </div>

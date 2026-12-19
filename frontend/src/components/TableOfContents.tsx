@@ -83,7 +83,7 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
         className="sticky top-2 z-10 max-h-[calc(100vh-8rem)] overflow-y-auto pb-6"
       >
         <div className="mb-2 flex items-baseline justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
             Contents
           </p>
           {/*
@@ -95,7 +95,7 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
           {tallies.length > 0 && (
             <span
               data-testid="toc-question-count"
-              className="flex shrink-0 gap-1.5 text-xs tabular-nums text-slate-500 dark:text-slate-400"
+              className="flex shrink-0 gap-1.5 text-xs tabular-nums text-muted"
               title={tallySentence(tallies)}
               aria-label={tallySentence(tallies)}
             >
@@ -108,7 +108,7 @@ export const TableOfContents: React.FC<TableOfContentsProps> = ({
           )}
         </div>
         {entries.length === 0 ? (
-          <p className="text-[13px] text-slate-500 dark:text-slate-400">
+          <p className="text-[13px] text-muted">
             No headings in this document.
           </p>
         ) : (
@@ -160,9 +160,7 @@ const OutlineLink: React.FC<{
 
   const className = cn(
     "block w-full text-left py-1 pr-2 text-[13px] leading-snug no-underline transition-colors cursor-pointer",
-    active
-      ? "text-blue-600 dark:text-blue-400 font-medium"
-      : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100",
+    active ? "text-accent font-medium" : "text-muted hover:text-primary",
   );
 
   /*

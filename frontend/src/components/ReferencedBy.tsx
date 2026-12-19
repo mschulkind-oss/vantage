@@ -305,7 +305,7 @@ function SourceRow({
             : `${href}#L${first.line}`
         }
         title={source.from}
-        className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+        className="font-medium text-accent hover:underline"
       >
         {name}
       </AppLink>
@@ -320,7 +320,7 @@ function SourceRow({
           {" · "}
           <AppLink
             to={`${href}#L${ref.line}`}
-            className="text-[12px] text-slate-500 hover:text-blue-600 hover:underline dark:text-slate-400 dark:hover:text-blue-400"
+            className="text-[12px] text-muted hover:text-accent hover:underline"
           >
             {ref.heading}
           </AppLink>
@@ -333,7 +333,7 @@ function SourceRow({
             type="button"
             onClick={onMore}
             aria-label={`+${more} more headings in ${name}`}
-            className="text-[12px] text-slate-500 hover:text-blue-600 hover:underline dark:text-slate-400 dark:hover:text-blue-400"
+            className="text-[12px] text-muted hover:text-accent hover:underline"
           >
             +{more} more
           </button>
@@ -384,7 +384,7 @@ export function ReferencedBy({
   return (
     <div
       {...{ [REFERENCED_BY_ATTR]: "" }}
-      className="not-prose mb-6 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400"
+      className="not-prose mb-6 text-[13px] leading-relaxed text-muted"
     >
       <div
         className={cn(
@@ -403,7 +403,7 @@ export function ReferencedBy({
             aria-controls={listId}
             onClick={() => setOpen((was) => !was)}
             title={text}
-            className="-ml-0.5 flex min-w-0 max-w-full items-start gap-1 rounded px-0.5 text-left hover:text-slate-700 dark:hover:text-slate-200"
+            className="-ml-0.5 flex min-w-0 max-w-full items-start gap-1 rounded px-0.5 text-left hover:text-body"
           >
             <ChevronRight
               aria-hidden="true"
@@ -431,7 +431,7 @@ export function ReferencedBy({
                 click, never the rest of a line of its own. */}
             <AppLink
               to={planningHref}
-              className="text-xs text-blue-600 hover:underline sm:text-[13px] dark:text-blue-400"
+              className="text-xs text-accent hover:underline sm:text-[13px]"
             >
               {line.planning}
             </AppLink>

@@ -51,7 +51,7 @@ export const CopyRequestButton: React.FC<{
           });
         }}
         className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 print:hidden dark:text-slate-300 dark:hover:bg-slate-700",
+          "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-secondary transition-colors hover:bg-surface-hover print:hidden",
           className,
         )}
       >

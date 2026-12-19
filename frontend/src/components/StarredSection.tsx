@@ -37,8 +37,8 @@ export const StarredSection: React.FC = () => {
   if (isStaticMode() || entries.length === 0) return null;
 
   return (
-    <div className="mb-2 pb-2 border-b border-slate-100 dark:border-slate-700">
-      <div className="px-2 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
+    <div className="mb-2 pb-2 border-b border-subtle">
+      <div className="px-2 py-1.5 text-xs font-semibold text-muted uppercase tracking-wider flex items-center space-x-1.5">
         <Star size={12} />
         <span>Starred</span>
       </div>
@@ -62,23 +62,15 @@ export const StarredSection: React.FC = () => {
             title={promoted ? `${entry.path} — ${promotedBy}` : entry.path}
             className={cn(
               "w-full flex items-start py-1.5 px-2 text-left rounded-md text-xs transition-all duration-150 no-underline",
-              "hover:bg-slate-100 dark:hover:bg-slate-700",
-              isActive &&
-                "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400",
+              "hover:bg-surface-hover",
+              isActive && "bg-accent-wash text-accent-strong",
             )}
           >
-            <Icon
-              size={13}
-              className="mr-1.5 mt-0.5 shrink-0 text-slate-500 dark:text-slate-400"
-            />
+            <Icon size={13} className="mr-1.5 mt-0.5 shrink-0 text-muted" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-slate-700 dark:text-slate-300 font-medium">
-                {name}
-              </div>
+              <div className="truncate text-body font-medium">{name}</div>
               {parentDir && (
-                <div className="truncate text-slate-500 dark:text-slate-400">
-                  {parentDir}/
-                </div>
+                <div className="truncate text-muted">{parentDir}/</div>
               )}
             </div>
             {promoted && (
@@ -86,7 +78,7 @@ export const StarredSection: React.FC = () => {
                 size={11}
                 aria-label={promotedBy}
                 data-testid="starred-promoted"
-                className="ml-1 mt-0.5 shrink-0 text-slate-500 dark:text-slate-400"
+                className="ml-1 mt-0.5 shrink-0 text-muted"
               />
             )}
           </AppLink>

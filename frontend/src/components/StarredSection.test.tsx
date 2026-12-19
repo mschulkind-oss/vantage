@@ -85,8 +85,8 @@ describe("StarredSection", () => {
     renderSection();
 
     const [open, other] = screen.getAllByRole("link");
-    expect(open.className).toContain("bg-blue-50");
-    expect(other.className).not.toContain("bg-blue-50");
+    expect(open.className).toContain("bg-accent-wash");
+    expect(other.className).not.toContain("bg-accent-wash");
   });
 
   // A bookmark whose target was deleted still lists normally; the warning is

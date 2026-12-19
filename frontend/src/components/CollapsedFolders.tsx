@@ -44,7 +44,7 @@ export function CollapsedFolders({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="px-1 rounded text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+        className="px-1 rounded text-muted hover:text-accent hover:bg-surface-hover transition-colors cursor-pointer"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Folders: ${path}`}
@@ -65,7 +65,7 @@ export function CollapsedFolders({
           role="menuitem"
           onBeforeNavigate={close}
           title={root.label}
-          className="flex items-center gap-2 py-1.5 pr-3 pl-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 no-underline"
+          className="flex items-center gap-2 py-1.5 pr-3 pl-3 text-sm font-medium text-body hover:bg-surface-hover no-underline"
         >
           <span className="truncate">{root.label}</span>
         </AppLink>
@@ -76,15 +76,12 @@ export function CollapsedFolders({
             role="menuitem"
             onBeforeNavigate={close}
             title={dirs.slice(0, depth + 1).join("/")}
-            className="flex items-center gap-2 py-1.5 pr-3 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 no-underline"
+            className="flex items-center gap-2 py-1.5 pr-3 text-sm text-body hover:bg-surface-hover no-underline"
             // Indented by depth under the repository, so the list reads as
             // the path it came from.
             style={{ paddingLeft: 24 + depth * 12 }}
           >
-            <Folder
-              size={14}
-              className="shrink-0 text-slate-500 dark:text-slate-400"
-            />
+            <Folder size={14} className="shrink-0 text-muted" />
             <span className="truncate">{dir}</span>
           </AppLink>
         ))}

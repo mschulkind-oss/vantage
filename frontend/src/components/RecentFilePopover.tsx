@@ -141,8 +141,8 @@ const PopoverCard: React.FC<PopoverCardProps> = ({
       data-testid="recent-file-popover"
       className={cn(
         "fixed z-[9999] w-80",
-        "bg-white dark:bg-slate-800 rounded-lg shadow-xl",
-        "border border-slate-200 dark:border-slate-700",
+        "bg-surface-chrome rounded-lg shadow-xl",
+        "border border-default",
         "p-3 text-sm",
       )}
       onMouseEnter={onMouseEnter}
@@ -150,17 +150,14 @@ const PopoverCard: React.FC<PopoverCardProps> = ({
     >
       {/* File path */}
       <div className="flex items-center gap-2 mb-2">
-        <FileText
-          size={14}
-          className="shrink-0 text-blue-500 dark:text-blue-400"
-        />
-        <span className="font-medium text-slate-900 dark:text-slate-100 break-all text-xs">
+        <FileText size={14} className="shrink-0 text-accent" />
+        <span className="font-medium text-primary break-all text-xs">
           {file.path}
         </span>
       </div>
 
       {file.untracked ? (
-        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-xs font-medium">
+        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning-wash text-warning text-xs font-medium">
           Untracked
         </div>
       ) : (
@@ -168,18 +165,15 @@ const PopoverCard: React.FC<PopoverCardProps> = ({
           {/* Commit message */}
           {file.message && (
             <div className="flex items-start gap-2">
-              <MessageSquare
-                size={13}
-                className="shrink-0 mt-0.5 text-slate-500 dark:text-slate-400"
-              />
-              <span className="text-slate-700 dark:text-slate-300 text-xs leading-relaxed">
+              <MessageSquare size={13} className="shrink-0 mt-0.5 text-muted" />
+              <span className="text-body text-xs leading-relaxed">
                 {file.message}
               </span>
             </div>
           )}
 
           {/* Author & Date row */}
-          <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-3 text-xs text-muted">
             {file.author_name && (
               <div className="flex items-center gap-1">
                 <User size={12} className="shrink-0" />
@@ -197,11 +191,8 @@ const PopoverCard: React.FC<PopoverCardProps> = ({
           {/* SHA */}
           {file.hexsha && (
             <div className="flex items-center gap-1.5">
-              <GitCommitHorizontal
-                size={12}
-                className="shrink-0 text-slate-500 dark:text-slate-400"
-              />
-              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 px-1.5 py-0.5 rounded border border-slate-100 dark:border-slate-600">
+              <GitCommitHorizontal size={12} className="shrink-0 text-muted" />
+              <span className="font-mono text-[11px] text-muted bg-surface-subtle px-1.5 py-0.5 rounded border border-subtle">
                 {file.hexsha.slice(0, 8)}
               </span>
             </div>
