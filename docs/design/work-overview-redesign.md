@@ -1,16 +1,16 @@
 ---
 title: "Overview page redesign: hierarchy, disclosures, stage clarity, and freshness"
 date: 2026-12-19
-status: draft
-stage: DESIGN
+status: accepted
+stage: DECIDED
 tags: [frontend, work-overview, ux, planning]
-summary: "Fixes interaction bugs and visual noise on the Overview page (By roadmap): auto-refreshes Overview, separates section collapse from self-describing item details, demotes file paths to a quiet subtitle line, stops counting hidden done rows in header badges, and settles how done/CURRENT links on roadmaps should be handled."
+summary: "Fixes interaction bugs and visual noise on the Overview page (By roadmap): auto-refreshes Overview, separates section collapse from self-describing item details, demotes file paths to a quiet subtitle line, stops counting hidden done rows in header badges, and warns in vantage-check whenever a roadmap links to a done-role document."
 ---
 
 # Overview page redesign: hierarchy, disclosures, stage clarity, and freshness
 
-**Status:** 2026-12-19. Design (`DESIGN`; [OQ-WO1](#OQ-WO1)–[OQ-WO3](#OQ-WO3)
-settled, [OQ-WO4](#OQ-WO4) open). Derived from a review of
+**Status:** 2026-12-19. Decided (`DECIDED`; [OQ-WO1](#OQ-WO1)–[OQ-WO4](#OQ-WO4)
+settled, unbuilt). Derived from a review of
 [`WorkPage.tsx`](../../frontend/src/pages/WorkPage.tsx) against
 [`work-overview.md`](../reference/work-overview.md).
 
@@ -18,10 +18,10 @@ settled, [OQ-WO4](#OQ-WO4) open). Derived from a review of
 > when repository files change, replace nested row cards with a milestone-first
 > list (quiet path subtitles, aligned stage column, self-describing inline
 > detail triggers), separate section collapse from item details, fix right-edge
-> clipping, and stop leaking hidden `done`-role rows into section header badges.
-> One question remains open: whether active roadmap sections linking to
-> `done`-role docs (like `stage: CURRENT` references) should also trigger a
-> `vantage-check` warning.
+> clipping, stop leaking hidden `done`-role rows into section header badges, and
+> add a `vantage-check` warning (`planning/done-on-roadmap`) whenever a roadmap
+> links to a `done`-role document — without carving out a "Recently shipped"
+> exception, because a roadmap is for upcoming work.
 
 ## 1. Settled design decisions
 
@@ -75,17 +75,16 @@ stage names (P1–P3 of [`work-overview.md`](../reference/work-overview.md)).
    disclosures title-and-path accessible names; and add keyboard expand +
    roadmap source links for clamped inline bullets.
 
-## 2. Why `CURRENT 1` appeared on the roadmap
+### 1.5 Warn on `done`-role links in roadmaps (`planning/done-on-roadmap`)
 
-`stage: CURRENT` is the `system-doc` convention for a maintained reference
-document (typically under `docs/reference/`), mapped to the `done` role in
-`.vantage.toml` (`CURRENT = "done"`). It appeared on a roadmap milestone
-because an active roadmap section linked to a `stage: CURRENT` document — either
-as a background reference link or a graduated doc that was never removed from
-the roadmap — and Overview hid the row under `Show done` while leaving its
-`CURRENT 1` stage badge in the section header. Fixing the ghost badge removes
-the contradiction; [OQ-WO4](#OQ-WO4) decides whether `vantage-check` should also
-warn when an active roadmap section links to a `done`-role document.
+A roadmap is strictly for upcoming work; shipped history belongs in git and
+`CHANGELOG.md`, not in a "Recently shipped" section on a roadmap. Add a default
+`warning` rule (`planning/done-on-roadmap`) in `vantage-check` that flags any
+link in a roadmap to a `done`-role document (`CURRENT`, `GRADUATED`,
+`SUPERSEDED`) without accommodating a "Recently shipped" carve-out. On Overview,
+explain each stage's configured role in its tooltip (for example,
+`CURRENT — done (no longer a live proposal)`) alongside the ghost-badge fix in
+[§1.4](#14-confirmed-defects-fixed-in-the-same-pass) ([OQ-WO4](#OQ-WO4)).
 
 ## Decision Ledger
 
@@ -94,33 +93,4 @@ warn when an active roadmap section links to a `done`-role document.
 | OQ-WO1 | **A** — Always auto-refresh Overview when repository files change; remove manual `Refresh` and `"in applied snapshot"` on Overview. | 2026-12-19 | [§1.1 Always auto-refresh Overview](#11-always-auto-refresh-overview) |
 | OQ-WO2 | **A** — Replace bare `Details` with a self-describing inline trigger and explicitly labeled provenance blocks inside. | 2026-12-19 | [§1.2 Self-describing inline item details](#12-self-describing-inline-item-details) |
 | OQ-WO3 | **A** — Put file paths on a quiet, muted subtitle line beneath the item title. | 2026-12-19 | [§1.3 Visual hierarchy and quiet file-path subtitles](#13-visual-hierarchy-and-quiet-file-path-subtitles) |
-
-## Open Questions
-
-1. 💬 **OQ-WO4: Should active roadmap sections warn when they link to a `done`-role doc (such as `CURRENT`, `GRADUATED`, or `SUPERSEDED`)?**
-
-   A maintained reference doc (`stage: CURRENT`) or retired design doc
-   (`GRADUATED`, `SUPERSEDED`) is not upcoming work, so linking it inside an
-   active roadmap section (outside `## Recently shipped` or other excluded
-   sections) is usually either a stale roadmap entry or a mis-staged design doc.
-   Fixing the ghost badge in [§1.4](#14-confirmed-defects-fixed-in-the-same-pass) ensures hidden rows never leave stray header
-   pills; this question decides whether `vantage-check` should also catch those
-   links at check time.
-
-   - **A — Warn in `vantage-check` (`planning/done-on-roadmap`) + clarify Overview.**
-     Add a default `warning` rule when an active (non-excluded) roadmap section
-     links to a `done`-role document, and explain each stage's configured role
-     in Overview's tooltip (`CURRENT — done (no longer a live proposal)`).
-   - **B — Fix Overview only.** Stop showing ghost badges for hidden rows and
-     clarify the tooltip/toggle, while allowing `done`-role reference links on
-     active roadmap sections without a `vantage-check` warning.
-
-   <!-- vantage: question id=OQ-WO4 leaning="A — warn in vantage-check: active roadmap sections should list upcoming work, not retired designs or reference docs; a warning catches stale links and mis-staged docs early while remaining suppressible per repo." -->
-
-   _Leaning:_ A. Active roadmap sections should list upcoming work, not retired
-   designs or reference docs; a warning catches stale links and mis-staged docs
-   early while remaining suppressible per repo.
-
-   **Answer:**
-
-   > _(empty — fill in when decided)_
+| OQ-WO4 | **A (no Recently shipped carve-out)** — Warn in `vantage-check` (`planning/done-on-roadmap`) on any roadmap link to a `done`-role document (roadmaps are for upcoming work, not shipped history), and clarify stage roles in Overview tooltips. | 2026-12-19 | [§1.5 Warn on `done`-role links in roadmaps (`planning/done-on-roadmap`)](#15-warn-on-done-role-links-in-roadmaps-planningdone-on-roadmap) |
