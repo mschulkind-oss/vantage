@@ -1168,7 +1168,7 @@ describe("WorkPage roadmap cleanup", () => {
     expect(
       screen.getByRole("heading", { level: 3, name: "v0.23a: Core" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("+1 linked")).toBeInTheDocument();
+    expect(screen.getByText("1 linked doc")).toBeInTheDocument();
     // 220-char scope fits under the 420-char limit without clamping.
     expect(screen.getByText(mediumScope)).toBeInTheDocument();
     // >420-char scope clamps cleanly at a word boundary without cutting "supercalifragilisticexpialidocious".
@@ -1288,6 +1288,35 @@ describe("WorkPage roadmap cleanup", () => {
     expect(screen.getByText("Beta")).toBeInTheDocument();
   });
 
+  it("names a row's details trigger by its content, title and path", async () => {
+    seedIndex(
+      {
+        "roadmap.md":
+          frontmatter("SKETCH") +
+          "## v0.23\n\n1. [Alpha](docs/a.md) and [Beta](docs/b.md)\n",
+        "docs/a.md":
+          frontmatter("DECIDED", "title: Alpha\nnext: Ship the parser\n") +
+          "\n# Alpha\n",
+        "docs/b.md": frontmatter("SKETCH") + "\n# Beta\n",
+      },
+      1,
+      cfg,
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    const row = document.querySelector('[data-roadmap-item="docs/a.md"]')!;
+    const trigger = row.querySelector("details summary") as HTMLElement;
+    expect(trigger).toHaveTextContent("Next step · 1 linked doc");
+    expect(trigger).toHaveAccessibleName(
+      "Next step · 1 linked doc — Alpha — docs/a.md",
+    );
+    fireEvent.click(trigger);
+    expect(
+      screen.getByText("Saved next step (frontmatter)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Related documents")).toBeInTheDocument();
+  });
+
   it("keeps a row's Details open when an automatic apply inserts a subgroup above it", async () => {
     const roadmap = (subgroups: string[]) =>
       frontmatter("SKETCH") +
@@ -1308,7 +1337,7 @@ describe("WorkPage roadmap cleanup", () => {
     await screen.findByTestId("roadmap-view");
     const row = document.querySelector('[data-roadmap-item="docs/a.md"]')!;
     const details = row.querySelector("details")!;
-    fireEvent.click(within(details).getByText("Details"));
+    fireEvent.click(within(details).getByText("1 linked doc"));
     expect(details).toHaveAttribute("open");
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1690,5 +1719,119 @@ describe("WorkPage explicit choices survive automatic applies", () => {
     await waitFor(() =>
       expect(section()).toHaveAttribute("aria-expanded", "false"),
     );
+  });
+});
+
+describe("WorkPage overview layout and filter totals", () => {
+  const cfg = { stages: { DESIGN: "open", DECIDED: "ready" } } as const;
+  const longDetail = `${"word ".repeat(100).trim()} endtail`;
+  const roadmapWithBullets = [
+    frontmatter("SKETCH"),
+    "## Next",
+    "",
+    "1. [Live](docs/live.md)",
+    "",
+    "- **Zebra migration** — move the store",
+    "- [x] **Zebra cleanup** — done already",
+    "",
+    `- **Long bullet** — ${longDetail}`,
+  ].join("\n");
+
+  it("counts linked documents and roadmap bullets in the filter totals", async () => {
+    seedIndex(
+      {
+        "roadmap.md": roadmapWithBullets,
+        "docs/live.md": frontmatter("DESIGN") + "\n# Live\n",
+      },
+      1,
+      cfg,
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "zebra" },
+    });
+    expect(screen.getByTestId("work-counts")).toHaveTextContent(
+      "2 matching (0 documents, 2 roadmap bullets) · 2 documents",
+    );
+    expect(screen.queryByText(/No documents/)).toBeNull();
+    expect(screen.getByText("Zebra migration")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/hidden rows/);
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "live" },
+    });
+    expect(screen.getByTestId("work-counts")).toHaveTextContent(
+      "1 matching · 2 documents",
+    );
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "nothing-here" },
+    });
+    expect(
+      screen.getByText("No documents or roadmap bullets match “nothing-here”."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Clear filter" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "By stage" }));
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "zebra" },
+    });
+    expect(screen.getByTestId("work-counts")).toHaveTextContent(
+      "0 matching · 2 documents",
+    );
+    expect(screen.getByText("No documents match “zebra”.")).toBeInTheDocument();
+  });
+
+  it("clamps long inline bullets with a keyboard-reachable Show more and a source link", async () => {
+    seedIndex(
+      {
+        "roadmap.md": roadmapWithBullets,
+        "docs/live.md": frontmatter("DESIGN") + "\n# Live\n",
+      },
+      1,
+      cfg,
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    const lines = roadmapWithBullets.split("\n");
+    const line = lines.findIndex((l) => l.startsWith("- **Long bullet**")) + 1;
+    const item = document.querySelector(
+      `[data-roadmap-inline-item="${line}"]`,
+    ) as HTMLElement;
+    expect(item).toBeInTheDocument();
+    expect(item).not.toHaveTextContent("endtail");
+    const button = within(item).getByRole("button", { name: "Show more" });
+    expect(button.tagName).toBe("BUTTON");
+    expect(button).toHaveAttribute("type", "button");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    expect(item).toHaveTextContent("endtail");
+    const less = within(item).getByRole("button", { name: "Show less" });
+    expect(less).toHaveAttribute("aria-expanded", "true");
+    expect(less).toBe(button);
+    fireEvent.click(less);
+    expect(item).not.toHaveTextContent("endtail");
+    expect(
+      within(item).getByRole("button", { name: "Show more" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(within(item).getByRole("button", { name: "Show more" }));
+    expect(
+      within(item).getByRole("link", { name: "Open in roadmap source" }),
+    ).toHaveAttribute(
+      "href",
+      expect.stringMatching(new RegExp(`roadmap\\.md#L${line}$`)),
+    );
+    const shortLine =
+      lines.indexOf("- **Zebra migration** — move the store") + 1;
+    const short = document.querySelector(
+      `[data-roadmap-inline-item="${shortLine}"]`,
+    ) as HTMLElement;
+    expect(within(short).queryByRole("button")).toBeNull();
+    expect(within(short).queryByRole("link")).toBeNull();
   });
 });

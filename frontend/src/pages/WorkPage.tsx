@@ -140,6 +140,7 @@ interface WorkPageUi {
   offRoadmapStages: ReadonlySet<string>;
   sectionOpen: ReadonlyMap<string, boolean>;
   expandedScopes: ReadonlySet<string>;
+  expandedInline: ReadonlySet<string>;
   showDone: boolean;
   showMoreEvents: boolean;
   openDetails: ReadonlySet<string>;
@@ -157,6 +158,7 @@ function initialWorkPageUi(repoKey: string | null): WorkPageUi {
     offRoadmapStages: new Set(),
     sectionOpen: new Map(),
     expandedScopes: new Set(),
+    expandedInline: new Set(),
     showDone: false,
     showMoreEvents: false,
     openDetails: new Set(),
@@ -389,6 +391,28 @@ export const WorkPage: React.FC = () => {
     [index, ui.filter],
   );
   const matchedCount = matchedPaths.size;
+  const filterTerm = ui.filter.trim().toLowerCase();
+  const inlineMatchesFilter = (item: PlanningInlineItem) => {
+    if (filterTerm === "") return true;
+    if (filterTerm.includes(":")) return false;
+    return (
+      item.title.toLowerCase().includes(filterTerm) ||
+      (item.detail?.toLowerCase().includes(filterTerm) ?? false) ||
+      (item.subheading?.toLowerCase().includes(filterTerm) ?? false)
+    );
+  };
+  // Roadmap bullets the filter reaches, checked ones included: the filter
+  // searches hidden rows too, so B counts them whether or not Show done is on.
+  const roadmapBulletMatches =
+    view === "roadmap" && roadmapBoard !== null && filterTerm !== ""
+      ? roadmapBoard.sections
+          .filter((s) => !(s.kind === "excluded" && s.items.length === 0))
+          .reduce(
+            (sum, s) => sum + s.inlineItems.filter(inlineMatchesFilter).length,
+            0,
+          )
+      : 0;
+  const inRoadmapView = view === "roadmap" && roadmapBoard !== null;
   const filteredDocuments = (documents: readonly PlanningDocument[]) =>
     documents.filter((document) => matchedPaths.has(document.path));
   const questionsPagePath = planningPath(isMultiRepo, routeNamesRepo);
@@ -661,172 +685,232 @@ export const WorkPage: React.FC = () => {
           (candidate) => candidate.path === entry.target,
         ),
     );
+    const secondaryCount = item.secondaryLinks?.length ?? 0;
+    const hasDetails =
+      document.next !== null ||
+      document.planningActions === "none" ||
+      secondaryCount > 0;
+    const hint = [
+      document.next !== null ? "Next step" : null,
+      secondaryCount > 0
+        ? `${secondaryCount} linked doc${secondaryCount === 1 ? "" : "s"}`
+        : null,
+      document.planningActions === "none" ? "Maintenance" : null,
+    ]
+      .filter((part): part is string => part !== null)
+      .join(" · ");
     return (
       <li
-        key={`${item.target}:${item.fragment ?? ""}`}
+        key={rowKey}
         data-roadmap-item={item.target}
-        className={`rounded border border-default px-2 py-1 text-xs ${
-          role === "done"
-            ? "bg-surface-backdrop/80 text-secondary"
-            : "bg-surface-chrome"
+        className={`flex min-w-0 items-start gap-2 py-1.5 text-xs ${
+          role === "done" ? "text-secondary" : ""
         }`}
       >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="tabular-nums text-muted">{position}.</span>
-          <AppLink
-            to={buildPath(document.path)}
-            className="font-semibold text-accent-strong hover:underline"
-          >
-            {document.title}
-          </AppLink>
-          <span className="font-mono text-[10px] text-muted">
-            {document.path}
-          </span>
+        <span className="w-7 shrink-0 pt-0.5 text-right tabular-nums text-muted">
+          {position}.
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <AppLink
+              to={buildPath(document.path)}
+              className="min-w-0 break-words font-semibold text-accent-strong hover:underline"
+            >
+              {document.title}
+            </AppLink>
+            {item.blockedCount > 0 && (
+              <span className="rounded bg-amber-50 px-1 py-0.5 text-[10px] text-amber-700 dark:bg-amber-950/50 dark:text-amber-100">
+                Blocked {item.blockedCount}
+                {dependencies.length > 0 && " · waiting on "}
+                {dependencies.map((dependency, depIndex) => (
+                  <span
+                    key={`${dependency.target}:${dependency.fragment ?? ""}`}
+                  >
+                    {depIndex > 0 && ", "}
+                    <AppLink
+                      to={buildPath(dependency.target!)}
+                      className="break-all underline"
+                    >
+                      {dependency.target}
+                    </AppLink>
+                  </span>
+                ))}
+              </span>
+            )}
+            {item.openQuestions > 0 && (
+              <AppLink
+                to={documentQuestionsUrl(document.path)}
+                className="rounded bg-accent-wash px-1 py-0.5 text-[10px] text-accent-strong hover:underline"
+              >
+                💬 {item.openQuestions} Q{item.openQuestions === 1 ? "" : "s"} →
+              </AppLink>
+            )}
+            <p
+              className="order-2 mt-0.5 basis-full break-all font-mono text-[10px] leading-3 text-muted"
+              title={document.path}
+            >
+              {document.path}
+            </p>
+            {hasDetails && (
+              <details
+                className={
+                  ui.openDetails.has(rowKey) ? "order-3 basis-full" : "order-1"
+                }
+                open={ui.openDetails.has(rowKey)}
+                onToggle={(event) =>
+                  setDetailsOpen(rowKey, event.currentTarget.open)
+                }
+              >
+                <summary
+                  aria-label={`${hint} — ${document.title} — ${document.path}`}
+                  className="w-fit cursor-pointer text-muted hover:underline"
+                >
+                  {hint}
+                </summary>
+                {document.next !== null && (
+                  <p className="mt-1 break-words">
+                    <span className="font-medium">
+                      Saved next step (frontmatter)
+                    </span>
+                    : {document.next}
+                  </p>
+                )}
+                {document.planningActions === "none" && (
+                  <p className="mt-1">
+                    <span className="font-medium">Maintenance</span>:
+                    planning-actions: none
+                  </p>
+                )}
+                {secondaryCount > 0 && (
+                  <div className="mt-1">
+                    <p className="font-medium">Related documents</p>
+                    <ul className="mt-0.5 space-y-0.5 text-secondary">
+                      {item.secondaryLinks!.map((sec) => (
+                        <li
+                          key={`${sec.target}:${sec.fragment ?? ""}:${sec.line}`}
+                          className="flex flex-wrap items-center gap-1.5"
+                        >
+                          <AppLink
+                            to={buildPath(sec.target)}
+                            className="text-accent-strong hover:underline"
+                          >
+                            {sec.document.title}
+                            {sec.fragment !== null ? `#${sec.fragment}` : ""}
+                          </AppLink>
+                          <span className="break-all font-mono text-[10px] text-muted">
+                            {sec.target}
+                          </span>
+                          {sec.document.stage !== null &&
+                            (() => {
+                              const secRole =
+                                indexForFacts.config.stages?.[
+                                  sec.document.stage
+                                ] ?? null;
+                              return (
+                                <span
+                                  className={`rounded px-1 py-0.5 text-[10px] font-medium ${stageBadgeClass(secRole)}`}
+                                  title={stageTitle(
+                                    sec.document.stage,
+                                    secRole,
+                                  )}
+                                >
+                                  {sec.document.stage}
+                                </span>
+                              );
+                            })()}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </details>
+            )}
+          </div>
+        </div>
+        <div className="flex w-24 shrink-0 justify-end pt-0.5">
           <span
-            className={`rounded px-1 py-0.5 text-[10px] font-medium ${stageBadgeClass(role)}`}
+            className={`max-w-full truncate rounded px-1 py-0.5 text-[10px] font-medium ${stageBadgeClass(role)}`}
             title={stageTitle(document.stage, role)}
           >
             {document.stage ?? "No stage"}
           </span>
-          {item.blockedCount > 0 && (
-            <span className="rounded bg-amber-50 px-1 py-0.5 text-[10px] text-amber-700 dark:bg-amber-950/50 dark:text-amber-100">
-              Blocked {item.blockedCount}
-              {dependencies.length > 0 && " · waiting on "}
-              {dependencies.map((dependency, depIndex) => (
-                <span key={`${dependency.target}:${dependency.fragment ?? ""}`}>
-                  {depIndex > 0 && ", "}
-                  <AppLink
-                    to={buildPath(dependency.target!)}
-                    className="underline"
-                  >
-                    {dependency.target}
-                  </AppLink>
-                </span>
-              ))}
-            </span>
-          )}
-          {item.openQuestions > 0 && (
-            <AppLink
-              to={documentQuestionsUrl(document.path)}
-              className="rounded bg-accent-wash px-1 py-0.5 text-[10px] text-accent-strong hover:underline"
-            >
-              💬 {item.openQuestions} Q{item.openQuestions === 1 ? "" : "s"} →
-            </AppLink>
-          )}
-          {(item.secondaryLinks?.length ?? 0) > 0 && (
-            <span className="rounded bg-surface-subtle px-1 py-0.5 text-[10px] text-secondary">
-              +{item.secondaryLinks!.length} linked
-            </span>
-          )}
         </div>
-        {(document.next !== null ||
-          document.planningActions === "none" ||
-          (item.secondaryLinks?.length ?? 0) > 0) && (
-          <details
-            className="mt-0.5"
-            open={ui.openDetails.has(rowKey)}
-            onToggle={(event) =>
-              setDetailsOpen(rowKey, event.currentTarget.open)
-            }
-          >
-            <summary className="w-fit cursor-pointer text-muted">
-              Details
-            </summary>
-            {document.next !== null && (
-              <p className="mt-1 break-words">
-                <span className="font-medium">Next:</span> {document.next}
-              </p>
-            )}
-            {document.planningActions === "none" && (
-              <p className="mt-1">Planning actions: none</p>
-            )}
-            {(item.secondaryLinks?.length ?? 0) > 0 && (
-              <ul className="mt-1 space-y-0.5 text-secondary">
-                {item.secondaryLinks!.map((sec) => (
-                  <li
-                    key={`${sec.target}:${sec.fragment ?? ""}:${sec.line}`}
-                    className="flex flex-wrap items-center gap-1.5"
-                  >
-                    <AppLink
-                      to={buildPath(sec.target)}
-                      className="text-accent-strong hover:underline"
-                    >
-                      {sec.document.title}
-                      {sec.fragment !== null ? `#${sec.fragment}` : ""}
-                    </AppLink>
-                    <span className="font-mono text-[10px] text-muted">
-                      {sec.target}
-                    </span>
-                    {sec.document.stage !== null &&
-                      (() => {
-                        const secRole =
-                          indexForFacts.config.stages?.[sec.document.stage] ??
-                          null;
-                        return (
-                          <span
-                            className={`rounded px-1 py-0.5 text-[10px] font-medium ${stageBadgeClass(secRole)}`}
-                            title={stageTitle(sec.document.stage, secRole)}
-                          >
-                            {sec.document.stage}
-                          </span>
-                        );
-                      })()}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </details>
-        )}
       </li>
     );
   };
 
-  const inlineRow = (item: PlanningInlineItem) => {
+  const inlineRow = (item: PlanningInlineItem, roadmap: string) => {
     const isChecked = item.checked === true;
     const isTask = typeof item.checked === "boolean";
+    const expandKey = `${roadmap}#L${item.line}`;
+    const clamped =
+      item.detail !== null ? clampRoadmapScope(item.detail) : null;
+    const expanded = ui.expandedInline.has(expandKey);
     return (
       <li
         key={`inline:${item.line}`}
         data-roadmap-inline-item={item.line}
-        className={`rounded border border-default px-2 py-1 text-xs ${
-          isChecked ? "bg-surface-backdrop/80 text-muted" : "bg-surface-chrome"
+        className={`flex min-w-0 items-start gap-1.5 py-1.5 text-xs ${
+          isChecked ? "text-muted" : ""
         }`}
       >
-        <div className="flex items-start gap-1.5">
-          {isChecked ? (
-            <CheckSquare
-              size={13}
-              aria-label="Done task"
-              className="mt-0.5 shrink-0 text-success"
-            />
-          ) : isTask ? (
-            <Square
-              size={13}
-              aria-label="Open task"
-              className="mt-0.5 shrink-0 text-muted"
-            />
-          ) : (
-            <CircleDot
-              size={12}
-              aria-hidden="true"
-              className="mt-0.5 shrink-0 text-muted"
-            />
+        {isChecked ? (
+          <CheckSquare
+            size={13}
+            aria-label="Done task"
+            className="mt-0.5 shrink-0 text-success"
+          />
+        ) : isTask ? (
+          <Square
+            size={13}
+            aria-label="Open task"
+            className="mt-0.5 shrink-0 text-muted"
+          />
+        ) : (
+          <CircleDot
+            size={12}
+            aria-hidden="true"
+            className="mt-0.5 shrink-0 text-muted"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <span
+            className={`break-words font-medium ${isChecked ? "line-through" : "text-primary"}`}
+          >
+            {item.title}
+          </span>
+          {item.detail !== null && (
+            <p className="mt-0.5 break-words text-[11px] text-secondary">
+              {clamped !== null && !expanded
+                ? `${clamped} `
+                : `${item.detail} `}
+              {clamped !== null && (
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() =>
+                    updateUi((current) => {
+                      const next = new Set(current.expandedInline);
+                      if (next.has(expandKey)) next.delete(expandKey);
+                      else next.add(expandKey);
+                      return { ...current, expandedInline: next };
+                    })
+                  }
+                  className="font-medium text-accent-strong hover:underline"
+                >
+                  {expanded ? "Show less" : "Show more"}
+                </button>
+              )}
+            </p>
           )}
-          <div className="min-w-0 flex-1">
-            <span
-              className={`font-medium ${isChecked ? "line-through" : "text-primary"}`}
+          {item.detail !== null && clamped !== null && (
+            <AppLink
+              to={`${buildPath(roadmap)}#L${item.line}`}
+              className="text-[11px] text-accent-strong hover:underline"
             >
-              {item.title}
-            </span>
-            {item.detail !== null && (
-              <p
-                className="mt-0.5 line-clamp-2 break-words text-[11px] text-secondary"
-                title={item.detail}
-              >
-                {item.detail}
-              </p>
-            )}
-          </div>
+              Open in roadmap source
+            </AppLink>
+          )}
         </div>
       </li>
     );
@@ -848,16 +932,6 @@ export const WorkPage: React.FC = () => {
       (item.secondaryLinks ?? []).some((s) => matchedPaths.has(s.target));
     const isDoneItem = (item: RoadmapMilestone["items"][number]) =>
       isDoneRoadmapItem(index, item);
-    const filterTerm = ui.filter.trim().toLowerCase();
-    const inlineMatchesFilter = (item: PlanningInlineItem) => {
-      if (!filtering) return true;
-      if (filterTerm.includes(":")) return false;
-      return (
-        item.title.toLowerCase().includes(filterTerm) ||
-        (item.detail?.toLowerCase().includes(filterTerm) ?? false) ||
-        (item.subheading?.toLowerCase().includes(filterTerm) ?? false)
-      );
-    };
     const sectionKeys = sectionKeysOf(board.sections);
     return (
       <div className="space-y-2" data-testid="roadmap-view">
@@ -935,8 +1009,8 @@ export const WorkPage: React.FC = () => {
                   : "border-default/80 bg-surface-backdrop"
               }`}
             >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-sm font-semibold">
+              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+                <h2 className="min-w-0 break-words text-base font-bold text-primary">
                   {!filtering ? (
                     <button
                       type="button"
@@ -967,11 +1041,14 @@ export const WorkPage: React.FC = () => {
                     (heading ?? "Before the first heading")
                   )}
                 </h2>
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-secondary">
+                <div
+                  data-roadmap-section-chips
+                  className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 text-[11px] text-secondary"
+                >
                   {visibleStageCounts.map((entry) => (
                     <span
                       key={entry.stage ?? ""}
-                      className={`rounded px-1 py-0.5 font-medium tabular-nums ${stageBadgeClass(entry.role)}`}
+                      className={`max-w-full break-words rounded px-1 py-0.5 font-medium tabular-nums ${stageBadgeClass(entry.role)}`}
                       title={stageTitle(entry.stage, entry.role)}
                     >
                       {stageCountLabel(entry)}
@@ -1058,7 +1135,7 @@ export const WorkPage: React.FC = () => {
                                   {group.subheading}
                                 </h3>
                               )}
-                              <ol className="space-y-1">
+                              <ol className="divide-y divide-subtle">
                                 {group.entries.map(({ item, position }) =>
                                   roadmapRow(item, position, index),
                                 )}
@@ -1067,15 +1144,17 @@ export const WorkPage: React.FC = () => {
                           ))}
                         </div>
                       ) : (
-                        <ol className="mt-1 space-y-1">
+                        <ol className="mt-1 divide-y divide-subtle">
                           {items.map((item, at) =>
                             roadmapRow(item, at + 1, index),
                           )}
                         </ol>
                       ))}
                     {visibleInline.length > 0 && (
-                      <ul className="mt-1 space-y-1">
-                        {visibleInline.map(inlineRow)}
+                      <ul className="mt-1 divide-y divide-subtle">
+                        {visibleInline.map((item) =>
+                          inlineRow(item, board.roadmap),
+                        )}
                       </ul>
                     )}
                   </>
@@ -1194,12 +1273,39 @@ export const WorkPage: React.FC = () => {
         <main className="mx-auto max-w-[90rem] px-4 py-2 sm:px-6 lg:px-8">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             {index !== null && (
-              <p data-testid="work-counts" className="text-xs text-secondary">
-                {matchedCount} matching · {index.documents.length} documents
-              </p>
+              <div className="min-w-0 max-w-full">
+                <p
+                  data-testid="work-counts"
+                  className="break-words text-xs text-secondary"
+                >
+                  {roadmapBulletMatches > 0 ? (
+                    <>
+                      {matchedCount + roadmapBulletMatches} matching (
+                      {matchedCount}{" "}
+                      {matchedCount === 1 ? "document" : "documents"},{" "}
+                      {roadmapBulletMatches}{" "}
+                      {roadmapBulletMatches === 1
+                        ? "roadmap bullet"
+                        : "roadmap bullets"}
+                      ) · {index.documents.length} documents
+                    </>
+                  ) : (
+                    <>
+                      {matchedCount} matching · {index.documents.length}{" "}
+                      documents
+                    </>
+                  )}
+                </p>
+                {ui.filter.trim() !== "" && inRoadmapView && (
+                  <p role="status" className="text-[11px] text-muted">
+                    Filter also searches hidden rows (done items and checked
+                    bullets).
+                  </p>
+                )}
+              </div>
             )}
             {index !== null && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-xs">
                 <div
                   role="group"
                   aria-label="Overview view"
@@ -1235,8 +1341,7 @@ export const WorkPage: React.FC = () => {
                   </span>
                 )}
                 {roadmaps.length >= 2 && chosenRoadmap !== null && (
-                  <label className="flex items-center gap-1">
-                    <span>Roadmap</span>
+                  <label className="flex min-w-0 max-w-full items-center gap-1">
                     <select
                       value={chosenRoadmap}
                       onChange={(event) =>
@@ -1245,7 +1350,7 @@ export const WorkPage: React.FC = () => {
                           roadmap: event.target.value,
                         }))
                       }
-                      className="rounded-md border border-strong bg-surface-chrome px-1 py-1"
+                      className="max-w-full min-w-0 rounded-md border border-strong bg-surface-chrome px-1 py-1"
                     >
                       {roadmaps.map((roadmap) => (
                         <option key={roadmap.path} value={roadmap.path}>
@@ -1382,7 +1487,7 @@ export const WorkPage: React.FC = () => {
                 })()}
               </div>
             )}
-            <label className="flex min-w-0 items-center gap-2 text-xs font-medium">
+            <label className="flex min-w-0 max-w-full items-center gap-2 text-xs font-medium">
               <span>Filter Overview</span>
               <input
                 ref={filterRef}
@@ -1393,7 +1498,7 @@ export const WorkPage: React.FC = () => {
                     filter: event.target.value,
                   }))
                 }
-                className="w-48 rounded-md border border-strong bg-surface-chrome px-2 py-1.5 font-normal"
+                className="w-48 min-w-0 max-w-full rounded-md border border-strong bg-surface-chrome px-2 py-1.5 font-normal"
                 type="search"
               />
             </label>
@@ -1669,23 +1774,28 @@ export const WorkPage: React.FC = () => {
                   })}
                 </div>
               )}
-              {ui.filter.trim() !== "" && matchedCount === 0 && (
-                <p
-                  className="mt-3 rounded-lg border border-default bg-surface-chrome p-3 text-sm"
-                  role="status"
-                >
-                  No documents match “{ui.filter}”.{" "}
-                  <button
-                    type="button"
-                    className="text-accent-strong underline"
-                    onClick={() =>
-                      updateUi((current) => ({ ...current, filter: "" }))
-                    }
+              {ui.filter.trim() !== "" &&
+                (inRoadmapView
+                  ? matchedCount + roadmapBulletMatches === 0
+                  : matchedCount === 0) && (
+                  <p
+                    className="mt-3 rounded-lg border border-default bg-surface-chrome p-3 text-sm"
+                    role="status"
                   >
-                    Clear filter
-                  </button>
-                </p>
-              )}
+                    {inRoadmapView
+                      ? `No documents or roadmap bullets match “${ui.filter}”.`
+                      : `No documents match “${ui.filter}”.`}{" "}
+                    <button
+                      type="button"
+                      className="text-accent-strong underline"
+                      onClick={() =>
+                        updateUi((current) => ({ ...current, filter: "" }))
+                      }
+                    >
+                      Clear filter
+                    </button>
+                  </p>
+                )}
               <section
                 className="mt-10 border-t border-default pt-6"
                 aria-labelledby="work-history-heading"

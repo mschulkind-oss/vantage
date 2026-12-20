@@ -161,7 +161,15 @@ state; repository switches reset to the default; a new index version keeps the c
   or closes all visible sections at once. It does not change scope expansion.
   Section stage pills count only the visible rows' primary documents; hidden
   done rows are summarized by one **N hidden** button that sets **Show done**,
-  and no stage pill appears for a stage whose only rows are hidden. `parked`, `excluded`, and empty `active` sections
+  and no stage pill appears for a stage whose only rows are hidden. Rows render
+  as a list with hairline dividers: the path is a muted line under the title and
+  the stage chip sits in a right-hand column. A row's details trigger names its
+  content (`Next step`, `N linked docs`, `Maintenance`, joined with ` · `) and
+  its accessible name is `<hint> — <title> — <path>`. Inline roadmap bullets
+  whose detail exceeds `ROADMAP_SCOPE_CLAMP` (420 characters) clamp behind a
+  native **Show more** / **Show less** button with `aria-expanded`, plus an
+  **Open in roadmap source** link to `<roadmap>#L<line>`; the expansion is
+  page-local and keyed by roadmap path and line. `parked`, `excluded`, and empty `active` sections
   start collapsed with counts visible and
   auto-expand while filtering. Below the sections sits a collapsed **Not on
   roadmap** disclosure showing exact stage counts, stage-grouped off-roadmap
@@ -262,12 +270,17 @@ appears while any active group is collapsed; it does not open Terminal/reference
 Terminal/reference keeps its collapsed default, full count and access control.
 These page-local choices are not persisted. The labeled Overview filter searches
 title, path, stage and next step in both **By roadmap** and **By stage**;
-it is local to the page and offers **Clear filter** when nothing matches. It
+it is local to the page and offers **Clear filter** when nothing matches. In
+**By roadmap** it also reaches the roadmap bullets, checked ones included, and a
+status line says it searches hidden rows; the counts line then reads
+`D+B matching (D documents, B roadmap bullets) · M documents`, and the empty
+state appears only when both D and B are zero. It
 clears the filter without changing voluntary stage collapse.
 
 `WorkPage` applies each new planning-index version for the current repository
 as it arrives; there is no **Refresh saved index updates** button and no
-waiting banner, and the counts line reads `N matching · M documents`. Applying
+waiting banner, and the counts line reads `N matching · M documents` (see the roadmap bullets
+term above). Applying
 keeps the filter, view, roadmap choice, collapsed and expanded stages and
 sections, and the event-list expansion; the terminal and retained card detail
 disclosures are kept too. Repository switches restore the initial page-local

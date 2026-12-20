@@ -188,7 +188,7 @@ test.describe("Work in the shared shell", () => {
     const cards = page.locator("[data-work-document]");
     await expect(cards).toHaveCount(count);
     await expect(page.getByTestId("work-counts")).toContainText(
-      `${candidateCount} in applied snapshot`,
+      `${candidateCount} matching · ${candidateCount} documents`,
     );
     const stageSummary = page.getByRole("navigation", {
       name: "Stage count and jump summary",
@@ -390,7 +390,7 @@ test.describe("Work in the shared shell", () => {
     // collapsed so large inventories do not paint hundreds of cards up front.
     await expect(page.locator("[data-work-document]")).toHaveCount(0);
     await expect(page.getByTestId("work-counts")).toContainText(
-      "270 in applied snapshot",
+      "270 matching · 270 documents",
     );
     await page.getByRole("button", { name: "Collapse sidebar" }).click();
     const summary = page.getByRole("navigation", {
@@ -603,7 +603,9 @@ test.describe("Work in the shared shell", () => {
     });
     await page.keyboard.press("Escape");
     await header.getByRole("button", { name: "Toolbar actions" }).click();
-    await expect(header.getByRole("button", { name: /^Review answers/ })).toBeVisible();
+    await expect(
+      header.getByRole("button", { name: /^Review answers/ }),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
     await header.getByRole("link", { name: "Overview" }).click();
     await expect(page).toHaveURL(new RegExp(`\\.vantage/work/${repoSegment}$`));
@@ -727,5 +729,246 @@ test.describe("Work in the shared shell", () => {
       page.getByText(/static export, which has no planning index/),
     ).toBeVisible();
     expect(historyRequests).toEqual([]);
+  });
+
+  test("keeps an open roadmap details panel with a long related path inside the content column at 375px", async ({
+    page,
+  }) => {
+    const config = {
+      roadmaps: ["roadmap.md"],
+      include: ["**/*.md"],
+      exclude: [],
+      max_file_bytes: 1048576,
+      max_candidates: 5000,
+      stages: { DESIGN: "open", DECIDED: "ready", SUPERSEDED: "done" },
+    };
+    const longRelated = `docs/${"a-very-long-unbroken-related-directory-name-".repeat(3)}/related-document.md`;
+    const roadmap = [
+      "## v0.24 — Long related path",
+      "",
+      `1. [Alpha](plans/alpha.md) and [Related](${longRelated})`,
+    ].join("\n");
+    const doc = (stage: string, title: string) =>
+      `---\nstage: ${stage}\ntitle: ${JSON.stringify(title)}\nnext: Review the saved claim\n---\n\n# ${title}\n`;
+    const files = [
+      { path: "roadmap.md", content: roadmap },
+      { path: "plans/alpha.md", content: doc("DESIGN", "Alpha") },
+      { path: longRelated, content: doc("DESIGN", "Related") },
+    ].map((file) => ({
+      kind: "file",
+      ...file,
+      hash: createHash("sha256")
+        .update(file.content, "utf8")
+        .digest("hex")
+        .slice(0, 32),
+    }));
+    const stream = [
+      JSON.stringify({
+        kind: "header",
+        config,
+        candidate_count: files.length,
+        refused: false,
+      }),
+      ...files.map((file) => JSON.stringify(file)),
+      JSON.stringify({ kind: "end", candidates: files.length }),
+      "",
+    ].join("\n");
+    await page.route("**/api/planning/server-id", (route) =>
+      route.fulfill({ json: { server_id: "work-overview-long-related" } }),
+    );
+    await page.route("**/api/planning/stream", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson",
+        body: stream,
+      }),
+    );
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/.vantage/work");
+    await expect(page.getByTestId("roadmap-view")).toBeVisible();
+    await page.locator("[data-roadmap-item] details > summary").first().click();
+    await expect(page.getByText("Related documents")).toBeVisible();
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= window.innerWidth &&
+          document.querySelector("[data-content-scroll]")!.scrollWidth <=
+            document.querySelector("[data-content-scroll]")!.clientWidth,
+      ),
+      "overflow with open details",
+    ).toBe(true);
+  });
+
+  test("keeps the roadmap layout, filter and chips inside the content column at every size", async ({
+    page,
+  }) => {
+    const config = {
+      roadmaps: [
+        "roadmap.md",
+        "docs/planning/roadmaps/a-deliberately-long-repository-relative-roadmap-path-for-overflow/roadmap.md",
+      ],
+      include: ["**/*.md"],
+      exclude: [],
+      max_file_bytes: 1048576,
+      max_candidates: 5000,
+      stages: { DESIGN: "open", DECIDED: "ready", SUPERSEDED: "done" },
+    };
+    const longRoadmap =
+      "docs/planning/roadmaps/a-deliberately-long-repository-relative-roadmap-path-for-overflow/roadmap.md";
+    const longDetail = `${"Scope words repeat for a long checked bullet. ".repeat(12)}tail`;
+    const roadmap = [
+      "---\nstage: DESIGN\n---\n",
+      "## v0.23 — Overview layout",
+      "",
+      "1. [Alpha](plans/alpha.md) and [Beta](plans/beta.md)",
+      "",
+      "- **Zebra migration** — move the store",
+      `- **Long bullet** — ${longDetail}`,
+      "- [x] **Checked bullet** — already shipped",
+      "",
+      "## Parked, deferred, and opportunistic",
+      "",
+      "1. [Gamma](plans/gamma.md) and [Old](plans/old.md)",
+    ].join("\n");
+    const longRoadmapBody = "## Ship\n\n1. [Delta](plans/delta.md)\n";
+    const doc = (stage: string, title: string) =>
+      `---\nstage: ${stage}\ntitle: ${JSON.stringify(title)}\nnext: Review the saved claim\n---\n\n# ${title}\n`;
+    const files = [
+      { path: "roadmap.md", content: roadmap },
+      { path: longRoadmap, content: longRoadmapBody },
+      { path: "plans/delta.md", content: doc("DESIGN", "Delta") },
+      { path: "plans/old.md", content: doc("SUPERSEDED", "Old") },
+      { path: "plans/alpha.md", content: doc("DECIDED", "Alpha") },
+      { path: "plans/beta.md", content: doc("DESIGN", "Beta") },
+      { path: "plans/gamma.md", content: doc("DESIGN", "Gamma") },
+    ].map((file) => ({
+      kind: "file",
+      ...file,
+      hash: createHash("sha256")
+        .update(file.content, "utf8")
+        .digest("hex")
+        .slice(0, 32),
+    }));
+    const stream = [
+      JSON.stringify({
+        kind: "header",
+        config,
+        candidate_count: files.length,
+        refused: false,
+      }),
+      ...files.map((file) => JSON.stringify(file)),
+      JSON.stringify({ kind: "end", candidates: files.length }),
+      "",
+    ].join("\n");
+    await page.route("**/api/planning/server-id", (route) =>
+      route.fulfill({ json: { server_id: "work-overview-layout" } }),
+    );
+    await page.route("**/api/planning/stream", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson",
+        body: stream,
+      }),
+    );
+
+    for (const [width, height] of [
+      [1280, 800],
+      [1440, 900],
+      [375, 812],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/.vantage/work");
+      await expect(page.getByTestId("roadmap-view")).toBeVisible();
+      const filter = page.getByRole("searchbox", { name: "Filter Overview" });
+      await expect(filter).toBeVisible();
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <= window.innerWidth &&
+            document.querySelector("[data-content-scroll]")!.scrollWidth <=
+              document.querySelector("[data-content-scroll]")!.clientWidth,
+        ),
+        `overflow at ${width}`,
+      ).toBe(true);
+      const controls: Array<[string, Locator]> = [
+        ["work-counts", page.getByTestId("work-counts")],
+        ["view group", page.getByRole("group", { name: "Overview view" })],
+        [
+          "sections toggle",
+          page.getByRole("button", { name: /^(Expand|Collapse) sections$/ }),
+        ],
+        ["section chips", page.locator("[data-roadmap-section-chips] > *")],
+        ["filter", filter],
+      ];
+      await expect(
+        page.locator("[data-roadmap-section-chips] button", {
+          hasText: "hidden",
+        }),
+      ).not.toHaveCount(0);
+      for (const [label, locator] of controls) {
+        const boxes = await locator.evaluateAll((elements) => {
+          const area = document
+            .querySelector("[data-content-scroll]")!
+            .getBoundingClientRect();
+          return elements.map((element) => {
+            const rect = element.getBoundingClientRect();
+            return {
+              width: rect.width,
+              left: rect.left,
+              right: rect.right,
+              areaLeft: area.left,
+              areaRight: area.right,
+            };
+          });
+        });
+        expect(boxes.length, `${label} at ${width}`).toBeGreaterThan(0);
+        for (const box of boxes) {
+          expect(box.width, `${label} width at ${width}`).toBeGreaterThan(0);
+          expect(box.left, `${label} left at ${width}`).toBeGreaterThanOrEqual(
+            box.areaLeft,
+          );
+          expect(box.right, `${label} right at ${width}`).toBeLessThanOrEqual(
+            box.areaRight,
+          );
+        }
+      }
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/.vantage/work");
+    await expect(page.getByTestId("roadmap-view")).toBeVisible();
+    const longLine =
+      roadmap.split("\n").findIndex((l) => l.startsWith("- **Long bullet**")) +
+      1;
+    const item = page.locator(`[data-roadmap-inline-item="${longLine}"]`);
+    const toggle = item.getByRole("button", { name: "Show more" });
+    const tabUntil = async (locator: Locator) => {
+      for (let i = 0; i < 400; i++) {
+        if (await locator.evaluate((el) => el === document.activeElement))
+          return;
+        await page.keyboard.press("Tab");
+      }
+    };
+    await tabUntil(toggle);
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Enter");
+    await expect(item).toContainText("tail");
+    const less = item.getByRole("button", { name: "Show less" });
+    await expect(less).toHaveAttribute("aria-expanded", "true");
+    await tabUntil(less);
+    await expect(less).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(item).not.toContainText("tail");
+    await expect(
+      item.getByRole("button", { name: "Show more" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Enter");
+    await expect(item).toContainText("tail");
+    const link = item.getByRole("link", { name: "Open in roadmap source" });
+    await tabUntil(link);
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`roadmap\\.md#L${longLine}$`));
   });
 });

@@ -1513,7 +1513,15 @@ Overview offers two views via a **By roadmap** / **By stage** toggle, plus a
   documents are all done stays behind **Show done** until you press it; a
   bullet with any live link stays in view. The section stage counts add up only
   the rows in view, and a **N hidden** button in the section header shows the
-  done rows that are folded away. **Expand sections** and **Collapse sections**
+  done rows that are folded away. Each milestone is a list with a hairline
+  divider between rows, not a row of cards: the milestone heading is the
+  strongest text on the page, each row's path sits on a muted line under its
+  title, and the stage chip is in a right-hand column. A row's details trigger
+  names what is inside it (for example *Next step · 2 linked docs*), and the
+  panel is labelled **Saved next step (frontmatter)**, **Related documents**
+  or **Maintenance**. A roadmap bullet whose detail runs past 420 characters
+  shows it clamped with **Show more**; **Open in roadmap source** jumps to its
+  line in the roadmap. **Expand sections** and **Collapse sections**
   in the toolbar open and close every section at once and leave the scope
   lines alone. Live documents not linked by the chosen roadmap sit collapsed
   below under **Not on roadmap** with exact stage counts and a **Switch to By
@@ -1533,7 +1541,8 @@ Overview offers two views via a **By roadmap** / **By stage** toggle, plus a
 
 Overview applies external index changes as they arrive: there is no Refresh
 button and no waiting banner, and the counts line reads `N matching · M
-documents`. Your filter, view, roadmap choice, and which stages and sections
+documents`, or, on the roadmap with roadmap bullets matching, `N matching (D
+documents, B roadmap bullets) · M documents`. Your filter, view, roadmap choice, and which stages and sections
 you opened or closed stay as they are. Its local filter searches title, path, stage and next step in both **By
 roadmap** and **By stage**, separately from Questions' query language. **Open
 document to comment** and **Copy change request** hand proposed changes to an
