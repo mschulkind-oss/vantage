@@ -4,13 +4,16 @@ date: 2026-12-19
 status: accepted
 stage: DECIDED
 tags: [frontend, work-overview, ux, planning]
+next: "Build the plan's tasks: w1 and w2 in parallel, then w3 after w2"
 summary: "Fixes interaction bugs and visual noise on the Overview page (By roadmap): auto-refreshes Overview, separates section collapse from self-describing item details, demotes file paths to a quiet subtitle line, stops counting hidden done rows in header badges, and warns in vantage-check whenever a roadmap links to a done-role document."
 ---
 
 # Overview page redesign: hierarchy, disclosures, stage clarity, and freshness
 
 **Status:** 2026-12-19. Decided (`DECIDED`; [OQ-WO1](#OQ-WO1)–[OQ-WO4](#OQ-WO4)
-settled, unbuilt). Derived from a review of
+settled, unbuilt). Build hand-off:
+[`work-overview-redesign-plan.md`](./work-overview-redesign-plan.md) (see
+[§2](#2-hand-off-what-is-left-is-build-work)). Derived from a review of
 [`WorkPage.tsx`](../../frontend/src/pages/WorkPage.tsx) against
 [`work-overview.md`](../reference/work-overview.md).
 
@@ -85,6 +88,27 @@ link in a roadmap to a `done`-role document (`CURRENT`, `GRADUATED`,
 explain each stage's configured role in its tooltip (for example,
 `CURRENT — done (no longer a live proposal)`) alongside the ghost-badge fix in
 [§1.4](#14-confirmed-defects-fixed-in-the-same-pass) ([OQ-WO4](#OQ-WO4)).
+
+## 2. Hand-off: what is left is build work
+
+Both documents this design owes are written and committed: this design, decided
+in `2230a24d`, and its implementation plan,
+[`work-overview-redesign-plan.md`](./work-overview-redesign-plan.md), added in
+`453d13c7`. The plan was written against the tree, names every file it touches,
+and assigns all three of its tasks to the build seat:
+
+| Task | What it builds | After | Seat |
+| :--- | :--- | :--- | :--- |
+| [w1](./work-overview-redesign-plan.md#task-w1-planningdone-on-roadmap-checker-rule) | the `planning/done-on-roadmap` checker rule ([§1.5](#15-warn-on-done-role-links-in-roadmaps-planningdone-on-roadmap)) | none | build |
+| [w2](./work-overview-redesign-plan.md#task-w2-overview-behavior--auto-refresh-hidden-rows-sections-toggle) | auto-refresh, hidden-row counts, the sections toggle ([§1.1](#11-always-auto-refresh-overview), [§1.4](#14-confirmed-defects-fixed-in-the-same-pass)) | none | build |
+| [w3](./work-overview-redesign-plan.md#task-w3-overview-layout--milestone-list-path-subtitles-item-details-clipping-filter-and-a11y) | layout, path subtitles, item details, clipping, filter and accessibility ([§1.2](#12-self-describing-inline-item-details)–[§1.4](#14-confirmed-defects-fixed-in-the-same-pass)) | w2 | build |
+
+So no design or planning work remains. A planning run on this design has
+nothing to write: its deliverable is the plan already committed in `453d13c7`,
+and it should report that deliverable as met rather than edit a finished plan.
+A design run has nothing to settle: [OQ-WO1](#OQ-WO1)–[OQ-WO4](#OQ-WO4) are
+ruled. The next step is to build w1 and w2, in parallel, then w3. This section
+changes no requirement, decision or task scope, so the plan is unchanged.
 
 ## Decision Ledger
 
