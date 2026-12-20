@@ -1785,6 +1785,65 @@ describe("WorkPage overview layout and filter totals", () => {
     expect(screen.getByText("No documents match “zebra”.")).toBeInTheDocument();
   });
 
+  it("announces hidden-row search for nonempty filters in both views", async () => {
+    seedIndex(
+      {
+        "roadmap.md": roadmapWithBullets,
+        "docs/live.md": frontmatter("DESIGN") + "\n# Live\n",
+      },
+      1,
+      cfg,
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    const hiddenStatus = () =>
+      screen
+        .queryAllByRole("status")
+        .filter((el) => /hidden rows/.test(el.textContent ?? ""));
+
+    expect(hiddenStatus()).toHaveLength(0);
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "zebra" },
+    });
+    expect(hiddenStatus()).toHaveLength(1);
+    expect(hiddenStatus()[0]).toHaveTextContent(
+      /done items and checked bullets/,
+    );
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "   " },
+    });
+    expect(hiddenStatus()).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "By stage" }));
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "live" },
+    });
+    expect(screen.getByTestId("work-counts")).toHaveTextContent(
+      "1 matching · 2 documents",
+    );
+    expect(hiddenStatus()).toHaveLength(1);
+    expect(hiddenStatus()[0]).toHaveTextContent(
+      /collapsed stages and terminal\/reference/,
+    );
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "zebra" },
+    });
+    expect(screen.getByText("No documents match “zebra”.")).toBeInTheDocument();
+    expect(hiddenStatus()).toHaveLength(1);
+    expect(
+      screen
+        .queryAllByRole("status")
+        .some((el) => el.textContent?.includes("No documents match")),
+    ).toBe(true);
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "" },
+    });
+    expect(hiddenStatus()).toHaveLength(0);
+  });
+
   it("clamps long inline bullets with a keyboard-reachable Show more and a source link", async () => {
     seedIndex(
       {

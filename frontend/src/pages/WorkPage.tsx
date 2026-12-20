@@ -1298,10 +1298,11 @@ export const WorkPage: React.FC = () => {
                     </>
                   )}
                 </p>
-                {ui.filter.trim() !== "" && inRoadmapView && (
+                {ui.filter.trim() !== "" && (
                   <p role="status" className="text-[11px] text-muted">
-                    Filter also searches hidden rows (done items and checked
-                    bullets).
+                    {inRoadmapView
+                      ? "Filter also searches hidden rows (done items and checked bullets)."
+                      : "Filter also searches hidden rows (collapsed stages and terminal/reference)."}
                   </p>
                 )}
               </div>

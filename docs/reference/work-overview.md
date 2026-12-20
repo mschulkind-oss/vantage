@@ -271,8 +271,10 @@ Terminal/reference keeps its collapsed default, full count and access control.
 These page-local choices are not persisted. The labeled Overview filter searches
 title, path, stage and next step in both **By roadmap** and **By stage**;
 it is local to the page and offers **Clear filter** when nothing matches. In
-**By roadmap** it also reaches the roadmap bullets, checked ones included, and a
-status line says it searches hidden rows; the counts line then reads
+**By roadmap** it also reaches the roadmap bullets, checked ones included. A
+nonempty filter in either view shows a status line saying it also searches
+hidden rows: done items and checked bullets in **By roadmap**, collapsed stages
+and Terminal/reference in **By stage**. The counts line reads
 `D+B matching (D documents, B roadmap bullets) · M documents`, and the empty
 state appears only when both D and B are zero. It
 clears the filter without changing voluntary stage collapse.
