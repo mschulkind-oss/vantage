@@ -2,16 +2,16 @@
 title: "Overview page redesign: hierarchy, disclosures, stage clarity, and freshness"
 date: 2026-12-19
 status: accepted
-stage: DECIDED
+stage: BUILT
 tags: [frontend, work-overview, ux, planning]
-next: "Build the plan's remaining tasks: w2, then w3 after it (w1 landed in 03d011f4)"
 summary: "Fixes interaction bugs and visual noise on the Overview page (By roadmap): auto-refreshes Overview, separates section collapse from self-describing item details, demotes file paths to a quiet subtitle line, stops counting hidden done rows in header badges, and warns in vantage-check whenever a roadmap links to a done-role document."
 ---
 
 # Overview page redesign: hierarchy, disclosures, stage clarity, and freshness
 
-**Status:** 2026-12-19. Decided (`DECIDED`; [OQ-WO1](#OQ-WO1)–[OQ-WO4](#OQ-WO4)
-settled; w1 built in `03d011f4`, w2 and w3 unbuilt). Build hand-off:
+**Status:** 2026-12-20. Built (`BUILT`; [OQ-WO1](#OQ-WO1)–[OQ-WO4](#OQ-WO4)
+settled; w1 built in `03d011f4`, w2 in `3d17c661`, w3 in `4dfc37ab`,
+`c7b1d6bc`, and `03385d4f`). Build hand-off:
 [`work-overview-redesign-plan.md`](./work-overview-redesign-plan.md) (see
 [§2](#2-hand-off-what-is-left-is-build-work)). Derived from a review of
 [`WorkPage.tsx`](../../frontend/src/pages/WorkPage.tsx) against

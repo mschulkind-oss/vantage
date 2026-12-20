@@ -820,6 +820,8 @@ describe("WorkPage", () => {
       });
       renderWork();
       await screen.findByText("Recent Git evidence is limited");
+      expect(screen.getByText("Last 7 days")).toBeInTheDocument();
+      expect(screen.queryByText(/Rolling 168-hour/)).not.toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent(
         "Recent Git evidence is limited",
       );

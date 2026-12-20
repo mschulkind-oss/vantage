@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
-  AlertCircle,
   CheckSquare,
   ChevronDown,
   ChevronRight,
@@ -1810,10 +1809,7 @@ export const WorkPage: React.FC = () => {
                   >
                     Recent stage transitions
                   </h2>
-                  <span className="text-xs text-muted">
-                    Rolling 168-hour window · evidence dates, not implementation
-                    dates
-                  </span>
+                  <span className="text-xs text-muted">Last 7 days</span>
                 </div>
                 {history === null ? (
                   <p className="mt-3 text-sm text-muted" role="status">
@@ -1822,15 +1818,8 @@ export const WorkPage: React.FC = () => {
                 ) : (
                   <>
                     {history.status !== "complete" && (
-                      <div className="mt-3 text-xs text-secondary">
-                        <p className="flex items-center gap-1.5" role="status">
-                          <AlertCircle size={14} className="shrink-0" />
-                          {history.status === "partial"
-                            ? "Recent Git evidence is limited"
-                            : "Recent Git evidence is unavailable"}
-                        </p>
+                      <div className="mt-2 text-xs text-muted">
                         <details
-                          className="mt-1"
                           open={ui.openDetails.has(COVERAGE_DETAILS)}
                           onToggle={(event) =>
                             setDetailsOpen(
@@ -1840,7 +1829,13 @@ export const WorkPage: React.FC = () => {
                           }
                         >
                           <summary className="w-fit cursor-pointer hover:underline">
-                            Coverage details
+                            <span role="status">
+                              {history.status === "partial"
+                                ? "Recent Git evidence is limited"
+                                : "Recent Git evidence is unavailable"}
+                            </span>
+                            {" · "}
+                            <span>Coverage details</span>
                           </summary>
                           <div className="mt-1 space-y-1">
                             <p>

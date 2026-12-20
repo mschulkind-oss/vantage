@@ -337,8 +337,9 @@ code-unit-sorted paths within a commit. Merges compare with the first parent.
 
 A **verified root** has no parent in its raw commit object and is compared with
 an absent prior file. An unavailable first parent, including a shallow
-boundary, is not an empty tree. Unreadable or oversized source is not an empty
-file either. The response carries `complete`, `partial` or `unavailable`, with
+boundary, is not an empty tree. Unreadable source is not an empty file either;
+an oversized document contributes only its leading frontmatter, which stage
+detection reads, and is not reported as partial. The response carries `complete`, `partial` or `unavailable`, with
 `commits_examined`, `truncated`, a reason when relevant, and source snapshots.
 Bounds, shallow history and unreadable inputs remain disclosed even if usable
 events were found. Partial history shows the compact status **Recent Git evidence
@@ -467,8 +468,8 @@ tunable limits and operational paths from the mechanisms above.
 | Overview route | `/.vantage/work`, `/.vantage/work/<encoded-repo>` | `workPath`, `workRepoFromPath` in `frontend/src/lib` |
 | Questions route and shortcut, unchanged | `/.vantage/planning`, repository-scoped variant; `g p` | `planningPath` in `frontend/src/lib`, keyboard shortcut registration |
 | Snapshot endpoint | `GET /api/git/planning-snapshots`; multi-repo `GET /api/r/<encoded-repo>/git/planning-snapshots` | `Routes`, `GitPlanningSnapshots` in `internal/api` |
-| Commit / source-pair caps | 50 local commits / 50 old-new file pairs | `planningCommitLimit`, `planningPairLimit` in `internal/git` |
-| Blob / returned source-text caps | 64 KiB per blob / 2 MiB total source text | `planningBlobLimit`, `planningTextLimit` in `internal/git` |
+| Commit / source-pair caps | 200 Markdown commits in the 168-hour window / 200 old-new file pairs; the 16 KiB git-output safety bound is disclosed separately and keeps only complete records | `planningCommitLimit`, `planningPairLimit`, `planningHistoryWindow` in `internal/git` |
+| Blob / returned source-text caps | 64 KiB per blob; an oversized document keeps only its leading frontmatter (or its first 64 KiB) / 2 MiB total source text | `planningBlobLimit`, `planningTextLimit` in `internal/git` |
 | Changed-path output cap | 2 MiB per inspected commit | `planningPathLimit` in `internal/git` |
 | Overview default mode and summary-first threshold | **By roadmap** when the chosen roadmap has linked sections; **By stage** opens active stages collapsed when active (non-`done`) documents exceed `SUMMARY_FIRST_THRESHOLD = 40` and expanded at `<= 40`; terminal/reference always starts collapsed with a count | `WorkPage`, `SUMMARY_FIRST_THRESHOLD` in `frontend/src/pages/WorkPage.tsx` |
 | Overview local filter fields | Display title, path, stage and next step; separate from Questions' filter grammar | `filterWorkDocuments` in `packages/vantage-md/src/planning/work.ts` |

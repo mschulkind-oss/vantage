@@ -6,6 +6,4 @@ The order is the one thing this file holds that no other document can. Each entr
 
 ---
 
-## Next
-
-1. [Overview page redesign: hierarchy, disclosures, stage clarity, and freshness](docs/design/work-overview-redesign.md) ([plan](docs/design/work-overview-redesign-plan.md)) — first because it fixes confirmed Overview defects (`Expand all` vs `Details`, hidden `done`-row badges, right-edge clipping) alongside the decided layout, auto-refresh and the `planning/done-on-roadmap` check.
+No planned work is currently queued.

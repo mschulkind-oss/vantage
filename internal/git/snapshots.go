@@ -20,12 +20,22 @@ import (
 )
 
 const (
-	planningCommitLimit = 50
-	planningPairLimit   = 50
+	planningCommitLimit = 200
+	planningPairLimit   = 200
 	planningBlobLimit   = 64 * 1024
 	planningTextLimit   = 2 * 1024 * 1024
 	planningPathLimit   = 2 * 1024 * 1024
+	// planningHistoryWindow is the stage-transition evidence window.
+	planningHistoryWindow = 168 * time.Hour
 )
+
+// planningLogLimit bounds the commit list git may emit. Git is told the exact
+// window cutoff, so every line it emits is an eligible commit and the cap
+// counts only those; the bound is a variable so a test can shrink it.
+var planningLogLimit = 16 * 1024
+
+// planningNow supplies the clock for the window cutoff; a test can fix it.
+var planningNow = func() time.Time { return time.Now().UTC() }
 
 type boundedOutput struct {
 	bytes.Buffer
@@ -54,7 +64,7 @@ func (s *GitService) runBounded(cwd string, timeout time.Duration, limit int, ar
 	cmd.Dir = cwd
 	cmd.Env = gitenv.Scrubbed()
 	out := &boundedOutput{limit: limit}
-	cmd.Stdout = out
+	cmd.Stdout = struct{ io.Writer }{out}
 	if err := cmd.Run(); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return out.Bytes(), out.truncated, ctxErr
@@ -72,6 +82,48 @@ func unavailableSnapshots(reason string) model.PlanningSnapshots {
 	}
 }
 
+// planningLog lists the in-window Markdown commits git reports for the given
+// log options. A non-empty reason means the output could not be used.
+func (s *GitService) planningLog(windowStart time.Time, mode ...string) ([]snapshotCommit, bool, string) {
+	args := append([]string{"log"}, mode...)
+	args = append(args, "--max-count="+strconv.Itoa(planningCommitLimit+1),
+		"--since-as-filter="+windowStart.Format(time.RFC3339), "--format=%H%x00%ct",
+		"--", ":(icase)*.md", ":(icase)*.markdown")
+	out, cut, err := s.runBounded(s.workingDir, timeoutDefault, planningLogLimit, args...)
+	if err != nil {
+		return nil, false, "Local Git history could not be read."
+	}
+	if cut {
+		// The byte bound may end inside a record. Only complete records are kept.
+		if i := bytes.LastIndexByte(out, '\n'); i >= 0 {
+			out = out[:i+1]
+		} else {
+			out = nil
+		}
+	}
+	lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
+	commits := make([]snapshotCommit, 0, len(lines))
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+		fields := strings.SplitN(line, "\x00", 2)
+		if len(fields) != 2 || len(fields[0]) != 40 || !ValidateSHA(fields[0]) {
+			return nil, false, "Git returned an unreadable commit list."
+		}
+		seconds, parseErr := strconv.ParseInt(fields[1], 10, 64)
+		if parseErr != nil {
+			return nil, false, "Git returned an unreadable commit date."
+		}
+		date := time.Unix(seconds, 0).UTC()
+		if date.Before(windowStart) {
+			continue
+		}
+		commits = append(commits, snapshotCommit{sha: fields[0], date: date})
+	}
+	return commits, cut, ""
+}
+
 // PlanningSnapshots returns bounded historical Markdown source pairs. Markdown
 // is deliberately interpreted by the shared TypeScript scanner, not GitService.
 func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
@@ -79,31 +131,45 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 		return unavailableSnapshots("This repository has no local Git history.")
 	}
 
-	out, cut, err := s.runBounded(s.workingDir, timeoutDefault, 16*1024,
-		"log", "--max-count=51", "--format=%H%x00%ct")
-	if err != nil {
-		return unavailableSnapshots("Local Git history could not be read.")
+	// Only Markdown commits in the window are listed, so code commits and older
+	// history cannot use up the commit cap. --since-as-filter drops commits
+	// older than the cutoff without ending the walk, so a recent commit behind
+	// a backdated one is still found.
+	//
+	// Non-merge commits come from a --full-history walk, which reaches Markdown
+	// commits on every merged branch; default simplification would follow only
+	// the parent a merge is identical to and drop them. Merges are listed
+	// separately with --full-history --diff-merges=first-parent so merges on
+	// side branches are reached too, while still listing a merge only when its
+	// diff against its first parent (the one the pair walk compares) touches a
+	// Markdown file. A merge without such a change never uses up the commit cap.
+	windowStart := planningNow().Add(-planningHistoryWindow)
+	if windowStart.Nanosecond() != 0 {
+		// Git compares whole seconds, so the cutoff is rounded up to the next
+		// whole second; Go's eligibility check uses the same threshold.
+		windowStart = windowStart.Truncate(time.Second).Add(time.Second)
 	}
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) == 1 && lines[0] == "" {
-		return model.PlanningSnapshots{Status: "complete", Snapshots: []model.PlanningSnapshot{}}
+	windowStart = windowStart.UTC()
+	nonMerge, nonMergeCut, reason := s.planningLog(windowStart, "--full-history", "--no-merges")
+	if reason != "" {
+		return unavailableSnapshots(reason)
 	}
-	commits := make([]snapshotCommit, 0, planningCommitLimit)
-	for _, line := range lines {
-		fields := strings.SplitN(line, "\x00", 2)
-		if len(fields) != 2 || len(fields[0]) != 40 || !ValidateSHA(fields[0]) {
-			return unavailableSnapshots("Git returned an unreadable commit list.")
-		}
-		seconds, parseErr := strconv.ParseInt(fields[1], 10, 64)
-		if parseErr != nil {
-			return unavailableSnapshots("Git returned an unreadable commit date.")
-		}
-		commits = append(commits, snapshotCommit{sha: fields[0], date: time.Unix(seconds, 0).UTC()})
+	merges, mergeCut, reason := s.planningLog(windowStart, "--full-history", "--merges", "--diff-merges=first-parent", "--diff-filter=ACDMRT", "-s")
+	if reason != "" {
+		return unavailableSnapshots(reason)
 	}
+	cut := nonMergeCut || mergeCut
+	commits := append(nonMerge, merges...)
+	sort.SliceStable(commits, func(i, j int) bool {
+		return commits[i].date.After(commits[j].date)
+	})
 	partial := cut || len(commits) > planningCommitLimit
-	reason := ""
-	if partial {
-		addSnapshotReason(&reason, "The local history exceeded the 50-commit inspection limit.")
+	reason = ""
+	if cut {
+		addSnapshotReason(&reason, "The local history output exceeded its "+strconv.Itoa(planningLogLimit)+"-byte safety bound; older eligible commits may be missing.")
+	}
+	if len(commits) > planningCommitLimit {
+		addSnapshotReason(&reason, "The local history exceeded the "+strconv.Itoa(planningCommitLimit)+"-commit inspection limit.")
 	}
 	if len(commits) > planningCommitLimit {
 		commits = commits[:planningCommitLimit]
@@ -117,8 +183,9 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 	} else if strings.TrimSpace(string(shallow)) == "true" {
 		partial = true
 		addSnapshotReason(&reason, "The local repository is shallow; older history may be unavailable.")
-		shallowCommits, err = s.readShallowCommits()
-		if err != nil {
+		var shallowListErr error
+		shallowCommits, shallowListErr = s.readShallowCommits()
+		if shallowListErr != nil {
 			boundaryKnown = false
 			addSnapshotReason(&reason, "The shallow boundary list was unavailable.")
 		}
@@ -170,6 +237,7 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 		}
 		var changed []byte
 		var changedCut bool
+		var err error
 		if root {
 			changed, changedCut, err = s.runBounded(s.workingDir, timeoutDefault, planningPathLimit,
 				"diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", commit.sha)
@@ -205,7 +273,7 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 		for _, localPath := range filtered {
 			if consideredPairs == planningPairLimit {
 				partial = true
-				addSnapshotReason(&reason, "The history exceeded the 50 source-pair inspection limit.")
+				addSnapshotReason(&reason, "The history exceeded the "+strconv.Itoa(planningPairLimit)+" source-pair inspection limit.")
 				stop = true
 				break
 			}
@@ -218,7 +286,7 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 			after, afterExists, afterErr := s.snapshotBlob(commit.sha, localPath, false)
 			if beforeErr != nil || afterErr != nil {
 				partial = true
-				addSnapshotReason(&reason, "A changed source blob was unavailable or exceeded 64 KiB.")
+				addSnapshotReason(&reason, "A changed source blob was unavailable.")
 				continue
 			}
 			pairBytes := len(before) + len(after)
@@ -321,7 +389,8 @@ func markdownSnapshotPath(path string) bool {
 			return false
 		}
 	}
-	return strings.EqualFold(filepath.Ext(path), ".md")
+	ext := filepath.Ext(path)
+	return strings.EqualFold(ext, ".md") || strings.EqualFold(ext, ".markdown")
 }
 
 func (s *GitService) snapshotLocalPath(gitPath string) (string, bool) {
@@ -362,8 +431,21 @@ func (s *GitService) snapshotBlob(revision, path string, empty bool) ([]byte, bo
 		return nil, false, errUnavailableBlob
 	}
 	size, err := strconv.Atoi(strings.TrimSpace(string(sizeOut)))
-	if err != nil || size > planningBlobLimit {
+	if err != nil {
 		return nil, false, errUnavailableBlob
+	}
+	if size > planningBlobLimit {
+		// An oversized document contributes only its leading frontmatter, which
+		// stage detection reads. Git is stopped once that prefix has arrived.
+		prefix, err := s.readBlobPrefix(fields[2], planningBlobLimit)
+		if err != nil {
+			return nil, false, errUnavailableBlob
+		}
+		leading, ok := leadingFrontmatter(prefix)
+		if !ok {
+			return nil, false, errUnavailableBlob
+		}
+		return leading, true, nil
 	}
 	blob, cut, err := s.runBounded(s.workingDir, timeoutDefault, planningBlobLimit,
 		"cat-file", "blob", fields[2])
@@ -371,6 +453,107 @@ func (s *GitService) snapshotBlob(revision, path string, empty bool) ([]byte, bo
 		return nil, false, errUnavailableBlob
 	}
 	return blob, true, nil
+}
+
+// readBlobPrefix returns the first limit bytes of a blob. Git is killed once
+// they are read, so the rest of the blob is never streamed. A kill after a
+// full prefix is an intentional stop, not a read failure.
+func (s *GitService) readBlobPrefix(blob string, limit int) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeoutDefault)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", append(append([]string{}, readOnlyArgs...), "cat-file", "blob", blob)...)
+	cmd.Dir = s.workingDir
+	cmd.Env = gitenv.Scrubbed()
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	prefix, more, readErr := readPrefix(stdout, limit)
+	if readErr != nil || more {
+		cancel()
+	}
+	waitErr := cmd.Wait()
+	if readErr != nil {
+		return nil, readErr
+	}
+	if more {
+		return prefix, nil
+	}
+	if waitErr != nil {
+		return nil, waitErr
+	}
+	return prefix, nil
+}
+
+// readPrefix reads at most limit bytes from r. more reports that r held at
+// least limit bytes, so the caller may stop reading.
+func readPrefix(r io.Reader, limit int) (prefix []byte, more bool, err error) {
+	buf := make([]byte, limit)
+	n, err := io.ReadFull(r, buf)
+	switch {
+	case err == nil:
+		return buf, true, nil
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return buf[:n], false, nil
+	default:
+		return buf[:n], false, err
+	}
+}
+
+// leadingFrontmatter returns the part of an oversized document's first
+// planningBlobLimit bytes that stage detection reads. A document opening with a
+// `---` or `+++` delimiter line keeps its prefix through the closing delimiter
+// when that delimiter lies within the prefix; otherwise it keeps the whole
+// prefix. The result is trimmed to a whole UTF-8 sequence; a prefix that is not
+// UTF-8 is unreadable.
+func leadingFrontmatter(prefix []byte) ([]byte, bool) {
+	if end := frontmatterEnd(prefix); end > 0 {
+		prefix = prefix[:end]
+	}
+	return utf8Prefix(prefix)
+}
+
+// frontmatterEnd returns the offset just past the closing delimiter of a
+// frontmatter block that opens the document, or 0 when there is none within
+// the prefix.
+func frontmatterEnd(prefix []byte) int {
+	firstEnd := bytes.IndexByte(prefix, '\n')
+	if firstEnd < 0 {
+		return 0
+	}
+	delimiter := strings.TrimSuffix(string(prefix[:firstEnd]), "\r")
+	if delimiter != "---" && delimiter != "+++" {
+		return 0
+	}
+	offset := firstEnd + 1
+	for offset < len(prefix) {
+		next := bytes.IndexByte(prefix[offset:], '\n')
+		if next < 0 {
+			return 0
+		}
+		line := strings.TrimSuffix(string(prefix[offset:offset+next]), "\r")
+		offset += next + 1
+		if line == delimiter {
+			return offset
+		}
+	}
+	return 0
+}
+
+// utf8Prefix drops a sequence cut at the end of prefix, so that a whole rune
+// remains. A prefix that is not UTF-8 is reported as unreadable.
+func utf8Prefix(prefix []byte) ([]byte, bool) {
+	end := len(prefix)
+	for trim := 0; trim < utf8.UTFMax && !utf8.Valid(prefix[:end]); trim++ {
+		end--
+	}
+	if !utf8.Valid(prefix[:end]) {
+		return nil, false
+	}
+	return prefix[:end], true
 }
 
 var errUnavailableBlob = snapshotError("unavailable source blob")

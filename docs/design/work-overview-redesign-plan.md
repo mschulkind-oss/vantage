@@ -2,22 +2,20 @@
 title: "Overview page redesign — implementation plan"
 date: 2026-12-20
 status: accepted
-stage: DECIDED
+stage: BUILT
 planning-actions: none
-next: "Build w2 (Overview behavior fixes), then w3; w1 landed in 03d011f4"
 tags: [frontend, work-overview, vantage-check, plan]
 depends-on: [work-overview-redesign.md]
 ---
 
 # Overview page redesign — implementation plan
 
-**Status:** 2026-12-20. Completed against the tree, written against
-`2230a24d`. **Design:**
+**Status:** 2026-12-20. Built (`BUILT`; written against `2230a24d`). **Design:**
 [`work-overview-redesign.md`](./work-overview-redesign.md), decided, with
 [OQ-WO1](./work-overview-redesign.md#OQ-WO1) to
-[OQ-WO4](./work-overview-redesign.md#OQ-WO4) all ruled. **Progress:** w1
-landed in `03d011f4`, touching exactly the four files its Map rows name; w2 and
-w3 remain.
+[OQ-WO4](./work-overview-redesign.md#OQ-WO4) all ruled. **Progress:** all tasks
+landed (w1 in `03d011f4`, w2 in `3d17c661`, w3 in `4dfc37ab`, `c7b1d6bc`, and
+`03385d4f`).
 
 Precedence: the design wins on behavior, the tree wins on fact (cosmetic drift
 only: a moved line or a renamed helper with the same role), and this file is
