@@ -67,7 +67,7 @@ async function messages(cwd: string, ...args: string[]): Promise<string[]> {
 }
 
 describe("the registry", () => {
-  it("registers the nine rules with their defaults", () => {
+  it("registers the eleven rules with their defaults", () => {
     expect(PLANNING_RULES.map((id) => [id, ruleMeta(id)?.default])).toEqual([
       ["planning/stage-vocabulary", "error"],
       ["planning/depends-on-missing", "error"],
@@ -79,8 +79,9 @@ describe("the registry", () => {
       ["planning/empty-milestone", "warning"],
       ["planning/open-with-answer", "warning"],
       ["planning/orphaned-decided", "warning"],
+      ["planning/done-on-roadmap", "warning"],
     ]);
-    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(10);
+    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(11);
   });
 
   // This repository's own .vantage.toml turns `planning/unrouted` up to a
@@ -1614,5 +1615,76 @@ describe("planning/orphaned-decided", () => {
     );
     expect(hits).toHaveLength(1);
     expect(hits[0]?.severity).toBe("error");
+  });
+});
+
+describe("planning/done-on-roadmap", () => {
+  const roadmap = [
+    "# Roadmap",
+    "",
+    "## Next",
+    "",
+    "1. [Live](live.md)",
+    "2. [Old](old.md)",
+    "",
+    "## Recently shipped",
+    "",
+    "- [Old again](old.md)",
+    "- [Old](old.md) and [Old twice](old.md)",
+    "",
+  ].join("\n");
+
+  it("warns at each link to a done-role document, carve-outs included", async () => {
+    const root = repo({
+      ".vantage.toml": STAGES_TOML,
+      "live.md": doc("stage: DESIGN"),
+      "old.md": doc("stage: RETIRED"),
+      "roadmap.md": roadmap,
+    });
+    expect(await planning(root, "roadmap.md")).toEqual([
+      "roadmap.md:6 planning/done-on-roadmap",
+      "roadmap.md:10 planning/done-on-roadmap",
+      "roadmap.md:11 planning/done-on-roadmap",
+      "roadmap.md:11 planning/done-on-roadmap",
+    ]);
+    const { payload } = await check(root, "roadmap.md");
+    const found = payload.findings.filter(
+      (f) => f.rule === "planning/done-on-roadmap",
+    );
+    expect(found.every((f) => f.severity === "warning")).toBe(true);
+    expect(found[0]?.message).toBe(
+      "Roadmap links to `old.md`, whose stage `RETIRED` has the done role (no longer a live proposal). A roadmap lists upcoming work: remove the link; shipped work is recorded in git history and CHANGELOG.md.",
+    );
+  });
+
+  it("reports on a roadmap whose own stage has the done role", async () => {
+    const retired = repo({
+      ".vantage.toml": `${STAGES_TOML}\n[planning]\nroadmap = ["old/roadmap.md"]\n`,
+      "old.md": doc("stage: RETIRED"),
+      "old/roadmap.md": doc(
+        "stage: RETIRED",
+        "\n## Done\n\n- [Old](../old.md)\n",
+      ),
+    });
+    expect(
+      (await planning(retired, "old/roadmap.md")).filter((f) =>
+        f.endsWith("planning/done-on-roadmap"),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("stays quiet on a non-roadmap and when off", async () => {
+    const quiet = repo({
+      ".vantage.toml": STAGES_TOML,
+      "old.md": doc("stage: RETIRED"),
+      "notes.md": doc("stage: DESIGN", "[Old](old.md)"),
+    });
+    expect(await planning(quiet, "notes.md")).toEqual([]);
+    const off = repo({
+      ".vantage.toml": `${STAGES_TOML}\n[check.rules]\n"planning/done-on-roadmap" = "off"\n`,
+      "old.md": doc("stage: RETIRED"),
+      "roadmap.md": roadmap,
+    });
+    expect(await planning(off, "roadmap.md")).toEqual([]);
   });
 });

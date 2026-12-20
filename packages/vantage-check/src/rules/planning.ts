@@ -85,6 +85,7 @@ export const PLANNING_RULES = [
   "planning/empty-milestone",
   "planning/open-with-answer",
   "planning/orphaned-decided",
+  "planning/done-on-roadmap",
 ] as const;
 
 type PlanningRule = (typeof PLANNING_RULES)[number];
@@ -272,6 +273,24 @@ class PlanningPass {
       }
     }
 
+    // A checked roadmap's link targets that are candidates are read too: the
+    // rule needs each target's stage, and a one-file run would otherwise see
+    // a live target as absent and say nothing about a done one.
+    if (this.settings.enabled("planning/done-on-roadmap")) {
+      for (const doc of documents) {
+        if (!checked.has(doc.path) || !isRoadmapPath(config, doc.path))
+          continue;
+        for (const link of doc.links) {
+          if (
+            !added.has(link.target) &&
+            this.candidateFor(listing, link.target)
+          ) {
+            add(readCandidate(this.base, link.target, config.maxFileBytes));
+          }
+        }
+      }
+    }
+
     const index = builder.finish();
     const sections = derivePlanningSections(index);
     const roadmapTargets = activeRoadmapTargets(index, sections);
@@ -298,6 +317,7 @@ class PlanningPass {
       this.orphanedDecided(doc, sections, roadmapTargets, report);
       this.questionLength(doc, rel, report);
       this.emptyMilestones(doc, rel, report);
+      this.doneOnRoadmap(index, doc, rel, report);
       for (const ref of sections.unrouted ?? []) {
         if (ref.path !== rel) continue;
         const question = questionFor(index, ref);
@@ -381,7 +401,8 @@ class PlanningPass {
     const staged = has("stage") && this.config.stages !== null;
     return (
       (isRoadmapPath(this.config, rel) &&
-        enabled("planning/empty-milestone")) ||
+        (enabled("planning/empty-milestone") ||
+          enabled("planning/done-on-roadmap"))) ||
       (has("depends-on") && enabled("planning/depends-on-missing")) ||
       (has("planning-actions") && enabled("planning/actions-value")) ||
       (staged && enabled("planning/stage-vocabulary")) ||
@@ -459,6 +480,44 @@ class PlanningPass {
         q.state === "blocked"
           ? `Question ${name} is marked ${VANTAGE_OQ_STATUS.blocked} (blocked), but its \`blocked-on\` names nothing that still waits, so nothing blocks it. Either give it a \`blocked-on\` entry naming what it waits on, or move the marker to ${VANTAGE_OQ_STATUS.open} (open): an unactioned question with an owner, not a blocked one.`
           : `Question ${name} is marked ${VANTAGE_OQ_STATUS.open} (open), but its \`blocked-on\` still waits on ${list(waitingBlockedOn(index, q).map(blockedOnLabel))}. Either move the marker to ${VANTAGE_OQ_STATUS.blocked} (blocked) or remove the entry: the referent decides the question's state.`,
+      );
+    }
+  }
+
+  /**
+   * A roadmap link to a document whose stage has the `done` role: shipped or
+   * retired work, which a roadmap should not list. Each link is one finding at
+   * its own line, in every section, excluded headings included, so two links
+   * to one target are two findings. Unlike `emptyMilestones`, a roadmap whose
+   * own stage is `done` is not exempt.
+   */
+  private doneOnRoadmap(
+    index: PlanningIndex,
+    doc: PlanningDocument,
+    rel: string,
+    report: Report,
+  ): void {
+    const rule = "planning/done-on-roadmap";
+    if (!this.settings.enabled(rule) || !isRoadmapPath(this.config, rel)) {
+      return;
+    }
+    const stages = this.config.stages;
+    if (stages === null) return;
+    for (const link of doc.links) {
+      const target = findDocument(index, link.target);
+      const stage = target?.stage ?? null;
+      if (
+        target === undefined ||
+        stage === null ||
+        !Object.hasOwn(stages, stage) ||
+        stages[stage] !== "done"
+      ) {
+        continue;
+      }
+      report(
+        rule,
+        link.line,
+        `Roadmap links to \`${link.target}\`, whose stage \`${stage}\` has the done role (no longer a live proposal). A roadmap lists upcoming work: remove the link; shipped work is recorded in git history and CHANGELOG.md.`,
       );
     }
   }

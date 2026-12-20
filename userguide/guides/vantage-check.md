@@ -480,9 +480,12 @@ scan, so the gate and the page of one release cannot disagree.
 | `planning/empty-milestone` | A roadmap `##` section with no work items, tables, subheadings, or linked documents | warning |
 | `planning/open-with-answer` | An open (💬) or blocked (🔒) question whose `**Answer:**` block already holds a non-placeholder ruling | warning |
 | `planning/orphaned-decided` | A decided (ready-stage) document with no open questions that no active roadmap section links to | warning |
+| `planning/done-on-roadmap` | A roadmap link to a document whose stage has the done role, in any section, `Recently shipped` included | warning |
 
 They run once, after every document in the run has been checked, and each one
-needs only the document it reports on and the roadmaps. A roadmap that
+needs only the document it reports on and the roadmaps. `planning/done-on-roadmap`
+reads one more kind of file: each candidate a checked roadmap links to, so that it
+can read that target's stage. A roadmap that
 `[planning] roadmap` lists is read with no walk of the tree, so a one-file run
 costs one extra read of each. With none listed, every candidate named
 `roadmap.md` is a roadmap, and the only way to know which exist is to list the
