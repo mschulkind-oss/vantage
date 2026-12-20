@@ -4,7 +4,7 @@ date: 2026-12-20
 status: accepted
 stage: DECIDED
 planning-actions: none
-next: "Build w1 (the checker rule) and w2 (Overview behavior fixes) in parallel; w3 follows w2"
+next: "Build w2 (Overview behavior fixes), then w3; w1 landed in 03d011f4"
 tags: [frontend, work-overview, vantage-check, plan]
 depends-on: [work-overview-redesign.md]
 ---
@@ -15,7 +15,9 @@ depends-on: [work-overview-redesign.md]
 `2230a24d`. **Design:**
 [`work-overview-redesign.md`](./work-overview-redesign.md), decided, with
 [OQ-WO1](./work-overview-redesign.md#OQ-WO1) to
-[OQ-WO4](./work-overview-redesign.md#OQ-WO4) all ruled.
+[OQ-WO4](./work-overview-redesign.md#OQ-WO4) all ruled. **Progress:** w1
+landed in `03d011f4`, touching exactly the four files its Map rows name; w2 and
+w3 remain.
 
 Precedence: the design wins on behavior, the tree wins on fact (cosmetic drift
 only: a moved line or a renamed helper with the same role), and this file is

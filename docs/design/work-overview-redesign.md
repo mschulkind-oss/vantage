@@ -4,14 +4,14 @@ date: 2026-12-19
 status: accepted
 stage: DECIDED
 tags: [frontend, work-overview, ux, planning]
-next: "Build the plan's tasks: w1 and w2 in parallel, then w3 after w2"
+next: "Build the plan's remaining tasks: w2, then w3 after it (w1 landed in 03d011f4)"
 summary: "Fixes interaction bugs and visual noise on the Overview page (By roadmap): auto-refreshes Overview, separates section collapse from self-describing item details, demotes file paths to a quiet subtitle line, stops counting hidden done rows in header badges, and warns in vantage-check whenever a roadmap links to a done-role document."
 ---
 
 # Overview page redesign: hierarchy, disclosures, stage clarity, and freshness
 
 **Status:** 2026-12-19. Decided (`DECIDED`; [OQ-WO1](#OQ-WO1)–[OQ-WO4](#OQ-WO4)
-settled, unbuilt). Build hand-off:
+settled; w1 built in `03d011f4`, w2 and w3 unbuilt). Build hand-off:
 [`work-overview-redesign-plan.md`](./work-overview-redesign-plan.md) (see
 [§2](#2-hand-off-what-is-left-is-build-work)). Derived from a review of
 [`WorkPage.tsx`](../../frontend/src/pages/WorkPage.tsx) against
@@ -107,8 +107,8 @@ So no design or planning work remains. A planning run on this design has
 nothing to write: its deliverable is the plan already committed in `453d13c7`,
 and it should report that deliverable as met rather than edit a finished plan.
 A design run has nothing to settle: [OQ-WO1](#OQ-WO1)–[OQ-WO4](#OQ-WO4) are
-ruled. The next step is to build w1 and w2, in parallel, then w3. This section
-changes no requirement, decision or task scope, so the plan is unchanged.
+ruled. w1 landed in `03d011f4`; the next step is to build w2, then w3. This section
+changes no requirement, decision or task scope, so the plan's tasks are unchanged.
 
 ## Decision Ledger
 
