@@ -792,7 +792,7 @@ export const WorkPage: React.FC = () => {
                         >
                           <AppLink
                             to={buildPath(sec.target)}
-                            className="text-accent-strong hover:underline"
+                            className="min-w-0 max-w-full break-all text-accent-strong hover:underline"
                           >
                             {sec.document.title}
                             {sec.fragment !== null ? `#${sec.fragment}` : ""}
@@ -1029,10 +1029,12 @@ export const WorkPage: React.FC = () => {
                           ),
                         }))
                       }
-                      className="inline-flex items-center gap-1 text-left hover:underline"
+                      className="inline-flex max-w-full min-w-0 items-center gap-1 text-left hover:underline"
                     >
                       <span>{collapsed ? "▸" : "▾"}</span>
-                      <span>{heading ?? "Before the first heading"}</span>
+                      <span className="min-w-0 break-all">
+                        {heading ?? "Before the first heading"}
+                      </span>
                       <span className="font-normal tabular-nums text-xs text-muted">
                         ({totalVisible})
                       </span>

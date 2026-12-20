@@ -799,6 +799,77 @@ test.describe("Work in the shared shell", () => {
     ).toBe(true);
   });
 
+  test("keeps a long unbroken milestone heading and related title inside the content column at 375px", async ({
+    page,
+  }) => {
+    const config = {
+      roadmaps: ["roadmap.md"],
+      include: ["**/*.md"],
+      exclude: [],
+      max_file_bytes: 1048576,
+      max_candidates: 5000,
+      stages: { DESIGN: "open", DECIDED: "ready", SUPERSEDED: "done" },
+    };
+    const unbroken = "Unbroken".repeat(12);
+    const longFragment = "fragment-".repeat(8);
+    const longTitle = `Related-${"title".repeat(12)}`;
+    const related = "docs/related-unbroken-document.md";
+    const roadmap = [
+      `## v0.25 — ${unbroken}`,
+      "",
+      `1. [Alpha](plans/alpha.md) and [Related](${related}#${longFragment})`,
+    ].join("\n");
+    const doc = (stage: string, title: string) =>
+      `---\nstage: ${stage}\ntitle: ${JSON.stringify(title)}\nnext: Review the saved claim\n---\n\n# ${title}\n`;
+    const files = [
+      { path: "roadmap.md", content: roadmap },
+      { path: "plans/alpha.md", content: doc("DESIGN", "Alpha") },
+      { path: related, content: doc("DESIGN", longTitle) },
+    ].map((file) => ({
+      kind: "file",
+      ...file,
+      hash: createHash("sha256")
+        .update(file.content, "utf8")
+        .digest("hex")
+        .slice(0, 32),
+    }));
+    const stream = [
+      JSON.stringify({
+        kind: "header",
+        config,
+        candidate_count: files.length,
+        refused: false,
+      }),
+      ...files.map((file) => JSON.stringify(file)),
+      JSON.stringify({ kind: "end", candidates: files.length }),
+      "",
+    ].join("\n");
+    await page.route("**/api/planning/server-id", (route) =>
+      route.fulfill({ json: { server_id: "work-overview-unbroken-heading" } }),
+    );
+    await page.route("**/api/planning/stream", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/x-ndjson",
+        body: stream,
+      }),
+    );
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/.vantage/work");
+    await expect(page.getByTestId("roadmap-view")).toBeVisible();
+    const noOverflow = () =>
+      page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= window.innerWidth &&
+          document.querySelector("[data-content-scroll]")!.scrollWidth <=
+            document.querySelector("[data-content-scroll]")!.clientWidth,
+      );
+    expect(await noOverflow(), "overflow with unbroken heading").toBe(true);
+    await page.locator("[data-roadmap-item] details > summary").first().click();
+    await expect(page.getByText("Related documents")).toBeVisible();
+    expect(await noOverflow(), "overflow with open details").toBe(true);
+  });
+
   test("keeps the roadmap layout, filter and chips inside the content column at every size", async ({
     page,
   }) => {
