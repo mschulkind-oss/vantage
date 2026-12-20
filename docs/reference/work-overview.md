@@ -64,9 +64,12 @@ P4. **Evidence stays labeled.** A document date, a Git commit date, and an
 implementation time are different facts. The interface names the evidence and
 never upgrades its meaning.
 
-P5. **Updates do not move the reader's target.** A complete board layout stays
-painted until the reader applies external index changes. New documents, stage
-groups, and counts do not appear underneath a pointer or focused control.
+P5. **Updates preserve the reader's controls.** Each new planning-index version
+applies on Overview as it arrives, with no button or banner. The layout may
+change, but filter, view, roadmap choice, and section, stage and disclosure state
+survive the apply.
+Stage groups and counts update with the applied version; the apply never
+resets voluntary collapse or expansion.
 
 Documents remain the authority. Owners and agents maintain them through their
 chosen authoring tools. Work does not verify implementation and never writes
@@ -132,13 +135,14 @@ Degenerate cases stay explicit:
   line and `0 linked documents`.
 - A document linked in two milestones appears in both sections in Overview,
   while **Questions** keeps first-link priority (`routeQuestions`).
-- A linked `done`-role document stays visible in its milestone row with its
-  saved stage badge and `0 open questions`.
+- A grouped roadmap bullet is hidden behind **Show done** only when every
+  linked document (primary and `secondaryLinks`) has the `done` role. A bullet
+  with at least one live link stays visible with its saved stage badge.
 
 ### Overview view modes and handoffs
 
 Overview provides a segmented **By roadmap** / **By stage** toggle (page-local
-state; repository switches reset to the default; Refresh keeps the chosen mode):
+state; repository switches reset to the default; a new index version keeps the chosen mode):
 
 - **Default:** **By roadmap** whenever the chosen roadmap is available and has
   at least one section with linked items; otherwise **By stage**. When multiple
@@ -153,8 +157,11 @@ state; repository switches reset to the default; Refresh keeps the chosen mode):
   chips (`+N linked`), and inline details disclosure. When items carry `###`
   subheadings, Overview renders lightweight `###` sub-group headers inside the
   `##` section while keeping continuous numbering. Every section is collapsible,
-  and an **Expand all** / **Collapse all** toggle in the toolbar controls all
-  visible sections at once. `parked`, `excluded`, and empty `active` sections
+  and an **Expand sections** / **Collapse sections** toggle in the toolbar opens
+  or closes all visible sections at once. It does not change scope expansion.
+  Section stage pills count only the visible rows' primary documents; hidden
+  done rows are summarized by one **N hidden** button that sets **Show done**,
+  and no stage pill appears for a stage whose only rows are hidden. `parked`, `excluded`, and empty `active` sections
   start collapsed with counts visible and
   auto-expand while filtering. Below the sections sits a collapsed **Not on
   roadmap** disclosure showing exact stage counts, stage-grouped off-roadmap
@@ -162,6 +169,20 @@ state; repository switches reset to the default; Refresh keeps the chosen mode):
 - **By stage:** opens summary-first with all active stage groups collapsed when
   active (non-`done`) indexed documents exceed `SUMMARY_FIRST_THRESHOLD` (`40`),
   and opens with active groups expanded when `<= 40`.
+
+Every stage chip (row, secondary-link, section pill, and By stage tile) has a
+tooltip `<STAGE> — <role text>`, where `<STAGE>` is the saved stage name as
+written:
+
+| Role | Tooltip text |
+| :--- | :--- |
+| `open` | `<STAGE> — open (needs decisions)` |
+| `ready` | `<STAGE> — ready (decided, ready to build)` |
+| `built` | `<STAGE> — built (awaiting graduation)` |
+| `evergreen` | `<STAGE> — evergreen (living reference, never retires)` |
+| `done` | `<STAGE> — done (no longer a live proposal)` |
+| stage with no configured role | `<STAGE> — no configured role` |
+| no saved stage | `No saved stage` |
 
 ### Milestone context in Questions
 
@@ -235,23 +256,26 @@ page scroll when active (non-`done`) indexed documents are at most
 exceed `40`, with no progressive reveal cap or nested lane scroll. A reader can
 collapse or expand each active group using the labeled chevron button on its
 heading row, including missing and unmapped stages. Exact headings,
-matching/applied counts and stage-chip jump destinations remain reachable even
+matching counts and stage-chip jump destinations remain reachable even
 when a group is collapsed or has no filter matches. **Expand all active stages**
 appears while any active group is collapsed; it does not open Terminal/reference.
 Terminal/reference keeps its collapsed default, full count and access control.
 These page-local choices are not persisted. The labeled Overview filter searches
 title, path, stage and next step in both **By roadmap** and **By stage**;
 it is local to the page and offers **Clear filter** when nothing matches. It
-clears the filter without changing voluntary stage collapse or applying a pending index.
+clears the filter without changing voluntary stage collapse.
 
-`WorkPage` holds one complete applied index snapshot. Later versions are
-pending until the reader presses **Refresh saved index updates**. Filtering,
-comments and WebSocket pushes do not replace the painted groups, tiles or
-counts. Refresh replaces the snapshot, expands all active stages and resets the
-event-list expansion; it does not reset the existing terminal or retained card
-detail disclosures. Repository switches restore the initial page-local layout.
-The history computation belongs to that applied snapshot, not to an unapplied
-newer index.
+`WorkPage` applies each new planning-index version for the current repository
+as it arrives; there is no **Refresh saved index updates** button and no
+waiting banner, and the counts line reads `N matching · M documents`. Applying
+keeps the filter, view, roadmap choice, collapsed and expanded stages and
+sections, and the event-list expansion; the terminal and retained card detail
+disclosures are kept too. Repository switches restore the initial page-local
+layout. Questions keeps its manual refresh. A stage or section keeps its latest
+explicit open or closed choice even when the default it overrode changes (the
+summary-first layout, or a section's active status), until the reader changes it
+again. The history computation follows the
+applied index.
 
 ## Transition evidence
 
@@ -287,7 +311,7 @@ board's saved current stage.
 ### Bounded local Git snapshots
 
 After an applied board is available, `loadWorkHistory` makes one
-repository-level batch request. Refreshing the applied index can load a new
+repository-level batch request. Each applied index version can load a new
 batch. There is no timer walking history and no per-card request.
 
 `GitService.PlanningSnapshots` shells out to the Git CLI and returns bounded

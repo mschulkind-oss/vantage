@@ -8,7 +8,6 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   CircleDot,
-  RefreshCw,
   Square,
 } from "lucide-react";
 import {
@@ -16,9 +15,11 @@ import {
   deriveWorkBoard,
   documentFilter,
   filterWorkDocuments,
+  isDoneRoadmapItem,
   parsePlanningFilter,
   planningLink,
   questionState,
+  roadmapStageCounts,
   waitingDependsOn,
   type PlanningDocument,
   type PlanningIndex,
@@ -61,12 +62,12 @@ type OverviewView = "roadmap" | "stage";
 const stageCountLabel = (entry: RoadmapStageCount): string =>
   `${entry.stage ?? "Missing stage"} ${entry.count}`;
 
-const STAGE_ROLE_LABELS: Record<StageRole, string> = {
-  open: "needs decisions",
-  ready: "ready to build",
-  built: "built, awaiting graduation",
-  evergreen: "evergreen reference",
-  done: "done",
+const STAGE_ROLE_TEXT: Record<StageRole, string> = {
+  open: "open (needs decisions)",
+  ready: "ready (decided, ready to build)",
+  built: "built (awaiting graduation)",
+  evergreen: "evergreen (living reference, never retires)",
+  done: "done (no longer a live proposal)",
 };
 
 const stageBadgeClass = (role: StageRole | null | undefined): string => {
@@ -86,15 +87,34 @@ const stageBadgeClass = (role: StageRole | null | undefined): string => {
   }
 };
 
+/**
+ * Section identity for page-local state. Keyed by heading text and occurrence,
+ * not line, so an automatic apply that shifts a heading keeps its expansion and
+ * its rendered rows.
+ */
+function sectionKeysOf(
+  sections: readonly RoadmapMilestone[],
+): Map<RoadmapMilestone, string> {
+  const seen = new Map<string, number>();
+  const keys = new Map<RoadmapMilestone, string>();
+  for (const section of sections) {
+    const heading = section.heading ?? "";
+    const occurrence = seen.get(heading) ?? 0;
+    seen.set(heading, occurrence + 1);
+    keys.set(section, JSON.stringify([heading, occurrence]));
+  }
+  return keys;
+}
+
 const stageTitle = (
   stage: string | null,
   role: StageRole | null | undefined,
 ): string => {
   if (stage === null) return "No saved stage";
   if (role !== null && role !== undefined) {
-    return `${stage} — ${STAGE_ROLE_LABELS[role]}`;
+    return `${stage} — ${STAGE_ROLE_TEXT[role]}`;
   }
-  return stage;
+  return `${stage} — no configured role`;
 };
 
 const quotedSectionFilter = (heading: string): string => {
@@ -113,17 +133,16 @@ interface WorkPageUi {
   repoKey: string | null;
   filter: string;
   terminalOpen: boolean;
-  collapsedStages: ReadonlySet<string>;
-  expandedStages: ReadonlySet<string>;
+  stageOpen: ReadonlyMap<string, boolean>;
   view: OverviewView | null;
   roadmap: string | null;
   offRoadmapOpen: boolean;
   offRoadmapStages: ReadonlySet<string>;
-  collapsedSections: ReadonlySet<string>;
-  expandedSections: ReadonlySet<string>;
+  sectionOpen: ReadonlyMap<string, boolean>;
   expandedScopes: ReadonlySet<string>;
   showDone: boolean;
   showMoreEvents: boolean;
+  openDetails: ReadonlySet<string>;
 }
 
 function initialWorkPageUi(repoKey: string | null): WorkPageUi {
@@ -131,19 +150,51 @@ function initialWorkPageUi(repoKey: string | null): WorkPageUi {
     repoKey,
     filter: "",
     terminalOpen: false,
-    collapsedStages: new Set(),
-    expandedStages: new Set(),
+    stageOpen: new Map(),
     view: null,
     roadmap: null,
     offRoadmapOpen: false,
     offRoadmapStages: new Set(),
-    collapsedSections: new Set(),
-    expandedSections: new Set(),
+    sectionOpen: new Map(),
     expandedScopes: new Set(),
     showDone: false,
     showMoreEvents: false,
+    openDetails: new Set(),
   };
 }
+
+const COVERAGE_DETAILS = "coverage";
+
+// The reader's latest explicit open (true) or closed (false) choice per key.
+// A key with no choice takes the current default, so a choice made in one
+// layout or status still governs after the default changes.
+function withOpenChoice(
+  map: ReadonlyMap<string, boolean>,
+  key: string,
+  open: boolean,
+): ReadonlyMap<string, boolean> {
+  const next = new Map(map);
+  next.set(key, open);
+  return next;
+}
+
+const stageCollapsedBy = (
+  ui: WorkPageUi,
+  key: string,
+  summaryFirst: boolean,
+): boolean => {
+  const open = ui.stageOpen.get(key);
+  return open === undefined ? summaryFirst : !open;
+};
+
+const sectionCollapsedBy = (
+  ui: WorkPageUi,
+  key: string,
+  defaultOpen: boolean,
+): boolean => {
+  const open = ui.sectionOpen.get(key);
+  return open === undefined ? !defaultOpen : !open;
+};
 
 function evidenceDate(value: string): string {
   const date = new Date(value);
@@ -187,6 +238,17 @@ export const WorkPage: React.FC = () => {
       ),
     [repoKey],
   );
+  const setDetailsOpen = useCallback(
+    (key: string, open: boolean) =>
+      updateUi((current) => {
+        if (current.openDetails.has(key) === open) return current;
+        const next = new Set(current.openDetails);
+        if (open) next.add(key);
+        else next.delete(key);
+        return { ...current, openDetails: next };
+      }),
+    [updateUi],
+  );
   const [historyState, setHistoryState] = useState<{
     key: string;
     history: WorkHistory;
@@ -220,15 +282,15 @@ export const WorkPage: React.FC = () => {
   if (uiState.repoKey !== repoKey) {
     setUiState(initialWorkPageUi(repoKey));
   }
-  if (ready !== null && repoKey !== null && applied?.repo !== repoKey) {
+  if (
+    ready !== null &&
+    repoKey !== null &&
+    (applied?.repo !== repoKey || applied?.version !== ready.version)
+  ) {
     setApplied({ repo: repoKey, version: ready.version, index: ready.index });
   }
 
   const visibleIndex = applied?.repo === repoKey ? applied : null;
-  const pendingUpdates =
-    ready !== null &&
-    visibleIndex !== null &&
-    ready.version !== visibleIndex.version;
   const index = visibleIndex?.index ?? null;
   const board = useMemo(
     () => (index === null ? null : deriveWorkBoard(index)),
@@ -289,7 +351,7 @@ export const WorkPage: React.FC = () => {
   );
   const summaryFirst = activeDocumentCount > SUMMARY_FIRST_THRESHOLD;
   const isCollapsed = (key: string): boolean =>
-    summaryFirst ? !ui.expandedStages.has(key) : ui.collapsedStages.has(key);
+    stageCollapsedBy(ui, key, summaryFirst);
   const roadmaps = useMemo(
     () => (index === null ? [] : routingRoadmaps(sectionsOf(index).roadmaps)),
     [index],
@@ -362,17 +424,6 @@ export const WorkPage: React.FC = () => {
     };
   }, [historyKey, isMultiRepo, visibleIndex]);
 
-  const applyRefresh = () => {
-    if (ready === null || repoKey === null) return;
-    setApplied({ repo: repoKey, version: ready.version, index: ready.index });
-    updateUi((current) => ({
-      ...current,
-      showMoreEvents: false,
-      collapsedStages: new Set(),
-      expandedStages: new Set(),
-    }));
-  };
-
   const buildPath = (path: string): string =>
     isMultiRepo && routeNamesRepo
       ? `/${encodeURIComponent(routeNamesRepo)}/${path}`
@@ -423,7 +474,13 @@ export const WorkPage: React.FC = () => {
     ].join("\n");
 
     const disclosure = (
-      <details className="text-xs">
+      <details
+        className="text-xs"
+        open={ui.openDetails.has(`card:${document.path}`)}
+        onToggle={(event) =>
+          setDetailsOpen(`card:${document.path}`, event.currentTarget.open)
+        }
+      >
         <summary
           aria-label={`Full details for ${document.title} — ${document.path}`}
           className="absolute right-2 top-2 cursor-pointer list-none rounded px-1 text-muted hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
@@ -592,6 +649,7 @@ export const WorkPage: React.FC = () => {
     indexForFacts: PlanningIndex,
   ) => {
     const { document } = item;
+    const rowKey = `${item.target}:${item.fragment ?? ""}`;
     const role =
       document.stage === null
         ? null
@@ -664,7 +722,13 @@ export const WorkPage: React.FC = () => {
         {(document.next !== null ||
           document.planningActions === "none" ||
           (item.secondaryLinks?.length ?? 0) > 0) && (
-          <details className="mt-0.5">
+          <details
+            className="mt-0.5"
+            open={ui.openDetails.has(rowKey)}
+            onToggle={(event) =>
+              setDetailsOpen(rowKey, event.currentTarget.open)
+            }
+          >
             <summary className="w-fit cursor-pointer text-muted">
               Details
             </summary>
@@ -783,8 +847,7 @@ export const WorkPage: React.FC = () => {
       matchedPaths.has(item.target) ||
       (item.secondaryLinks ?? []).some((s) => matchedPaths.has(s.target));
     const isDoneItem = (item: RoadmapMilestone["items"][number]) =>
-      item.document.stage !== null &&
-      index.config.stages?.[item.document.stage] === "done";
+      isDoneRoadmapItem(index, item);
     const filterTerm = ui.filter.trim().toLowerCase();
     const inlineMatchesFilter = (item: PlanningInlineItem) => {
       if (!filtering) return true;
@@ -795,6 +858,7 @@ export const WorkPage: React.FC = () => {
         (item.subheading?.toLowerCase().includes(filterTerm) ?? false)
       );
     };
+    const sectionKeys = sectionKeysOf(board.sections);
     return (
       <div className="space-y-2" data-testid="roadmap-view">
         {board.sections.map((section) => {
@@ -826,17 +890,19 @@ export const WorkPage: React.FC = () => {
               : matchingInline;
           const totalVisible = items.length + visibleInline.length;
           const heading = section.heading;
-          const sectionKey = String(section.line);
+          const sectionKey = sectionKeys.get(section) ?? String(section.line);
           const defaultOpen = section.kind === "active" && totalVisible > 0;
           const collapsed = filtering
             ? false
-            : defaultOpen
-              ? ui.collapsedSections.has(sectionKey)
-              : !ui.expandedSections.has(sectionKey);
+            : sectionCollapsedBy(ui, sectionKey, defaultOpen);
           const scopeText = section.scope;
           const clampedScope =
             scopeText !== null ? clampRoadmapScope(scopeText) : null;
           const scopeExpanded = ui.expandedScopes.has(sectionKey);
+          const visibleStageCounts = roadmapStageCounts(
+            index,
+            items.map((item) => item.document),
+          );
           const hasSubheadings = items.some(
             (item) => (item.subheading ?? null) !== null,
           );
@@ -861,7 +927,7 @@ export const WorkPage: React.FC = () => {
           });
           return (
             <section
-              key={section.line}
+              key={sectionKey}
               aria-label={`Milestone: ${heading ?? "Before the first heading"}`}
               className={`rounded-lg border p-2 ${
                 section.kind === "active" && totalVisible > 0
@@ -876,18 +942,18 @@ export const WorkPage: React.FC = () => {
                       type="button"
                       aria-expanded={!collapsed}
                       onClick={() =>
-                        updateUi((current) => {
-                          if (defaultOpen) {
-                            const next = new Set(current.collapsedSections);
-                            if (next.has(sectionKey)) next.delete(sectionKey);
-                            else next.add(sectionKey);
-                            return { ...current, collapsedSections: next };
-                          }
-                          const next = new Set(current.expandedSections);
-                          if (next.has(sectionKey)) next.delete(sectionKey);
-                          else next.add(sectionKey);
-                          return { ...current, expandedSections: next };
-                        })
+                        updateUi((current) => ({
+                          ...current,
+                          sectionOpen: withOpenChoice(
+                            current.sectionOpen,
+                            sectionKey,
+                            sectionCollapsedBy(
+                              current,
+                              sectionKey,
+                              defaultOpen,
+                            ),
+                          ),
+                        }))
                       }
                       className="inline-flex items-center gap-1 text-left hover:underline"
                     >
@@ -902,7 +968,7 @@ export const WorkPage: React.FC = () => {
                   )}
                 </h2>
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-secondary">
-                  {section.stageCounts.map((entry) => (
+                  {visibleStageCounts.map((entry) => (
                     <span
                       key={entry.stage ?? ""}
                       className={`rounded px-1 py-0.5 font-medium tabular-nums ${stageBadgeClass(entry.role)}`}
@@ -920,7 +986,7 @@ export const WorkPage: React.FC = () => {
                       className="rounded border border-default bg-surface-chrome px-1 py-0.5 text-[10px] tabular-nums text-muted hover:border-blue-400 hover:text-body"
                       title="Show done-stage items in Overview"
                     >
-                      +{hiddenDoneCount} done
+                      {hiddenDoneCount} hidden
                     </button>
                   )}
                   {section.blockedItemCount > 0 && (
@@ -1118,18 +1184,6 @@ export const WorkPage: React.FC = () => {
         title="Work overview"
         headerRef={headerRef}
         testId="work-header"
-        tools={
-          pendingUpdates && (
-            <button
-              type="button"
-              onClick={applyRefresh}
-              aria-label="Refresh saved index updates"
-              className="inline-flex items-center gap-1 rounded-md bg-accent-solid px-2 py-1.5 text-xs font-medium text-on-accent hover:bg-accent-solid-hover"
-            >
-              <RefreshCw size={14} aria-hidden="true" /> Refresh
-            </button>
-          )
-        }
       />
       <div
         ref={contentRef}
@@ -1141,8 +1195,7 @@ export const WorkPage: React.FC = () => {
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             {index !== null && (
               <p data-testid="work-counts" className="text-xs text-secondary">
-                {matchedCount} matching · {index.documents.length} in applied
-                snapshot
+                {matchedCount} matching · {index.documents.length} documents
               </p>
             )}
             {index !== null && (
@@ -1212,36 +1265,29 @@ export const WorkPage: React.FC = () => {
                     const visibleSections = roadmapBoard.sections.filter(
                       (s) => !(s.kind === "excluded" && s.items.length === 0),
                     );
+                    const sectionKeys = sectionKeysOf(roadmapBoard.sections);
+                    const isDone = (
+                      item: RoadmapMilestone["items"][number],
+                    ): boolean =>
+                      index !== null && isDoneRoadmapItem(index, item);
                     const doneTotal = visibleSections.reduce(
                       (sum, s) =>
                         sum +
-                        s.items.filter(
-                          (item) =>
-                            item.document.stage !== null &&
-                            index?.config.stages?.[item.document.stage] ===
-                              "done",
-                        ).length +
+                        s.items.filter(isDone).length +
                         s.inlineItems.filter((item) => item.checked === true)
                           .length,
                       0,
                     );
                     if (visibleSections.length === 0) return null;
                     const allExpanded = visibleSections.every((s) => {
-                      const key = String(s.line);
+                      const key = sectionKeys.get(s) ?? String(s.line);
                       const visibleCount = ui.showDone
                         ? s.items.length + s.inlineItems.length
-                        : s.items.filter(
-                            (item) =>
-                              item.document.stage === null ||
-                              index?.config.stages?.[item.document.stage] !==
-                                "done",
-                          ).length +
+                        : s.items.filter((item) => !isDone(item)).length +
                           s.inlineItems.filter((item) => item.checked !== true)
                             .length;
                       const def = s.kind === "active" && visibleCount > 0;
-                      return def
-                        ? !ui.collapsedSections.has(key)
-                        : ui.expandedSections.has(key);
+                      return !sectionCollapsedBy(ui, key, def);
                     });
                     return (
                       <>
@@ -1270,23 +1316,15 @@ export const WorkPage: React.FC = () => {
                           type="button"
                           onClick={() =>
                             updateUi((current) => {
-                              const keys = visibleSections.map((s) =>
-                                String(s.line),
-                              );
-                              if (allExpanded) {
-                                return {
-                                  ...current,
-                                  collapsedSections: new Set(keys),
-                                  expandedSections: new Set(),
-                                  expandedScopes: new Set(),
-                                };
+                              let sectionOpen = current.sectionOpen;
+                              for (const s of visibleSections) {
+                                sectionOpen = withOpenChoice(
+                                  sectionOpen,
+                                  sectionKeys.get(s) ?? String(s.line),
+                                  !allExpanded,
+                                );
                               }
-                              return {
-                                ...current,
-                                collapsedSections: new Set(),
-                                expandedSections: new Set(keys),
-                                expandedScopes: new Set(keys),
-                              };
+                              return { ...current, sectionOpen };
                             })
                           }
                           className="inline-flex items-center gap-1 rounded-md border border-strong bg-surface-chrome px-2 py-1.5 font-medium text-body hover:border-blue-400"
@@ -1297,7 +1335,9 @@ export const WorkPage: React.FC = () => {
                             <ChevronsUpDown size={14} aria-hidden="true" />
                           )}
                           <span>
-                            {allExpanded ? "Collapse all" : "Expand all"}
+                            {allExpanded
+                              ? "Collapse sections"
+                              : "Expand sections"}
                           </span>
                         </button>
                       </>
@@ -1314,19 +1354,15 @@ export const WorkPage: React.FC = () => {
                         type="button"
                         onClick={() =>
                           updateUi((current) => {
-                            const keys = activeStages.map((g) => g.key);
-                            if (allExpanded) {
-                              return {
-                                ...current,
-                                collapsedStages: new Set(keys),
-                                expandedStages: new Set(),
-                              };
+                            let stageOpen = current.stageOpen;
+                            for (const g of activeStages) {
+                              stageOpen = withOpenChoice(
+                                stageOpen,
+                                g.key,
+                                !allExpanded,
+                              );
                             }
-                            return {
-                              ...current,
-                              collapsedStages: new Set(),
-                              expandedStages: new Set(keys),
-                            };
+                            return { ...current, stageOpen };
                           })
                         }
                         className="inline-flex items-center gap-1 rounded-md border border-strong bg-surface-chrome px-2 py-1.5 font-medium text-body hover:border-blue-400"
@@ -1464,15 +1500,18 @@ export const WorkPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        updateUi((current) => ({
-                          ...current,
-                          collapsedStages: new Set(),
-                          expandedStages: new Set(
-                            stageGroups
-                              .filter((group) => !group.terminal)
-                              .map((group) => group.key),
-                          ),
-                        }))
+                        updateUi((current) => {
+                          let stageOpen = current.stageOpen;
+                          for (const group of stageGroups) {
+                            if (!group.terminal)
+                              stageOpen = withOpenChoice(
+                                stageOpen,
+                                group.key,
+                                true,
+                              );
+                          }
+                          return { ...current, stageOpen };
+                        })
                       }
                       className="rounded border border-strong bg-surface-chrome px-1.5 py-1 text-body hover:border-blue-400"
                     >
@@ -1480,15 +1519,6 @@ export const WorkPage: React.FC = () => {
                     </button>
                   )}
                 </nav>
-              )}
-              {pendingUpdates && (
-                <p
-                  className="mb-2 rounded bg-amber-50 px-2 py-1.5 text-xs text-amber-700 dark:bg-amber-950/50 dark:text-amber-100"
-                  role="status"
-                >
-                  Saved index updates are waiting; the Overview stays on its
-                  applied snapshot until Refresh.
-                </p>
               )}
               {(index.refused ||
                 index.skipped.length > 0 ||
@@ -1588,25 +1618,18 @@ export const WorkPage: React.FC = () => {
                               aria-expanded={!collapsed}
                               aria-controls={`${group.id}-tiles`}
                               onClick={() =>
-                                updateUi((current) => {
-                                  const collapsedStages = new Set(
-                                    current.collapsedStages,
-                                  );
-                                  const expandedStages = new Set(
-                                    current.expandedStages,
-                                  );
-                                  const target = summaryFirst
-                                    ? expandedStages
-                                    : collapsedStages;
-                                  if (target.has(group.key))
-                                    target.delete(group.key);
-                                  else target.add(group.key);
-                                  return {
-                                    ...current,
-                                    collapsedStages,
-                                    expandedStages,
-                                  };
-                                })
+                                updateUi((current) => ({
+                                  ...current,
+                                  stageOpen: withOpenChoice(
+                                    current.stageOpen,
+                                    group.key,
+                                    stageCollapsedBy(
+                                      current,
+                                      group.key,
+                                      summaryFirst,
+                                    ),
+                                  ),
+                                }))
                               }
                               className="shrink-0 rounded p-0.5 text-secondary hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-focus"
                             >
@@ -1693,7 +1716,16 @@ export const WorkPage: React.FC = () => {
                             ? "Recent Git evidence is limited"
                             : "Recent Git evidence is unavailable"}
                         </p>
-                        <details className="mt-1" key={historyKey}>
+                        <details
+                          className="mt-1"
+                          open={ui.openDetails.has(COVERAGE_DETAILS)}
+                          onToggle={(event) =>
+                            setDetailsOpen(
+                              COVERAGE_DETAILS,
+                              event.currentTarget.open,
+                            )
+                          }
+                        >
                           <summary className="w-fit cursor-pointer hover:underline">
                             Coverage details
                           </summary>

@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   classifyRoadmapSection,
   deriveRoadmapBoard,
+  isDoneRoadmapItem,
+  roadmapStageCounts,
   scanPlanningDocument,
   type PlanningDocument,
   type RoadmapBoardAvailable,
@@ -261,5 +263,37 @@ describe("deriveRoadmapBoard", () => {
       target: "c.md",
       subheading: "v0.23b: Second",
     });
+  });
+});
+
+describe("isDoneRoadmapItem and roadmapStageCounts", () => {
+  it("hides a bullet only when every linked document is done", () => {
+    const tree = {
+      "roadmap.md": doc(
+        "SKETCH",
+        "## A\n\n1. [Done](d.md) and [Live](l.md)\n\n2. [D1](d.md) and [D2](d2.md)\n",
+      ),
+      "d.md": doc("OLD"),
+      "d2.md": doc("OLD"),
+      "l.md": doc("SKETCH"),
+    };
+    const index = indexOf(tree, config);
+    const b = board(tree);
+    const [mixed, allDone] = b.sections[0]!.items;
+    expect(isDoneRoadmapItem(index, mixed!)).toBe(false);
+    expect(isDoneRoadmapItem(index, allDone!)).toBe(true);
+  });
+
+  it("counts only the documents passed in", () => {
+    const tree = {
+      "roadmap.md": doc("SKETCH", "## A\n"),
+      "live.md": doc("SKETCH"),
+      "done.md": doc("OLD"),
+    };
+    const index = indexOf(tree, config);
+    const live = index.documents.find((d) => d.path === "live.md")!;
+    expect(roadmapStageCounts(index, [live])).toEqual([
+      { stage: "SKETCH", role: "open", count: 1 },
+    ]);
   });
 });

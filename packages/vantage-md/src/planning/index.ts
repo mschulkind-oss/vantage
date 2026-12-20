@@ -143,6 +143,8 @@ export {
   deriveRoadmapBoard,
   deriveWorkBoard,
   filterWorkDocuments,
+  isDoneRoadmapItem,
+  roadmapStageCounts,
 } from "./work.js";
 export type {
   RoadmapBoard,

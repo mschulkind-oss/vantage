@@ -1509,9 +1509,15 @@ Overview offers two views via a **By roadmap** / **By stage** toggle, plus a
   question count, blocked item count, and an **Answer N questions →** link that
   opens **Questions** filtered to `section:"<heading>"`. Each numbered row links
   by display title to the document, shows its path, saved stage, blocker cues,
-  open-question link, and inline details disclosure. Live documents not linked
-  by the chosen roadmap sit collapsed below under **Not on roadmap** with exact
-  stage counts and a **Switch to By stage** button.
+  open-question link, and inline details disclosure. A bullet whose linked
+  documents are all done stays behind **Show done** until you press it; a
+  bullet with any live link stays in view. The section stage counts add up only
+  the rows in view, and a **N hidden** button in the section header shows the
+  done rows that are folded away. **Expand sections** and **Collapse sections**
+  in the toolbar open and close every section at once and leave the scope
+  lines alone. Live documents not linked by the chosen roadmap sit collapsed
+  below under **Not on roadmap** with exact stage counts and a **Switch to By
+  stage** button.
 - **By stage** (the default when no roadmap with linked sections is available):
   groups every indexed document by exact saved stage, with missing and unmapped
   stages visible and terminal/reference documents in a collapsed group. When
@@ -1521,10 +1527,14 @@ Overview offers two views via a **By roadmap** / **By stage** toggle, plus a
   its display title (trimmed frontmatter `title`, else first H1 as plain text,
   else filename) paired with the repository-relative path, and full saved facts
   and actions live in a keyboard-accessible disclosure that grows the tile in
-  place rather than floating over neighbors.
+  place rather than floating over neighbors. Hover a stage chip to read its
+  role: for example, *DECIDED — ready (decided, ready to build)*, or *no
+  configured role* when the stage has none in `.vantage.toml`.
 
-Overview holds external index changes until **Refresh saved index updates**.
-Its local filter searches title, path, stage and next step in both **By
+Overview applies external index changes as they arrive: there is no Refresh
+button and no waiting banner, and the counts line reads `N matching · M
+documents`. Your filter, view, roadmap choice, and which stages and sections
+you opened or closed stay as they are. Its local filter searches title, path, stage and next step in both **By
 roadmap** and **By stage**, separately from Questions' query language. **Open
 document to comment** and **Copy change request** hand proposed changes to an
 agent; they do not edit source. Recent stage transitions label document

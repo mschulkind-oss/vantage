@@ -381,7 +381,7 @@ describe("WorkPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps voluntary collapse through filters and pending snapshots, then resets on actual Refresh", async () => {
+  it("keeps voluntary collapse through filters and an automatic apply", async () => {
     seedIndex(
       {
         "docs/one.md": frontmatter("DESIGN"),
@@ -418,7 +418,7 @@ describe("WorkPage", () => {
       });
     });
     fireEvent.change(screen.getByRole("searchbox"), {
-      target: { value: "one.md" },
+      target: { value: "two.md" },
     });
     expect(
       screen.getByRole("region", { name: "open: DESIGN" }),
@@ -446,29 +446,26 @@ describe("WorkPage", () => {
       screen.getByRole("button", { name: "Expand DESIGN stage" }),
     );
     expect(
-      screen.getByRole("link", { name: "one.md — docs/one.md" }),
+      screen.getByRole("link", { name: "two.md — docs/two.md" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "two.md — docs/two.md" }),
+      screen.queryByRole("link", { name: "one.md — docs/one.md" }),
     ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Collapse DESIGN stage" }),
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Refresh saved index updates" }),
-    );
     expect(
-      screen.getByRole("button", { name: "Collapse DESIGN stage" }),
-    ).toHaveAttribute("aria-expanded", "true");
+      screen.getByRole("button", { name: "Expand DESIGN stage" }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(
-      screen.getByRole("link", { name: "two.md — docs/two.md" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("link", { name: "two.md — docs/two.md" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Terminal\/reference.*Hide/ }),
     ).toHaveAttribute("aria-expanded", "true");
     expect(
-      screen.queryByRole("button", { name: "Expand all active stages" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "Expand all active stages" }),
+    ).toBeInTheDocument();
   });
 
   it("resets card, terminal, and event expansion when switching repositories", async () => {
@@ -598,7 +595,7 @@ describe("WorkPage", () => {
     });
     expect(document.querySelectorAll("[data-work-document]")).toHaveLength(1);
     expect(screen.getByTestId("work-counts")).toHaveTextContent(
-      "1 matching · 2 in applied snapshot",
+      "1 matching · 2 documents",
     );
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "missing" },
@@ -608,7 +605,7 @@ describe("WorkPage", () => {
     expect(document.querySelectorAll("[data-work-document]")).toHaveLength(2);
   });
 
-  it("holds an external index update until Refresh applies it", async () => {
+  it("applies an external index update as it arrives", async () => {
     const first = seedIndex({ "docs/one.md": frontmatter("DESIGN") }, 1, {
       stages: { DESIGN: "open" },
     });
@@ -630,15 +627,6 @@ describe("WorkPage", () => {
         },
       });
     });
-    expect(
-      screen.getByRole("link", { name: "one.md — docs/one.md" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: "two.md — docs/two.md" }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: /Refresh saved index updates/ }),
-    );
     await waitFor(() =>
       expect(
         screen.getByRole("link", { name: "two.md — docs/two.md" }),
@@ -647,7 +635,67 @@ describe("WorkPage", () => {
     expect(
       screen.queryByRole("link", { name: "one.md — docs/one.md" }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Refresh saved index updates/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/in applied snapshot/)).not.toBeInTheDocument();
     expect(first.documents).toHaveLength(1);
+  });
+
+  it("keeps Coverage details open across an automatic apply", async () => {
+    const partial = {
+      status: "partial" as const,
+      commitsExamined: 1,
+      truncated: true,
+      reason: "The source-pair limit was reached.",
+      events: [],
+    };
+    loadWorkHistory.mockResolvedValueOnce(partial);
+    seedIndex({ "docs/one.md": frontmatter("DESIGN") }, 1, {
+      stages: { DESIGN: "open" },
+    });
+    renderWork();
+    const summary = await screen.findByText("Coverage details");
+    const details = summary.closest("details")!;
+    fireEvent.click(summary);
+    expect(details).toHaveAttribute("open");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    let resolveNext: (value: typeof partial) => void = () => {};
+    loadWorkHistory.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveNext = resolve;
+      }),
+    );
+    act(() => {
+      usePlanningStore.setState({
+        byRepo: {
+          "": {
+            status: "ready",
+            index: indexOf(
+              { "docs/two.md": frontmatter("DESIGN") },
+              { stages: { DESIGN: "open" } },
+            ),
+            version: 2,
+            rescanning: false,
+            hashes: {},
+          },
+        },
+      });
+    });
+    await waitFor(() => expect(loadWorkHistory).toHaveBeenCalledTimes(2));
+    expect(
+      screen.getByText("Loading bounded transition evidence…"),
+    ).toBeInTheDocument();
+    await act(async () => {
+      resolveNext(partial);
+    });
+    const reloaded = (await screen.findByText("Coverage details")).closest(
+      "details",
+    )!;
+    expect(reloaded).toHaveAttribute("open");
   });
 
   it("does not show a different repository when the route names a missing one", async () => {
@@ -786,7 +834,7 @@ describe("WorkPage", () => {
       fireEvent.click(summary);
       expect(details).toHaveAttribute("open");
       expect(screen.getByTestId("work-counts")).toHaveTextContent(
-        "1 matching · 1 in applied snapshot",
+        "1 matching · 1 documents",
       );
       expect(
         screen.getByRole("link", { name: "docs/gone.md" }),
@@ -844,7 +892,7 @@ describe("WorkPage", () => {
       screen.getAllByRole("link", { name: "docs/current.md" })[0],
     ).toHaveAttribute("href", "/docs/current.md");
     expect(screen.getByTestId("work-counts")).toHaveTextContent(
-      "1 matching · 1 in applied snapshot",
+      "1 matching · 1 documents",
     );
     expect(
       screen.queryByRole("link", { name: "View file history" }),
@@ -1136,7 +1184,7 @@ describe("WorkPage roadmap cleanup", () => {
     expect(screen.getAllByText("Beta").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("toggles Expand all and Collapse all in By roadmap and By stage views", async () => {
+  it("toggles section and stage expansion in By roadmap and By stage views", async () => {
     seedIndex(
       {
         "roadmap.md":
@@ -1166,18 +1214,18 @@ describe("WorkPage roadmap cleanup", () => {
     expect(screen.queryByText("Beta")).not.toBeInTheDocument();
     expect(screen.queryByText("0 linked documents")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Expand sections" }));
     expect(screen.getByText("Beta")).toBeInTheDocument();
     expect(screen.getByText("0 linked documents")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Collapse all" }),
+      screen.getByRole("button", { name: "Collapse sections" }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sections" }));
     expect(screen.queryByText("Alpha")).not.toBeInTheDocument();
     expect(screen.queryByText("Beta")).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Expand all" }),
+      screen.getByRole("button", { name: "Expand sections" }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "By stage" }));
@@ -1190,6 +1238,116 @@ describe("WorkPage roadmap cleanup", () => {
     expect(
       screen.getByRole("button", { name: "Collapse all" }),
     ).toBeInTheDocument();
+  });
+
+  it("keeps section expansion when an automatic apply shifts its heading lines", async () => {
+    const roadmap = (lead: string[]) =>
+      frontmatter("SKETCH") +
+      [
+        ...lead,
+        "## v0.23",
+        "",
+        "1. [Alpha](docs/a.md)",
+        "",
+        "## Parked, deferred, and opportunistic",
+        "",
+        "1. [Beta](docs/b.md)",
+      ].join("\n");
+    const docs = {
+      "docs/a.md": frontmatter("DECIDED") + "\n# Alpha\n",
+      "docs/b.md": frontmatter("SKETCH") + "\n# Beta\n",
+    };
+    seedIndex({ "roadmap.md": roadmap([""]), ...docs }, 1, cfg);
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    fireEvent.click(screen.getByRole("button", { name: /v0\.23/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Parked, deferred/ }));
+    expect(screen.queryByText("Alpha")).not.toBeInTheDocument();
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+
+    act(() => {
+      usePlanningStore.setState({
+        byRepo: {
+          "": {
+            status: "ready",
+            index: indexOf({ "roadmap.md": roadmap(["", ""]), ...docs }, cfg),
+            version: 2,
+            rescanning: false,
+            hashes: {},
+          },
+        },
+      });
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /v0\.23/ })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      ),
+    );
+    expect(screen.queryByText("Alpha")).not.toBeInTheDocument();
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+  });
+
+  it("keeps a row's Details open when an automatic apply inserts a subgroup above it", async () => {
+    const roadmap = (subgroups: string[]) =>
+      frontmatter("SKETCH") +
+      [
+        "## v0.23",
+        "",
+        ...subgroups,
+        "### v0.23a: Core",
+        "",
+        "1. [Alpha](docs/a.md) and [Beta](docs/b.md)",
+      ].join("\n");
+    const docs = {
+      "docs/a.md": frontmatter("DECIDED") + "\n# Alpha\n",
+      "docs/b.md": frontmatter("SKETCH") + "\n# Beta\n",
+    };
+    seedIndex({ "roadmap.md": roadmap([]), ...docs }, 1, cfg);
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    const row = document.querySelector('[data-roadmap-item="docs/a.md"]')!;
+    const details = row.querySelector("details")!;
+    fireEvent.click(within(details).getByText("Details"));
+    expect(details).toHaveAttribute("open");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    act(() => {
+      usePlanningStore.setState({
+        byRepo: {
+          "": {
+            status: "ready",
+            index: indexOf(
+              {
+                "roadmap.md": roadmap([
+                  "### v0.23b: Extra",
+                  "",
+                  "1. [Gamma](docs/c.md)",
+                  "",
+                ]),
+                ...docs,
+                "docs/c.md": frontmatter("SKETCH") + "\n# Gamma\n",
+              },
+              cfg,
+            ),
+            version: 2,
+            rescanning: false,
+            hashes: {},
+          },
+        },
+      });
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: "v0.23b: Extra" }),
+      ).toBeInTheDocument(),
+    );
+    const reloaded = document
+      .querySelector('[data-roadmap-item="docs/a.md"]')!
+      .querySelector("details")!;
+    expect(reloaded).toHaveAttribute("open");
   });
 
   it("color-codes stage roles with tooltips, omits zero blocked counts, and folds done items behind Show done", async () => {
@@ -1233,34 +1391,41 @@ describe("WorkPage roadmap cleanup", () => {
     expect(screen.queryByText("0 blocked")).not.toBeInTheDocument();
     expect(screen.queryByText("0 open questions")).not.toBeInTheDocument();
 
-    // Done-role item is hidden by default behind Show done (1) and +1 done.
+    // Done-role item is hidden by default behind Show done (1) and 1 hidden.
     expect(screen.queryByText("Done Doc")).not.toBeInTheDocument();
-    expect(screen.getByText("+1 done")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "1 hidden" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/GRADUATED 1/)).not.toBeInTheDocument();
 
     // Stage badges carry semantic tooltips explaining the role.
     const openRow = document.querySelector(
       '[data-roadmap-item="docs/open.md"]',
     );
     expect(
-      openRow?.querySelector('[title="DESIGN — needs decisions"]'),
+      openRow?.querySelector('[title="DESIGN — open (needs decisions)"]'),
     ).toBeInTheDocument();
     const readyRow = document.querySelector(
       '[data-roadmap-item="docs/ready.md"]',
     );
     expect(
-      readyRow?.querySelector('[title="DECIDED — ready to build"]'),
+      readyRow?.querySelector(
+        '[title="DECIDED — ready (decided, ready to build)"]',
+      ),
     ).toBeInTheDocument();
     const builtRow = document.querySelector(
       '[data-roadmap-item="docs/built.md"]',
     );
     expect(
-      builtRow?.querySelector('[title="BUILT — built, awaiting graduation"]'),
+      builtRow?.querySelector('[title="BUILT — built (awaiting graduation)"]'),
     ).toBeInTheDocument();
     const evergreenRow = document.querySelector(
       '[data-roadmap-item="docs/evergreen.md"]',
     );
     expect(
-      evergreenRow?.querySelector('[title="CURRENT — evergreen reference"]'),
+      evergreenRow?.querySelector(
+        '[title="CURRENT — evergreen (living reference, never retires)"]',
+      ),
     ).toBeInTheDocument();
 
     // Filtering reveals matching done items even while Show done is off.
@@ -1286,7 +1451,9 @@ describe("WorkPage roadmap cleanup", () => {
       '[data-roadmap-item="docs/done.md"]',
     );
     expect(
-      doneRow?.querySelector('[title="GRADUATED — done"]'),
+      doneRow?.querySelector(
+        '[title="GRADUATED — done (no longer a live proposal)"]',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -1338,7 +1505,9 @@ describe("WorkPage roadmap cleanup", () => {
     expect(screen.getByText("Pool leak")).toBeInTheDocument();
     expect(screen.getByText("Open task")).toBeInTheDocument();
     expect(screen.queryByText("Shipped task")).not.toBeInTheDocument();
-    expect(screen.getByText("+1 done")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "1 hidden" }),
+    ).toBeInTheDocument();
 
     // Multi-link doc bullet in Milestone 2 does not duplicate as an inline item.
     expect(
@@ -1359,5 +1528,167 @@ describe("WorkPage roadmap cleanup", () => {
     });
     expect(screen.getByText("Pool leak")).toBeInTheDocument();
     expect(screen.queryByText("Timeout pause")).not.toBeInTheDocument();
+  });
+
+  it("explains each stage chip by its configured role, with saved names as written", async () => {
+    seedIndex(
+      {
+        "roadmap.md":
+          frontmatter("Draft-2") +
+          [
+            "",
+            "## Milestone 1",
+            "",
+            "1. [Mixed](docs/mixed.md)",
+            "2. [Shipped](docs/shipped.md)",
+            "3. [Wip](docs/wip.md)",
+          ].join("\n"),
+        "docs/mixed.md": frontmatter("Draft-2") + "\n# Mixed\n",
+        "docs/shipped.md": frontmatter("shipped") + "\n# Shipped\n",
+        "docs/wip.md": frontmatter("wip") + "\n# Wip\n",
+      },
+      1,
+      {
+        stages: { "Draft-2": "open", shipped: "done" },
+        roadmaps: ["roadmap.md"],
+      },
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    expect(
+      document.querySelector('[title="Draft-2 — open (needs decisions)"]'),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('[title="wip — no configured role"]'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show done (1)" }));
+    expect(
+      document.querySelector(
+        '[title="shipped — done (no longer a live proposal)"]',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a bullet with one live link visible behind Show done off", async () => {
+    seedIndex(
+      {
+        "roadmap.md":
+          frontmatter("SKETCH") +
+          "\n## Milestone\n\n1. [Done](docs/done.md) and [Live](docs/live.md)\n2. [Only](docs/done2.md)\n",
+        "docs/done.md": frontmatter("GRADUATED") + "\n# Done\n",
+        "docs/live.md": frontmatter("DESIGN") + "\n# Live\n",
+        "docs/done2.md": frontmatter("GRADUATED") + "\n# Only\n",
+      },
+      1,
+      {
+        stages: { SKETCH: "open", DESIGN: "open", GRADUATED: "done" },
+        roadmaps: ["roadmap.md"],
+      },
+    );
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    expect(screen.getAllByText("Live").length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("button", { name: "1 hidden" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("WorkPage explicit choices survive automatic applies", () => {
+  const big = (count: number) =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        `docs/${String(i).padStart(3, "0")}.md`,
+        frontmatter("DESIGN"),
+      ]),
+    );
+  const applyTree = (
+    tree: Record<string, string>,
+    version: number,
+    config: Partial<PlanningConfig>,
+  ) =>
+    act(() => {
+      usePlanningStore.setState({
+        byRepo: {
+          "": {
+            status: "ready",
+            index: indexOf(tree, config),
+            version,
+            rescanning: false,
+            hashes: {},
+          },
+        },
+      });
+    });
+  const cardDetails = (path: string): HTMLDetailsElement =>
+    document.querySelector(
+      `[data-work-document="${path}"] details`,
+    ) as HTMLDetailsElement;
+
+  it("keeps an open card's Full details open when its document moves stages", async () => {
+    const cfg = { stages: { DESIGN: "open", DECIDED: "ready" } } as const;
+    seedIndex({ "docs/a.md": frontmatter("DESIGN") + "\n# Alpha\n" }, 1, cfg);
+    renderWork();
+    await screen.findByRole("heading", { name: "Work overview" });
+    fireEvent.click(detailsSummary("docs/a.md"));
+    await waitFor(() => expect(cardDetails("docs/a.md").open).toBe(true));
+
+    applyTree({ "docs/a.md": frontmatter("DECIDED") + "\n# Alpha\n" }, 2, cfg);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-work-document="docs/a.md"]')?.textContent,
+      ).toContain("DECIDED"),
+    );
+    expect(cardDetails("docs/a.md").open).toBe(true);
+  });
+
+  it("keeps an explicit stage choice across the summary-first threshold and back", async () => {
+    const cfg = { stages: { DESIGN: "open", OLD: "done" } } as const;
+    seedIndex(big(SUMMARY_FIRST_THRESHOLD + 1), 1, cfg);
+    renderWork();
+    await screen.findByRole("heading", { name: "Work overview" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Expand DESIGN stage" }),
+    );
+    expect(document.querySelectorAll("[data-work-document]")).toHaveLength(41);
+
+    applyTree(big(SUMMARY_FIRST_THRESHOLD - 1), 2, cfg);
+    await screen.findByRole("button", { name: "Collapse DESIGN stage" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Collapse DESIGN stage" }),
+    );
+    expect(document.querySelectorAll("[data-work-document]")).toHaveLength(0);
+
+    applyTree(big(SUMMARY_FIRST_THRESHOLD + 1), 3, cfg);
+    await screen.findByRole("button", { name: "Expand DESIGN stage" });
+    expect(document.querySelectorAll("[data-work-document]")).toHaveLength(0);
+  });
+
+  it("keeps the latest explicit section choice when its default flips open and closed", async () => {
+    const cfg = { stages: { DESIGN: "open", SHIPPED: "done" } } as const;
+    const tree = (alpha: string) => ({
+      "roadmap.md":
+        frontmatter("DESIGN") + "## v0.23\n\n1. [Alpha](docs/a.md)\n",
+      "docs/a.md": frontmatter(alpha) + "\n# Alpha\n",
+    });
+    seedIndex(tree("SHIPPED"), 1, cfg);
+    renderWork();
+    await screen.findByTestId("roadmap-view");
+    const section = () => screen.getByRole("button", { name: /v0\.23/ });
+    expect(section()).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(section());
+    expect(section()).toHaveAttribute("aria-expanded", "true");
+
+    applyTree(tree("DESIGN"), 2, cfg);
+    await waitFor(() =>
+      expect(section()).toHaveAttribute("aria-expanded", "true"),
+    );
+    fireEvent.click(section());
+    expect(section()).toHaveAttribute("aria-expanded", "false");
+
+    applyTree(tree("SHIPPED"), 3, cfg);
+    await waitFor(() =>
+      expect(section()).toHaveAttribute("aria-expanded", "false"),
+    );
   });
 });

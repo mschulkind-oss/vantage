@@ -253,7 +253,32 @@ const ROLE_ORDER: readonly (StageRole | null)[] = [
   null,
 ];
 
-/** Exact counts by saved stage, ordered by role, then config order. */
+/**
+ * Exact counts by saved stage, ordered by role, then config order. Exported
+ * as `roadmapStageCounts` for consumers that count a chosen set of documents
+ * (e.g. only the visible rows of a roadmap section).
+ */
+export function roadmapStageCounts(
+  index: PlanningIndex,
+  documents: readonly PlanningDocument[],
+): RoadmapStageCount[] {
+  return stageCountsOf(index, documents);
+}
+
+/**
+ * A roadmap item is done, and hidden behind Show done, only when every linked
+ * document (primary and `secondaryLinks`) has the `done` role.
+ */
+export function isDoneRoadmapItem(
+  index: PlanningIndex,
+  item: RoadmapItem,
+): boolean {
+  return (
+    !isLive(index, item.document) &&
+    (item.secondaryLinks ?? []).every((link) => !isLive(index, link.document))
+  );
+}
+
 function stageCountsOf(
   index: PlanningIndex,
   documents: readonly PlanningDocument[],
