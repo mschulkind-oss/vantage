@@ -224,8 +224,11 @@ export interface PlanningLedgerEntry {
   line: number;
 }
 
-/** Collapse whitespace, then cap at the stored bound. */
-function boundedText(text: string): string {
+/**
+ * Collapse whitespace, then cap at the stored bound: the clipping every stored
+ * ledger value and hover excerpt shares.
+ */
+export function boundedText(text: string): string {
   const chars = [...text.replace(/\s+/gu, " ").trim()];
   return chars.length > LEDGER_VALUE_CHARS
     ? `${chars.slice(0, LEDGER_VALUE_CHARS - 1).join("")}…`

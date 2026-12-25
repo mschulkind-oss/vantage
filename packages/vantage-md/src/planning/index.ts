@@ -37,6 +37,8 @@ export { resolveRepoLink } from "./links.js";
 export { idsOf, scanPlanningDocument } from "./scan.js";
 export type { PlanningLedgerEntry } from "./evidence.js";
 export { LEANING_MARKER, QUESTION_SHAPE } from "./leaning.js";
+export { resolveOqPreview } from "./preview.js";
+export type { OqPreview } from "./preview.js";
 export type {
   CardBlock,
   DependsOn,
