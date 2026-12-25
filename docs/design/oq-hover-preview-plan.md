@@ -2,8 +2,8 @@
 title: "OQ hover preview cards — implementation plan"
 date: 2026-12-24
 status: accepted
-stage: DECIDED
-next: "Build s1: ledger entries in the planning scan"
+stage: BUILT
+next: "Retire when oq-hover-preview.md graduates"
 planning-actions: none
 depends-on: [oq-hover-preview.md]
 tags: [frontend, planning, vantage-md, plan]

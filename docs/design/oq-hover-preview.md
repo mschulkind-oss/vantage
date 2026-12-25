@@ -2,17 +2,17 @@
 title: "Hover preview cards for linked Open Questions and Decision Ledger records"
 date: 2026-12-24
 status: accepted
-stage: DECIDED
-next: "Build the companion plan, starting with s1"
+stage: BUILT
+next: "Graduate into docs/reference/"
 tags: [frontend, planning, ux, vantage-md]
 summary: "Shows an interactive hover/focus preview card over linked Open Question references (live questions and compacted Decision Ledger / Decision Log rows) across both Questions view and Document viewer using data already in the planning index."
 ---
 
 # Hover preview cards for linked Open Questions and Decision Ledger records
 
-**Status:** 2026-12-24. Settled ([OQ-HP1](#OQ-HP1)–[OQ-HP3](#OQ-HP3) ruled; ready
-for implementation). Implementation plan:
-[`oq-hover-preview-plan.md`](./oq-hover-preview-plan.md).
+**Status:** 2026-12-24. Built (`BUILT`; [OQ-HP1](#OQ-HP1)–[OQ-HP3](#OQ-HP3)
+settled; s1 in `7b0c017c`, s2 in `07c1e5d0`, s3 in `5c2b6e7c`). Implementation
+plan: [`oq-hover-preview-plan.md`](./oq-hover-preview-plan.md).
 
 > **In short.** Hovering or focusing any rendered Markdown link to an Open
 > Question (`OQ-…`) in Vantage — in either the Questions view or the Document

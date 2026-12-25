@@ -6,6 +6,4 @@ The order is the one thing this file holds that no other document can. Each entr
 
 ---
 
-## Up next
-
-1. [Hover preview cards for linked Open Questions and Decision Ledger records](docs/design/oq-hover-preview.md) — show an instant hover/focus preview box over linked `OQ-…` references (live questions and Decision Ledger rows) so readers can inspect what is referenced without clicking away.
+No planned work is currently queued.
