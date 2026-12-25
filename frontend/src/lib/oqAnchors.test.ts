@@ -124,6 +124,18 @@ describe("compacted question anchors", () => {
   );
 });
 
+describe("compacted question anchors under Decision Log", () => {
+  it.each(["## Decision Log", "## 4. Decision Ledger"])(
+    "anchors the rows of a table under %j",
+    async (heading) => {
+      const dom = renderedDOM(
+        await render(ledger().replace("## Decision Ledger", heading)),
+      );
+      expect(dom.querySelector("#OQ-D1")?.tagName).toBe("TR");
+    },
+  );
+});
+
 describe("open question anchors", () => {
   it("promotes the directive's id to a real id on the target", async () => {
     const html = await render(

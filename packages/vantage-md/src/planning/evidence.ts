@@ -121,7 +121,12 @@ export function blockTextHash(text: string): string {
   return fnv1a(text.replace(/\s+/gu, " ").trim().toLowerCase());
 }
 
-const LEDGER_HEADING = /^decision ledger\s*$/i;
+/**
+ * A Decision Ledger or Decision Log heading, with the optional section number
+ * `core/slugs.ts` accepts (`4`, `4.`, `4)`, `4.2`, `4a`).
+ */
+const LEDGER_HEADING =
+  /^(?:[0-9]+(?:\.[0-9]+)*[A-Za-z]?[.)\s]\s*)?decision (?:ledger|log)\s*$/i;
 
 /**
  * Visible node text: raw tags and image alt text contribute nothing; block
@@ -176,12 +181,15 @@ export function ledgerIds(root: Root, textOf: (n: Nodes) => string): string[] {
   return [...new Set(decisionLedgerRows(root, textOf).map(({ id }) => id))];
 }
 
-/** The same ledger evidence, with row nodes for rendering durable ID anchors. */
+/**
+ * The same ledger evidence, with row nodes for rendering durable ID anchors.
+ * `header` is the table's first row, which names each column.
+ */
 export function decisionLedgerRows(
   root: Root,
   textOf: (n: Nodes) => string,
-): { id: string; row: TableRow }[] {
-  const rows: { id: string; row: TableRow }[] = [];
+): { id: string; row: TableRow; header: TableRow }[] {
+  const rows: { id: string; row: TableRow; header: TableRow }[] = [];
   let depth: number | undefined;
   for (const node of root.children as RootContent[]) {
     if (node.type === "heading") {
@@ -192,13 +200,74 @@ export function decisionLedgerRows(
       continue;
     }
     if (depth === undefined || node.type !== "table") continue;
+    const header = node.children[0];
+    if (header === undefined) continue;
     for (const row of node.children.slice(1)) {
       const cell = row.children[0];
       const id = cell === undefined ? "" : textOf(cell).trim();
-      if (VANTAGE_OQ_ID.test(id)) rows.push({ id, row });
+      if (VANTAGE_OQ_ID.test(id)) rows.push({ id, row, header });
     }
   }
   return rows;
+}
+
+/** A value's storage bound, counted in characters, the `…` included. */
+const LEDGER_VALUE_CHARS = 600;
+/** A row's stored fields: the first this many non-empty columns. */
+const LEDGER_FIELDS = 6;
+
+/** One ledger row's stored fields: a column header and the row's value. */
+export interface PlanningLedgerEntry {
+  id: string;
+  fields: { label: string; value: string }[];
+  /** File line of the row. */
+  line: number;
+}
+
+/** Collapse whitespace, then cap at the stored bound. */
+function boundedText(text: string): string {
+  const chars = [...text.replace(/\s+/gu, " ").trim()];
+  return chars.length > LEDGER_VALUE_CHARS
+    ? `${chars.slice(0, LEDGER_VALUE_CHARS - 1).join("")}…`
+    : chars.join("");
+}
+
+/**
+ * One entry per ID in a Decision Ledger or Decision Log table, from the first
+ * row that carries the ID (later rows of the same ID are ignored). Fields pair
+ * each column after the ID with its header (a blank header reads `Detail`),
+ * skipping empty cells, and keep the first six. An ID with no filled column has
+ * no entry: it stays in `ledgerIds` only.
+ */
+export function ledgerEntries(
+  root: Root,
+  lineOffset: number,
+  textOf: (n: Nodes) => string,
+): PlanningLedgerEntry[] {
+  const seen = new Set<string>();
+  const entries: PlanningLedgerEntry[] = [];
+  for (const { id, row, header } of decisionLedgerRows(root, textOf)) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const line = row.position?.start.line;
+    if (line === undefined) continue;
+    const fields: { label: string; value: string }[] = [];
+    for (
+      let i = 1;
+      i < row.children.length && fields.length < LEDGER_FIELDS;
+      i++
+    ) {
+      const cell = row.children[i];
+      const value = cell === undefined ? "" : boundedText(textOf(cell));
+      if (value === "") continue;
+      const label = header.children[i];
+      const name = label === undefined ? "" : boundedText(textOf(label));
+      fields.push({ label: name === "" ? "Detail" : name, value });
+    }
+    if (fields.length > 0)
+      entries.push({ id, fields, line: line + lineOffset });
+  }
+  return entries;
 }
 
 /**

@@ -140,7 +140,7 @@ A question stops counting when its directive is removed, and that is normally
 when it is **compacted**: once a question is ruled, the design-document
 convention Vantage's own documents follow deletes the question and keeps one
 row for it, id included, in the document's **Decision Ledger**, a table of
-its rulings. Under a heading named **Decision Ledger**, valid exact IDs in
+its rulings. Under a heading named **Decision Ledger** or **Decision Log**, valid exact IDs in
 that table's first column keep their `#OQ-…` row anchors without declaring new
 questions or offering answer controls. Existing question links can survive
 compaction; older viewers without row-anchor support still need ledger-heading

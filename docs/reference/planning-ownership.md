@@ -99,8 +99,10 @@ less a trailing CR, joined by `\n`. The server computes it in `review.BuildUnit`
 the scanner computes the same in `packages/vantage-md/src/planning/evidence.ts`,
 and one literal in `observation_test.go` and `planningScanEvidence.test.ts` pins
 both. The scan also emits per document `ledgerIds` (ids in the first column of
-tables under a "Decision Ledger" heading) and `blockLines` (anchor hash → file
-line of the block, `0` where several blocks share the hash).
+tables under a "Decision Ledger" or "Decision Log" heading), `ledgerEntries`
+(each such row's filled columns, for the hover preview; absent when there are
+none) and `blockLines` (anchor hash → file line of the block, `0` where several
+blocks share the hash).
 
 ## 4. Ownership
 

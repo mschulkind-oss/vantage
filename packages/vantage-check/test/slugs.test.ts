@@ -106,6 +106,21 @@ describe("documentAnchors", () => {
     }
   });
 
+  it("anchors ledger rows under a Decision Log heading too", async () => {
+    const source = [
+      "## Decision Log",
+      "",
+      "| ID | Decision |",
+      "| --- | --- |",
+      "| OQ-D1 | Keep it |",
+      "",
+    ].join("\n");
+    const anchors = documentAnchors(parseMarkdown(source));
+    const { html } = await renderMarkdown(source);
+    expect(anchors.has("OQ-D1")).toBe(true);
+    expect(html).toContain('id="OQ-D1"');
+  });
+
   it("includes ids written by hand in raw HTML", () => {
     const anchors = documentAnchors(
       parseMarkdown(

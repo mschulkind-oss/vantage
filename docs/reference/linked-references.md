@@ -227,10 +227,16 @@ question anchor, which is never renamed, is found on the first try.
 ### Ledger row anchors
 
 A settled question keeps its exact ID as a row anchor when its ruling is in a
-table's first column under a heading named **Decision Ledger**, ending at the
-next heading of the same or a higher level. Heading matching ignores case.
+table's first column under a heading named **Decision Ledger** or
+**Decision Log**, ending at the next heading of the same or a higher level.
+Heading matching ignores case and allows an optional section number before the
+name (`4.`, `4)`, `4.2`, `4a`), the same grammar the checker reads for numbered
+headings. A Decision Log's rows anchor exactly as a Decision Ledger's do.
 This is the same evidence the planning scanner uses to recognize a compacted
-question; an unrelated ID table is not enough. Such tables can still be
+question, and the scanner also keeps each such row's filled columns for the
+planning hover preview (`ledgerEntries` in
+[planning-index.md](./planning-index.md#32-what-a-document-contributes)). An
+unrelated ID table is not enough. Such tables can still be
 reference definition sites, but their links target the table's heading.
 
 The shared remark pass carries each valid first-column ID onto the table row
@@ -543,20 +549,20 @@ Ledger anchors were reverified on 2026-11-16; the unchanged settings retain the
 prior verification at `fced33d`. The prose above explains what each is for; this
 table is the only place most exact values are stated.
 
-| Value                                          | Setting                                                                 | Defined in                                                                                                   |
-| :--------------------------------------------- | :---------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
-| Question id grammar                            | `^OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+$`                                    | `VANTAGE_OQ_ID` in `packages/vantage-md/src/vantageDirectives.ts`                                            |
-| The id's data attribute                        | `data-vantage-oq-id` (hast `dataVantageOqId`)                           | `OQ_ID_PROPERTY` in `rehypeVantageDirectives.ts` and `rehypeVantageAnchors.ts`; admitted in `sanitizeSchema` |
-| The sanitizer's prefix for a hand-written `id` | `user-content-`                                                         | `rehype-sanitize`'s default schema                                                                           |
-| Blocks a question anchor can land on           | `p`, `h1`–`h6`, `li`, `blockquote`, `pre`, `table`                      | `VANTAGE_ANCHOR_TARGETS` in `vantageDirectives.ts`                                                           |
-| Id search in prose (`ref/unlinked-oq`)         | `OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+`, unanchored                          | `OQ_REFERENCE` in `rules/references.ts`                                                                      |
-| Section reference                              | `§[0-9]+(?:\.[0-9]+)*`                                                  | `SECTION_REFERENCE` in `rules/references.ts`                                                                 |
-| A heading's number                             | `^([0-9]+(?:\.[0-9]+)*)[.)\s]` over the trimmed heading text            | `indexDocument` in `core/slugs.ts`                                                                           |
-| Path-shaped token                              | `^[\w./-]+\.[A-Za-z0-9]{1,6}$`                                          | `PATH_SHAPED` in `rules/references.ts`                                                                       |
-| Decision Ledger header                         | first header cell `ID`, any letter case                                 | `ledgerIdCells` in `rules/references.ts`                                                                     |
-| Automatic row-anchor scope                     | heading `Decision Ledger`, any letter case; valid exact first-column ID | `decisionLedgerRows` in `packages/vantage-md/src/planning/evidence.ts`                                       |
-| Ledger carrier marker                          | `data-vantage-ledger="true"`, removed after promotion                   | `remarkDecisionLedgerAnchors.ts`, `rehypeVantageAnchors.ts`, `sanitizeSchema`                                |
-| Default severity of the five rules             | `error`                                                                 | `RULES` in `packages/vantage-check/src/rules/registry.ts`                                                    |
+| Value                                          | Setting                                                                                                            | Defined in                                                                                                   |
+| :--------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
+| Question id grammar                            | `^OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+$`                                                                               | `VANTAGE_OQ_ID` in `packages/vantage-md/src/vantageDirectives.ts`                                            |
+| The id's data attribute                        | `data-vantage-oq-id` (hast `dataVantageOqId`)                                                                      | `OQ_ID_PROPERTY` in `rehypeVantageDirectives.ts` and `rehypeVantageAnchors.ts`; admitted in `sanitizeSchema` |
+| The sanitizer's prefix for a hand-written `id` | `user-content-`                                                                                                    | `rehype-sanitize`'s default schema                                                                           |
+| Blocks a question anchor can land on           | `p`, `h1`–`h6`, `li`, `blockquote`, `pre`, `table`                                                                 | `VANTAGE_ANCHOR_TARGETS` in `vantageDirectives.ts`                                                           |
+| Id search in prose (`ref/unlinked-oq`)         | `OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+`, unanchored                                                                     | `OQ_REFERENCE` in `rules/references.ts`                                                                      |
+| Section reference                              | `§[0-9]+(?:\.[0-9]+)*`                                                                                             | `SECTION_REFERENCE` in `rules/references.ts`                                                                 |
+| A heading's number                             | `^([0-9]+(?:\.[0-9]+)*)[.)\s]` over the trimmed heading text                                                       | `indexDocument` in `core/slugs.ts`                                                                           |
+| Path-shaped token                              | `^[\w./-]+\.[A-Za-z0-9]{1,6}$`                                                                                     | `PATH_SHAPED` in `rules/references.ts`                                                                       |
+| Decision Ledger header                         | first header cell `ID`, any letter case                                                                            | `ledgerIdCells` in `rules/references.ts`                                                                     |
+| Automatic row-anchor scope                     | heading `Decision Ledger` or `Decision Log`, any letter case, optional section number; valid exact first-column ID | `decisionLedgerRows` in `packages/vantage-md/src/planning/evidence.ts`                                       |
+| Ledger carrier marker                          | `data-vantage-ledger="true"`, removed after promotion                                                              | `remarkDecisionLedgerAnchors.ts`, `rehypeVantageAnchors.ts`, `sanitizeSchema`                                |
+| Default severity of the five rules             | `error`                                                                                                            | `RULES` in `packages/vantage-check/src/rules/registry.ts`                                                    |
 
 ---
 

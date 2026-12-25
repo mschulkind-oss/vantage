@@ -115,3 +115,106 @@ describe("anchor block hash", () => {
     }
   });
 });
+
+describe("ledger entries", () => {
+  const table = (heading: string, header: string, ...rows: string[]) =>
+    [
+      "---",
+      "status: accepted",
+      "---",
+      "",
+      heading,
+      "",
+      header,
+      header.replace(/[^|]+/g, " --- "),
+      ...rows,
+      "",
+    ].join("\n");
+
+  it("pairs each column after the ID with its header, at the row's file line", () => {
+    const doc = planning(
+      table(
+        "## Decision Ledger",
+        "| ID | Decision |  | Date |",
+        "| OQ-C1 | **A** — keep [it](x.md) | why | 2026-12-24 |",
+        "| `OQ-C2` | Ruled |  |  |",
+      ),
+    );
+    expect(doc.ledgerEntries).toEqual([
+      {
+        id: "OQ-C1",
+        fields: [
+          { label: "Decision", value: "A — keep it" },
+          { label: "Detail", value: "why" },
+          { label: "Date", value: "2026-12-24" },
+        ],
+        line: 9,
+      },
+      {
+        id: "OQ-C2",
+        fields: [{ label: "Decision", value: "Ruled" }],
+        line: 10,
+      },
+    ]);
+  });
+
+  it.each([
+    "## Decision Log",
+    "## decision ledger",
+    "## 4. Decision Log",
+    "### 4.2 Decision Ledger",
+  ])("reads the table under %j", (heading) => {
+    const doc = planning(
+      table(heading, "| ID | Decision |", "| OQ-C1 | Yes |"),
+    );
+    expect(doc.ledgerIds).toEqual(["OQ-C1"]);
+    expect(doc.ledgerEntries?.map((e) => e.id)).toEqual(["OQ-C1"]);
+  });
+
+  it.each(["## Decision Logs", "## The Decision Log", "## Decisions"])(
+    "reads nothing under %j",
+    (heading) => {
+      const doc = planning(
+        table(heading, "| ID | Decision |", "| OQ-C1 | Yes |"),
+      );
+      expect(doc.ledgerIds).toEqual([]);
+      expect(doc).not.toHaveProperty("ledgerEntries");
+    },
+  );
+
+  it("keeps an ID with no filled column in ledgerIds and out of the entries", () => {
+    const doc = planning(
+      table("## Decision Ledger", "| ID | Decision |", "| OQ-C1 |  |"),
+    );
+    expect(doc.ledgerIds).toEqual(["OQ-C1"]);
+    expect(doc).not.toHaveProperty("ledgerEntries");
+  });
+
+  it("keeps the first row of a repeated ID", () => {
+    const doc = planning(
+      table(
+        "## Decision Ledger",
+        "| ID | Decision |",
+        "| OQ-C1 | First |",
+        "| OQ-C1 | Second |",
+      ),
+    );
+    expect(doc.ledgerEntries).toEqual([
+      { id: "OQ-C1", fields: [{ label: "Decision", value: "First" }], line: 9 },
+    ]);
+  });
+
+  it("stores at most 600 characters of a cell and 6 fields of a row", () => {
+    const doc = planning(
+      table(
+        "## Decision Ledger",
+        "| ID | A | B | C | D | E | F | G |",
+        `| OQ-C1 | ${"x".repeat(600)} | ${"y".repeat(601)} | c | d | e | f | g |`,
+      ),
+    );
+    const fields = doc.ledgerEntries?.[0]?.fields ?? [];
+    expect(fields.map((f) => f.label)).toEqual(["A", "B", "C", "D", "E", "F"]);
+    expect(fields[0]?.value).toBe("x".repeat(600));
+    expect(fields[1]?.value).toBe(`${"y".repeat(599)}…`);
+  });
+});

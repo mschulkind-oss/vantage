@@ -62,7 +62,9 @@ import { isDocStatus, type DocStatus } from "../vantageFrontmatter.js";
 import { cutCardBlocks, outlineOf } from "./cardSource.js";
 import {
   blockLines,
+  ledgerEntries,
   ledgerIds,
+  type PlanningLedgerEntry,
   textContentOf,
   unitFingerprint,
 } from "./evidence.js";
@@ -326,6 +328,12 @@ export interface PlanningDocument {
    * not evidence that nothing was compacted.
    */
   ledgerIds: string[];
+  /**
+   * Optional. The fields of each Decision Ledger or Decision Log row, for the
+   * hover preview (`resolveOqPreview`). Absent, not empty, when the document
+   * has no such row with a filled column.
+   */
+  ledgerEntries?: PlanningLedgerEntry[];
   /**
    * Each anchorable block's comment-anchor hash (`block_text_hash`) against the
    * file line the block starts on, or 0 where several blocks share the hash.
@@ -1818,10 +1826,21 @@ export function scanPlanningDocument(
       directiveIds: [...first.keys()],
       ...claimCounts(claims),
       ledgerIds: ledgerIds(root, textOf),
+      ...ledgerEntriesOf(root, parsed.bodyLineOffset, textOf),
       blockLines: blockLines(root, parsed.bodyLineOffset, textOf),
     },
     cards,
   };
+}
+
+/** The `ledgerEntries` field: present only when there is an entry. */
+function ledgerEntriesOf(
+  root: Root,
+  lineOffset: number,
+  textOf: (n: Nodes) => string,
+): { ledgerEntries?: PlanningLedgerEntry[] } {
+  const entries = ledgerEntries(root, lineOffset, textOf);
+  return entries.length > 0 ? { ledgerEntries: entries } : {};
 }
 
 /** The `directiveClaims` field: ids with more than one claim, or nothing. */
