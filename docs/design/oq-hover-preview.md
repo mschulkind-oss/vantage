@@ -3,7 +3,7 @@ title: "Hover preview cards for linked Open Questions and Decision Ledger record
 date: 2026-12-24
 status: accepted
 stage: DECIDED
-next: "Build OQ hover preview cards from settled design"
+next: "Build the companion plan, starting with s1"
 tags: [frontend, planning, ux, vantage-md]
 summary: "Shows an interactive hover/focus preview card over linked Open Question references (live questions and compacted Decision Ledger / Decision Log rows) across both Questions view and Document viewer using data already in the planning index."
 ---
@@ -11,7 +11,7 @@ summary: "Shows an interactive hover/focus preview card over linked Open Questio
 # Hover preview cards for linked Open Questions and Decision Ledger records
 
 **Status:** 2026-12-24. Settled ([OQ-HP1](#OQ-HP1)–[OQ-HP3](#OQ-HP3) ruled; ready
-for implementation). Companion seed:
+for implementation). Implementation plan:
 [`oq-hover-preview-plan.md`](./oq-hover-preview-plan.md).
 
 > **In short.** Hovering or focusing any rendered Markdown link to an Open
@@ -47,7 +47,7 @@ and one global event listener layer in the app shell.
 anchors and Decision Ledger compaction),
 [`planning-index.md`](../reference/planning-index.md) (how the scan worker,
 IndexedDB cache, and link badges work), and
-[`oq-hover-preview-plan.md`](./oq-hover-preview-plan.md) (companion seed).
+[`oq-hover-preview-plan.md`](./oq-hover-preview-plan.md) (the implementation plan).
 
 ---
 
@@ -176,7 +176,7 @@ Add a pure function `resolveOqPreview(index, targetPath, fragment, linkText)` in
 - **Body (scrollable when tall, selectable text):**
   - For **`ledger-entry`**: each `{ label, value }` field rendered cleanly as a
     compact labeled block (e.g. **Decision**, **Date**, **Governing section**),
-    using semantic color tokens (`bg-surface`, `border-border`, `text-fg`,
+    using semantic color tokens (`bg-surface`, `border-default`, `text-body`,
     `text-muted`) across all color themes and dark mode.
   - For **`live-question`**: bold question headline, optional **Leaning** callout
     stripe, and clamped/scrollable prose excerpt.
@@ -199,7 +199,10 @@ Add a pure function `resolveOqPreview(index, targetPath, fragment, linkText)` in
   navigating away.
 - Both live questions (open, blocked, answered) and compacted Decision Ledger /
   Decision Log rows show their actual content (title/leaning/excerpt or ruling
-  columns), including in static exports and offline sessions.
+  columns), and keep doing so when the server is out of reach after the index
+  has loaded. A static export shows no cards, as it shows no link badges: it has
+  no planning index
+  ([`planning-index.md` §15](../reference/planning-index.md#15-failure-modes)).
 - Moving the pointer onto the card keeps it open (150 ms grace), allows
   scrolling and text selection without dismissing the card, and offers a quiet
   "Open in new tab" action.
