@@ -250,3 +250,13 @@ describe("fitsToTheRight", () => {
     expect(fitsToTheRight(DESKTOP_W - 236, 220, DESKTOP_W)).toBe(true);
   });
 });
+
+describe("anchoredMenuPosition's margin", () => {
+  it("fills a phone to the margin it is given", () => {
+    const anchor = { left: 200, right: 260, top: 100, bottom: 120 };
+    const at = anchoredMenuPosition(anchor, 440, 200, 375, 800, "start", 8);
+    // 375 - 2 × 8 = 359 wide, so 8 is the only left edge that fits.
+    expect(at.left).toBe(8);
+    expect(at.maxHeight).toBe(800 - 120 - 4 - 8);
+  });
+});

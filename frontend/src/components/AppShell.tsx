@@ -50,6 +50,7 @@ import {
 import { AppLink } from "./AppLink";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { TooltipLayer } from "./TooltipLayer";
+import { OqPreviewLayer } from "./OqPreviewLayer";
 import { DegradedBanner } from "./DegradedBanner";
 import { UnsavedComments } from "./UnsavedComments";
 import { FilePicker } from "./FilePicker";
@@ -497,6 +498,8 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
           other control that carries `data-tip` are found by it rather than
           wrapped in one (`TooltipLayer`). */}
       <TooltipLayer />
+      {/* The Open Question hover card, for links to `OQ-…` (`OqPreviewLayer`). */}
+      <OqPreviewLayer />
       <ConnectionBanner />
       <UnsavedComments />
       <div className="flex flex-1 overflow-hidden">

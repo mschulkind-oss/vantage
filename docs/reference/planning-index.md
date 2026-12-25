@@ -870,6 +870,29 @@ questions_; a stage outside the declared ones says so in words.
 > `resolveRepoLink(currentPath, href)` on each link as `data-vantage-link-target`,
 > and the badge pass reads that.
 
+### 5.4 The hover card on an Open Question link
+
+A link to an `OQ-…` reference also opens a card. It is drawn by one layer,
+`OqPreviewLayer`, for every rendered Markdown link in the document viewer and
+on question cards, same-document links included. Its scope and card contents
+are [`oq-hover-preview.md` §2](../design/oq-hover-preview.md#2-hover-card-layer-and-interaction).
+
+- **Content comes from the index alone.** `resolveOqPreview` reads the planning
+  index the page already holds, so hovering makes no request. A link whose ID
+  the index does not hold, or a target that is not an indexed document, gets no
+  card. Without an index there are no cards.
+- **Timings.** A pointer opens the card after a 300 ms dwell. Keyboard focus
+  opens it at once. Leaving the link and the card closes it after 150 ms, so
+  the pointer can cross onto the card to scroll or select text.
+- **Dismissals.** Escape, a press outside the card (including a press on the
+  link itself), a viewport resize, a route change, and a scroll of any element
+  outside the card close it. A press or a scroll inside the card does not.
+- **Placement.** The card is `position: fixed` in a portal, kept 8 px inside the
+  window, so it moves nothing on the page. Tab is not intercepted: from the
+  link it moves to the page's next control and closes the card.
+- **Colors** come from the semantic tokens only, so the card follows every color
+  theme and dark mode.
+
 ---
 
 ## 6. The planning page
@@ -4411,7 +4434,7 @@ declares its stage vocabulary; and runs `planning/unrouted` as a warning.
 | Failure                                                                                                                                                     | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | :---------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The stream request fails, its first line is not a header (a static host answering with `index.html`), a line does not parse, or the body ends without `end` | The build fails: no badges and no Referenced by line, and documents render exactly as they do without the index. The planning page shows the error with Retry, which scans again without the cache. Cache writes already made stay valid. A build that stopped part way is never shown as a smaller index                                                                                                                                                              |
-| A static export ([`vantage build`](../../userguide/guides/static-sites.md))                                                                                 | No worker, no planning request, no scan: no badges and no Referenced by line, and the planning page says it is a static export                                                                                                                                                                                                                                                                                                                                         |
+| A static export ([`vantage build`](../../userguide/guides/static-sites.md))                                                                                 | No worker, no planning request, no scan: no badges, no hover cards and no Referenced by line, and the planning page says it is a static export                                                                                                                                                                                                                                                                                                                                         |
 | The worker cannot be created, or its code never loads (an `error` before its `hello`)                                                                       | The inline client, with what was sent to the worker                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | The worker dies during a build                                                                                                                              | That build fails with _The planning scan stopped_; Retry starts a new worker                                                                                                                                                                                                                                                                                                                                                                                           |
 | The worker dies with no build out                                                                                                                           | The index stays; the next request starts a new worker, with the config it needs                                                                                                                                                                                                                                                                                                                                                                                        |

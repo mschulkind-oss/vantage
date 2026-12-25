@@ -278,6 +278,28 @@ plain, because its question has no anchor left to land on.
 
 ---
 
+## Hover cards on Open Question links
+
+Point at a link to an open question and a card opens beside it after a short
+pause, about 300 ms. Focus the link from the keyboard and it opens at once. The
+card shows what the link names:
+
+- a question: its state (Open, Blocked or Answered), its title, its *Leaning*
+  and its text;
+- a row of the Decision Ledger: the row's fields, under a Ruled label;
+- a mention of the ID outside a ledger: the document's status and stage, with a
+  line saying the ID is only mentioned there.
+
+Move the pointer onto the card to scroll it or select its text. It closes about
+150 ms after the pointer leaves both the link and the card. It also has an
+*Open in new tab* link. Escape, a click outside it, a click on the link, a
+window resize, a page change or a scroll of the page closes it. Scrolling
+inside the card does not.
+
+A card reads the planning index the page already holds, so hovering sends no
+request. A link to an ID the index does not hold gets no card, and a
+[static export](static-sites.md) has no index, so it has no cards.
+
 ## In the file tree
 
 A planning document's row in the sidebar shows a small badge after its name:

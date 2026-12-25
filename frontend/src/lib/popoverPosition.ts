@@ -80,6 +80,9 @@ const ANCHOR_GAP = 4;
  * flipped above the trigger when there is no room below, and given a maxHeight
  * so a menu taller than the screen scrolls instead of running off it.
  *
+ * `margin` is the gutter kept at the viewport edge, 16px by default; a card
+ * that must sit closer to the edge passes its own.
+ *
  * Callers position with `fixed` from a portal. Rendering in place cannot work,
  * however good the arithmetic, while an ancestor clips.
  */
@@ -90,15 +93,16 @@ export function anchoredMenuPosition(
   viewportWidth: number,
   viewportHeight: number,
   align: "start" | "end" = "end",
+  margin = MARGIN,
 ): { top: number; left: number; maxHeight: number } {
-  const width = Math.min(menuWidth, viewportWidth - MARGIN * 2);
-  // max(MARGIN, …) keeps the limit sane when the menu fills the viewport.
-  const rightLimit = Math.max(MARGIN, viewportWidth - width - MARGIN);
+  const width = Math.min(menuWidth, viewportWidth - margin * 2);
+  // max(margin, …) keeps the limit sane when the menu fills the viewport.
+  const rightLimit = Math.max(margin, viewportWidth - width - margin);
   const preferred = align === "start" ? anchor.left : anchor.right - width;
-  const left = Math.min(Math.max(MARGIN, preferred), rightLimit);
+  const left = Math.min(Math.max(margin, preferred), rightLimit);
 
-  const roomBelow = viewportHeight - anchor.bottom - ANCHOR_GAP - MARGIN;
-  const roomAbove = anchor.top - ANCHOR_GAP - MARGIN;
+  const roomBelow = viewportHeight - anchor.bottom - ANCHOR_GAP - margin;
+  const roomAbove = anchor.top - ANCHOR_GAP - margin;
 
   // Below unless it does not fit and above is roomier — a menu that fits below
   // stays below even when above is larger, so it does not jump around.
@@ -111,7 +115,7 @@ export function anchoredMenuPosition(
   }
   const height = Math.min(menuHeight, roomAbove);
   return {
-    top: Math.max(MARGIN, anchor.top - ANCHOR_GAP - height),
+    top: Math.max(margin, anchor.top - ANCHOR_GAP - height),
     left,
     maxHeight: Math.max(0, roomAbove),
   };
