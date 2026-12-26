@@ -84,7 +84,7 @@
     },
     {
       "name": "this repository's own table",
-      "toml": "[planning]\nexclude = [\"docs/gallery/**\", \"frontend/e2e/fixtures/**\"]\n\n[planning.stages]\nSKETCH = \"open\"\nDESIGN = \"open\"\nDECIDED = \"ready\"\nBUILT = \"built\"\nGRADUATED = \"done\"\nSUPERSEDED = \"done\"\nCURRENT = \"done\"\n",
+      "toml": "[planning]\nexclude = [\"docs/gallery/**\", \"frontend/e2e/fixtures/**\"]\n\n[planning.stages]\nSKETCH = \"open\"\nDESIGN = \"open\"\nDECIDED = \"ready\"\nBUILT = \"built\"\nGRADUATED = \"done\"\nSUPERSEDED = \"done\"\nCURRENT = \"evergreen\"\n",
       "ok": true,
       "planning": {
         "roadmaps": null,
@@ -104,7 +104,7 @@
           "BUILT": "built",
           "GRADUATED": "done",
           "SUPERSEDED": "done",
-          "CURRENT": "done"
+          "CURRENT": "evergreen"
         }
       }
     },
