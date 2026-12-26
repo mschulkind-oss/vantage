@@ -88,11 +88,12 @@ describe("the reference", () => {
     expect(anchored).toEqual([]);
   });
 
-  it("is filed under a stage whose role is done", () => {
+  it("is filed under a stage whose role is done or evergreen", () => {
     // The reference describes what is built, so it owes nobody a ruling or a
-    // build: a `done` role keeps it out of every section of the planning page.
+    // build: a `done` or `evergreen` role keeps it out of active sections of
+    // the planning page (`CURRENT = "evergreen"` per TILLR-277).
     const stage = /^stage:\s*(\S+)/m.exec(readRepoFile(REFERENCE))?.[1] ?? "";
-    expect(stageRoles().get(stage)).toBe("done");
+    expect(["done", "evergreen"]).toContain(stageRoles().get(stage));
   });
 });
 
