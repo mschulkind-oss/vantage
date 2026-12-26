@@ -75,7 +75,7 @@ export const MIN_FILES_PER_JOB = 12;
  * 36 files three is the best, and three is what `auto` asks for there. A
  * machine whose runtime scales further than this one's is what `--jobs` is for.
  */
-export const MAX_AUTO_JOBS = 6;
+export const MAX_AUTO_JOBS = 3;
 
 /**
  * How many threads to use.

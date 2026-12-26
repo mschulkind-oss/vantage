@@ -321,6 +321,18 @@ export const RULES: readonly RuleMeta[] = [
     default: "warning",
   },
   {
+    id: "planning/evergreen-stage-role",
+    summary:
+      "A `.vantage.toml` mapping `CURRENT` to `done` instead of `evergreen`",
+    default: "warning",
+  },
+  {
+    id: "planning/roadmap-entry-unlinked",
+    summary:
+      "An active roadmap milestone entry with no linked planning doc or only `done`/`evergreen` doc links; off by default",
+    default: "off",
+  },
+  {
     id: "planning/question-length",
     summary: `A question whose text, leaning and Answer aside, runs past \`max-words\` (${QUESTION_WORDS_DEFAULT}); off by default`,
     default: "off",

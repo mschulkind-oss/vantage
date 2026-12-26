@@ -80,8 +80,10 @@ describe("the registry", () => {
       ["planning/open-with-answer", "warning"],
       ["planning/orphaned-decided", "warning"],
       ["planning/done-on-roadmap", "warning"],
+      ["planning/evergreen-stage-role", "warning"],
+      ["planning/roadmap-entry-unlinked", "off"],
     ]);
-    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(11);
+    expect(RULES.filter((r) => r.id.startsWith("planning/"))).toHaveLength(13);
   });
 
   // This repository's own .vantage.toml turns `planning/unrouted` up to a
@@ -1686,5 +1688,87 @@ describe("planning/done-on-roadmap", () => {
       "roadmap.md": roadmap,
     });
     expect(await planning(off, "roadmap.md")).toEqual([]);
+  });
+});
+
+describe("planning/evergreen-stage-role", () => {
+  it("warns once when CURRENT maps to done", async () => {
+    const root = repo({
+      ".vantage.toml": [
+        "[planning.stages]",
+        'DESIGN = "open"',
+        'CURRENT = "done"',
+        "",
+      ].join("\n"),
+      "a.md": doc("stage: DESIGN"),
+      "b.md": doc("stage: CURRENT"),
+    });
+    const found = await planning(root, "a.md", "b.md");
+    expect(
+      found.filter((f) => f.endsWith("planning/evergreen-stage-role")),
+    ).toEqual(["a.md:1 planning/evergreen-stage-role"]);
+  });
+
+  it("stays quiet when CURRENT maps to evergreen", async () => {
+    const root = repo({
+      ".vantage.toml": [
+        "[planning.stages]",
+        'DESIGN = "open"',
+        'CURRENT = "evergreen"',
+        "",
+      ].join("\n"),
+      "a.md": doc("stage: CURRENT"),
+    });
+    expect(
+      (await planning(root, "a.md")).filter((f) =>
+        f.endsWith("planning/evergreen-stage-role"),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("planning/roadmap-entry-unlinked", () => {
+  const optInToml = [
+    "[planning.stages]",
+    'DESIGN = "open"',
+    'DECIDED = "ready"',
+    'CURRENT = "evergreen"',
+    'RETIRED = "done"',
+    "",
+    "[check.rules]",
+    '"planning/roadmap-entry-unlinked" = "warning"',
+    '"planning/done-on-roadmap" = "off"',
+    "",
+  ].join("\n");
+
+  it("warns on unlinked or inactive-only active milestone entries when enabled", async () => {
+    const root = repo({
+      ".vantage.toml": optInToml,
+      "live.md": doc("stage: DECIDED"),
+      "ref.md": doc("stage: CURRENT"),
+      "old.md": doc("stage: RETIRED"),
+      "roadmap.md": [
+        "## Next",
+        "",
+        "- Unlinked inline bullet",
+        "- [Ref](ref.md)",
+        "- [Old](old.md)",
+        "- [Live](live.md)",
+        "",
+        "## Recently shipped",
+        "",
+        "- Ignored bullet in excluded section",
+        "",
+      ].join("\n"),
+    });
+    expect(
+      (await planning(root, "roadmap.md")).filter((f) =>
+        f.endsWith("planning/roadmap-entry-unlinked"),
+      ),
+    ).toEqual([
+      "roadmap.md:3 planning/roadmap-entry-unlinked",
+      "roadmap.md:4 planning/roadmap-entry-unlinked",
+      "roadmap.md:5 planning/roadmap-entry-unlinked",
+    ]);
   });
 });

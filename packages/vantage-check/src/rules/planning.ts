@@ -86,6 +86,8 @@ export const PLANNING_RULES = [
   "planning/open-with-answer",
   "planning/orphaned-decided",
   "planning/done-on-roadmap",
+  "planning/evergreen-stage-role",
+  "planning/roadmap-entry-unlinked",
 ] as const;
 
 type PlanningRule = (typeof PLANNING_RULES)[number];
@@ -276,7 +278,10 @@ class PlanningPass {
     // A checked roadmap's link targets that are candidates are read too: the
     // rule needs each target's stage, and a one-file run would otherwise see
     // a live target as absent and say nothing about a done one.
-    if (this.settings.enabled("planning/done-on-roadmap")) {
+    if (
+      this.settings.enabled("planning/done-on-roadmap") ||
+      this.settings.enabled("planning/roadmap-entry-unlinked")
+    ) {
       for (const doc of documents) {
         if (!checked.has(doc.path) || !isRoadmapPath(config, doc.path))
           continue;
@@ -318,6 +323,8 @@ class PlanningPass {
       this.questionLength(doc, rel, report);
       this.emptyMilestones(doc, rel, report);
       this.doneOnRoadmap(index, doc, rel, report);
+      this.evergreenStageRole(doc, report);
+      this.roadmapEntryUnlinked(index, doc, rel, report);
       for (const ref of sections.unrouted ?? []) {
         if (ref.path !== rel) continue;
         const question = questionFor(index, ref);
@@ -402,7 +409,9 @@ class PlanningPass {
     return (
       (isRoadmapPath(this.config, rel) &&
         (enabled("planning/empty-milestone") ||
-          enabled("planning/done-on-roadmap"))) ||
+          enabled("planning/done-on-roadmap") ||
+          enabled("planning/roadmap-entry-unlinked"))) ||
+      (staged && enabled("planning/evergreen-stage-role")) ||
       (has("depends-on") && enabled("planning/depends-on-missing")) ||
       (has("planning-actions") && enabled("planning/actions-value")) ||
       (staged && enabled("planning/stage-vocabulary")) ||
@@ -519,6 +528,126 @@ class PlanningPass {
         link.line,
         `Roadmap links to \`${link.target}\`, whose stage \`${stage}\` has the done role (no longer a live proposal). A roadmap lists upcoming work: remove the link; shipped work is recorded in git history and CHANGELOG.md.`,
       );
+    }
+  }
+
+  private reportedEvergreenStageRole = false;
+
+  /**
+   * Warn when `[planning.stages]` maps `CURRENT` to `done` instead of
+   * `evergreen` (convention settled in `TILLR-277-roadmap-stages-and-inline-items`).
+   * Reported at most once per run on the first staged document checked.
+   */
+  private evergreenStageRole(_doc: PlanningDocument, report: Report): void {
+    const rule = "planning/evergreen-stage-role";
+    if (!this.settings.enabled(rule) || this.reportedEvergreenStageRole) return;
+    const stages = this.config.stages;
+    if (stages === null) return;
+    if (Object.hasOwn(stages, "CURRENT") && stages.CURRENT === "done") {
+      this.reportedEvergreenStageRole = true;
+      report(
+        rule,
+        1,
+        `[planning.stages] maps \`CURRENT = "done"\`. Use \`CURRENT = "evergreen"\` so live reference docs are distinguished from completed work (see TILLR-277-roadmap-stages-and-inline-items).`,
+      );
+    }
+  }
+
+  /**
+   * Opt-in rule: warn when an active milestone section (excluding `Boundaries`,
+   * `Waiting on...`, `Icebox`, `Reference`, `Parked`, etc.) has a top-level
+   * list item with no linked planning doc or whose links target only
+   * `done`/`evergreen` docs. Catches entries that `tillr-item sync` would skip.
+   */
+  private roadmapEntryUnlinked(
+    index: PlanningIndex,
+    doc: PlanningDocument,
+    rel: string,
+    report: Report,
+  ): void {
+    const rule = "planning/roadmap-entry-unlinked";
+    if (
+      !this.settings.enabled(rule) ||
+      !isRoadmapPath(this.config, rel) ||
+      this.isDone(doc)
+    ) {
+      return;
+    }
+    const text = this.texts.get(join(this.base, rel));
+    if (text === undefined || text === null) return;
+    const { body, bodyLineOffset } = parseFrontmatter(text);
+    const root = parseMarkdown(body);
+    const stages = this.config.stages;
+    const sectionsByLine = new Map(doc.sections.map((s) => [s.line, s]));
+    const children = root.children;
+    for (let i = 0; i < children.length; i++) {
+      const node = children[i];
+      if (
+        node === undefined ||
+        node.type !== "heading" ||
+        node.depth !== 2 ||
+        node.position === undefined
+      ) {
+        continue;
+      }
+      const sectionLine = node.position.start.line + bodyLineOffset;
+      const section = sectionsByLine.get(sectionLine);
+      if (
+        section === undefined ||
+        section.heading === null ||
+        classifyRoadmapSection(section.heading) !== "active"
+      ) {
+        continue;
+      }
+      for (let j = i + 1; j < children.length; j++) {
+        const child = children[j];
+        if (child === undefined) continue;
+        if (child.type === "heading" && child.depth <= 2) break;
+        if (child.type !== "list") continue;
+        for (const item of child.children) {
+          if (item.position === undefined) continue;
+          const itemStart = item.position.start.line + bodyLineOffset;
+          const itemEnd = item.position.end.line + bodyLineOffset;
+          const itemLinks = doc.links.filter(
+            (l) => l.line >= itemStart && l.line <= itemEnd,
+          );
+          if (itemLinks.length === 0) {
+            report(
+              rule,
+              itemStart,
+              `Active roadmap entry in \`## ${section.heading}\` has no linked planning document.`,
+            );
+            continue;
+          }
+          const planningTargets = itemLinks
+            .map((l) => findDocument(index, l.target))
+            .filter((t): t is PlanningDocument => t !== undefined);
+          if (planningTargets.length === 0) {
+            report(
+              rule,
+              itemStart,
+              `Active roadmap entry in \`## ${section.heading}\` does not link to any planning document.`,
+            );
+            continue;
+          }
+          if (stages !== null) {
+            const allInactive = planningTargets.every((t) => {
+              if (t.stage === null || !Object.hasOwn(stages, t.stage)) {
+                return false;
+              }
+              const role = stages[t.stage];
+              return role === "done" || role === "evergreen";
+            });
+            if (allInactive) {
+              report(
+                rule,
+                itemStart,
+                `Active roadmap entry in \`## ${section.heading}\` links only to done/evergreen document(s).`,
+              );
+            }
+          }
+        }
+      }
     }
   }
 

@@ -481,6 +481,8 @@ scan, so the gate and the page of one release cannot disagree.
 | `planning/open-with-answer` | An open (💬) or blocked (🔒) question whose `**Answer:**` block already holds a non-placeholder ruling | warning |
 | `planning/orphaned-decided` | A decided (ready-stage) document with no open questions that no active roadmap section links to | warning |
 | `planning/done-on-roadmap` | A roadmap link to a document whose stage has the done role, in any section, `Recently shipped` included | warning |
+| `planning/evergreen-stage-role` | A `.vantage.toml` mapping `CURRENT` to `done` instead of `evergreen` | warning |
+| `planning/roadmap-entry-unlinked` | An active roadmap milestone entry with no linked planning doc or only `done`/`evergreen` doc links | off |
 
 They run once, after every document in the run has been checked, and each one
 needs only the document it reports on and the roadmaps. `planning/done-on-roadmap`
