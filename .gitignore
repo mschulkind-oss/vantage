@@ -63,6 +63,7 @@ Thumbs.db
 
 # YOLO Jail workspace state
 .yolo/
+yolo-jail.local.toml
 
 # Vantage's own per-repo state (review delivery inbox)
 .vantage/

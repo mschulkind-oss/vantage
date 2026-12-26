@@ -1,0 +1,8 @@
+[ports.http]
+env = "PORT"
+caddy = true          # serves https://vantage.localhost
+
+[[tabs]]
+name = "dev"
+command = "just dev"
+ports = ["http"]

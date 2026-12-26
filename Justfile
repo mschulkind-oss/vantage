@@ -29,8 +29,14 @@ setup: _hooks
 # stylesheet change look like it did nothing.
 
 # Run the backend + frontend dev servers, both live-reloading (Ctrl-C to stop).
-dev path=".":
-    TARGET_REPO={{path}} overmind start
+dev host="" port="" path=".":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    effective_port="{{port}}"
+    if [ -z "$effective_port" ]; then
+        effective_port="${PORT:-8201}"
+    fi
+    DEV_HOST="{{host}}" DEV_FRONTEND_PORT="$effective_port" TARGET_REPO="{{path}}" overmind start
 
 # Rebuilds the frontend first (web-sync), which writes only ignored files, so the
 # binary always embeds the current frontend/ sources.
@@ -73,6 +79,10 @@ cli:
 deploy: build cli
     #!/usr/bin/env bash
     set -euo pipefail
+    if [ -n "${YOLO_VERSION:-}" ] || [ -f /run/.containerenv ]; then
+        echo "Refusing to run 'just deploy' inside a jail container (YOLO_VERSION/containerenv detected); run it on the host." >&2
+        exit 1
+    fi
     bindir="$(go env GOBIN)"
     [ -n "$bindir" ] || bindir="$(go env GOPATH)/bin"
     mkdir -p "$bindir"
@@ -144,8 +154,8 @@ planning-perf *args:
 compat-previous version="":
     cd frontend && VANTAGE_COMPAT_PREVIOUS='{{version}}' npx vitest run --config src/test/compat/vitest.config.ts
 
-# The whole gate, read-only. `just done` and CI run it; a commit runs it only when check-fast falls back.
-check-ci: _deps-match
+# Static checks for CI and local verification (no tests).
+lint-ci: _deps-match
     #!/usr/bin/env bash
     set -euo pipefail
     test -z "$(gofmt -l cmd internal web tools)" || { echo "unformatted Go (run: just format):"; gofmt -l cmd internal web tools; exit 1; }
@@ -153,6 +163,16 @@ check-ci: _deps-match
     # packages/*/node_modules, which contains third-party Go code (flatted).
     go vet ./cmd/... ./internal/... ./web/... ./tools/...
     staticcheck ./cmd/... ./internal/... ./web/... ./tools/...
+    # Each package gets its own subshell so a bare `cd` cannot leak.
+    ( npm run format:check -w vantage-md && npm run lint -w vantage-md && npm run typecheck -w vantage-md )
+    just _published-package
+    ( npm run format:check -w vantage-check && npm run lint -w vantage-check && npm run typecheck -w vantage-check )
+    ( npm run format:check -w frontend && npm run lint -w frontend && npx tsc --build frontend )
+
+# Test suites across Go, npm workspaces, and shell policy scripts.
+test: _deps-match
+    #!/usr/bin/env bash
+    set -euo pipefail
     # A tillr lane's `go` shim refuses an unsharded whole-module run: compile-check
     # there (-exec true), and let the loop's gate run the tests at landing.
     if [ -n "${TILLR_SHIM_DIR:-}" ]; then
@@ -160,30 +180,44 @@ check-ci: _deps-match
     else
         go test ./cmd/... ./internal/... ./web/... ./tools/...
     fi
-    # check-ci is one bash script, so a bare `cd` would leak into the next line
-    # — each package gets its own subshell.
-    # vantage-md has no tests of its own: its behavior is covered by frontend/
-    # tests through the source alias. Its own typecheck still earns its place —
-    # it runs the package standalone under its own TypeScript (~6.0.3), where
-    # frontend/'s --build reads the same files under ~5.9.3.
-    ( npm run format:check -w vantage-md && npm run lint -w vantage-md && npm run typecheck -w vantage-md )
-    just _published-package
-    ( npm run format:check -w vantage-check && npm run lint -w vantage-check && npm run typecheck -w vantage-check && npm run test -w vantage-check )
-    ( npm run format:check -w frontend && npm run lint -w frontend && npx tsc --build frontend && npm run test -w frontend )
-    # The commit-message policy is a script the hooks and CI share, so its own
-    # tests belong in the gate. The policy is applied to actual commits by the
-    # hooks and by CI's `commits` job, which need a revision range — something
-    # this recipe, which only ever looks at the working tree, does not have.
+    npm run test -w vantage-check
+    npm run test -w frontend
     sh scripts/test-commit-messages.sh
-    # Same arrangement for the release-notes policy: `just release` and
-    # publish.yml's create-release job share one script, and neither is reachable
-    # from the gate — a release happens on a tag, not on a commit. Its tests are.
     sh scripts/test-changelog-section.sh
     sh scripts/test-publish-refusals.sh
-    # And for the choice `just check-fast` makes: which staged paths call for
-    # which checks. A wrong entry there misses a check a local run would expect.
     sh scripts/test-check-fast.sh
-    # Then the artifact, not just the source it was built from.
+
+# Go statement coverage gate (default 70%).
+coverage threshold="70":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    profile_dir="${YOLO_DURABLE_DIR:-.}"
+    profile="${profile_dir}/cover-$$.out"
+    trap 'rm -f "$profile"' EXIT
+    go test -coverprofile="$profile" ./cmd/... ./internal/... ./web/... ./tools/...
+    total="$(go tool cover -func="$profile" | awk '/^total:/ { gsub(/%/, "", $3); print $3 }')"
+    echo "Total Go coverage: ${total}% (threshold: {{threshold}}%)"
+    awk -v got="$total" -v want="{{threshold}}" 'BEGIN { exit (got + 0 >= want + 0) ? 0 : 1 }'
+
+# Run Go fuzz target(s) for bounded smoke testing.
+fuzz time="10s":
+    go test -run=^$ -fuzz=FuzzIndexRefused -fuzztime={{time}} ./internal/api
+
+# Run mutation testing when a Go mutator is installed.
+mutate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v go-mutesting >/dev/null 2>&1; then
+        go-mutesting ./internal/api/...
+    else
+        echo "go-mutesting not installed; install with: go install github.com/avito-tech/go-mutesting/cmd/go-mutesting@latest" >&2
+        exit 1
+    fi
+
+# The whole gate, read-only. `just done` and CI run it; a commit runs it only when check-fast falls back.
+check-ci:
+    just lint-ci
+    just test
     just _self-check
 
 # Optional fast local check: runs only the checks the staged paths call for,
