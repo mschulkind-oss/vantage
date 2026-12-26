@@ -33,26 +33,15 @@ jobs:
         with:
           extra_args: --only-verified
 
-  # The commit-message policy the local hooks enforce, run where a contribution
-  # can actually be seen. `core.hooksPath` is per-clone local config, so a fork
-  # that never ran `just setup` has no hooks at all — which is how a PR arrived
-  # carrying AI attribution trailers with nothing anywhere reporting it.
-  #
-  # Same script the hooks call, so the two cannot disagree about the policy.
   commits:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
-          fetch-depth: 0 # the range below has to be reachable
-
+          fetch-depth: 0
       - name: Check commit messages
         env:
-          # On a pull request, exactly the commits it contributes. On a push,
-          # what that push added — `before` is all-zeros for a new branch and
-          # unreachable after a force-push, so fall back to the tip alone
-          # rather than failing the job on a range git cannot read.
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event_name == 'workflow_dispatch' && inputs.sha != '' && format('{0}~1', inputs.sha) || github.event.before) }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || (github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || github.sha) }}
         run: |
@@ -62,7 +51,7 @@ jobs:
           echo "no readable base ($BASE) — checking $HEAD alone"
           exec scripts/check-commit-messages.sh "$HEAD~1..$HEAD"
 
-  check:
+  check-go:
     strategy:
       fail-fast: false
       matrix:
@@ -72,67 +61,114 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
-          fetch-depth: 0 # buildinfo reads vcs metadata
-
+          fetch-depth: 0
       - name: Install mise
         uses: jdx/mise-action@v5
-
-      # One workspace, one lockfile, one install — this covers all three
-      # packages. `just check-ci` then compiles vantage-check into a standalone
-      # binary with bun (which mise installs from mise.toml) and runs it over
-      # the repo's own documentation, so the gate covers the artifact we ship
-      # and not just the source it is built from. That needs vantage-md's
-      # dependencies resolvable too, since vantage-check bundles its source.
+      - name: Cache npm and Go
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.npm
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-npm-${{ runner.os }}-${{ hashFiles('go.sum', 'package-lock.json') }}
+          restore-keys: |
+            go-npm-${{ runner.os }}-
       - name: Install the npm workspace
         run: npm ci
-
-      - name: Build vantage-md package
-        run: npm exec --workspace vantage-md -- tsdown
-
       - name: Download Go modules
         run: go mod download
-
-      # Build first so the frontend is bundled into web/dist; the embed-dependent
-      # server/static tests then run for real in check-ci instead of skipping.
       - name: Build
         run: just build
+      - name: Go lint, test, shell tests, and doc self-check
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l cmd internal web tools)" || { echo "unformatted Go (run: just format):"; gofmt -l cmd internal web tools; exit 1; }
+          go vet ./cmd/... ./internal/... ./web/... ./tools/...
+          staticcheck ./cmd/... ./internal/... ./web/... ./tools/...
+          go test ./cmd/... ./internal/... ./web/... ./tools/...
+          sh scripts/test-commit-messages.sh
+          sh scripts/test-changelog-section.sh
+          sh scripts/test-publish-refusals.sh
+          sh scripts/test-check-fast.sh
+          just _self-check
 
-      - name: Check (lint, type-check, test, self-check the docs)
-        run: just check-ci
+  check-js:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
+          fetch-depth: 0
+      - name: Install mise
+        uses: jdx/mise-action@v5
+      - name: Cache npm
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
+      - name: Install the npm workspace
+        run: npm ci
+      - name: Build vantage-md package
+        run: npm exec --workspace vantage-md -- tsdown
+      - name: JS format, lint, type-check, and tests
+        run: |
+          set -euo pipefail
+          ( npm run format:check -w vantage-md && npm run lint -w vantage-md && npm run typecheck -w vantage-md )
+          just _published-package
+          ( npm run format:check -w vantage-check && npm run lint -w vantage-check && npm run typecheck -w vantage-check && npm run test -w vantage-check )
+          ( npm run format:check -w frontend && npm run lint -w frontend && npx tsc --build frontend && npm run test -w frontend )
 
-  # What the previous release makes of the notation this tree teaches: P0 of
-  # docs/reference/checker-version-skew.md, that a release never gives existing
-  # notation a new meaning. `just compat-previous` fetches that release's
-  # vantage-md from npm, which is why it is a job of its own rather than part
-  # of check-ci, and CI=true makes a failed fetch a failure rather than a skip.
   compat-previous:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
-          fetch-depth: 0 # the release tags name the previous release
+          fetch-depth: 0
       - name: Install mise
         uses: jdx/mise-action@v5
+      - name: Cache npm
+        uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
       - name: Install the npm workspace
         run: npm ci
       - name: Read this tree's notation with the previous release
         run: just compat-previous
 
-  # The browser suite: layout and behavior only a real browser can check.
-  # Playwright's webServer config self-hosts everything (a real `vantage
-  # serve` behind a real Vite dev server), so the job needs the toolchain
-  # and the npm workspace, nothing else. Ubuntu only — the projects run
-  # chromium alone, and one OS exercising the DOM is what this suite is for.
   e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
-          fetch-depth: 0 # buildinfo reads vcs metadata
+          fetch-depth: 0
       - name: Install mise
         uses: jdx/mise-action@v5
+      - name: Cache npm and Go
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.npm
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-npm-${{ runner.os }}-${{ hashFiles('go.sum', 'package-lock.json') }}
+          restore-keys: |
+            go-npm-${{ runner.os }}-
       - name: Install the npm workspace
         run: npm ci
       - name: Cache Playwright browsers
@@ -143,7 +179,12 @@ jobs:
       - name: Install Playwright browsers
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-      - name: Run end-to-end tests
-        # just e2e builds the git fixture the commit-info spec serves
-        # before the suite boots its servers (scripts/e2e-fixture.sh).
-        run: just e2e
+      - name: Build CLI and fixture
+        run: |
+          just cli
+          sh scripts/e2e-fixture.sh
+      - name: Run end-to-end tests (shard ${{ matrix.shard }}/4)
+        working-directory: frontend
+        env:
+          VANTAGE_CHECK: ${{ github.workspace }}/packages/vantage-check/dist/vantage-check
+        run: npx playwright test --shard=${{ matrix.shard }}/4
