@@ -3,6 +3,7 @@ package ignore
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -259,4 +260,23 @@ func TestGetMatcherUsesDefaultUserPath(t *testing.T) {
 
 	m := GetMatcher(t.TempDir(), true)
 	require.True(t, m.IsIgnored("from-user", false))
+}
+
+func TestRejectsSymlinkedAndOversizedIgnoreFiles(t *testing.T) {
+	t.Cleanup(ClearCache)
+	root := t.TempDir()
+	target := filepath.Join(root, "real-ignore")
+	require.NoError(t, os.WriteFile(target, []byte("secret.md\n"), 0o644))
+	require.NoError(t, os.Symlink(target, filepath.Join(root, workspaceIgnoreName)))
+
+	m := NewMatcher(root, true, "")
+	require.False(t, m.IsIgnored("secret.md", false), "symlinked .vantageignore must be refused")
+
+	// Replace with an oversized regular file (> 1 MiB).
+	require.NoError(t, os.Remove(filepath.Join(root, workspaceIgnoreName)))
+	oversized := strings.Repeat("secret.md\n", (maxIgnoreFileBytes/len("secret.md\n"))+2)
+	require.NoError(t, os.WriteFile(filepath.Join(root, workspaceIgnoreName), []byte(oversized), 0o644))
+
+	m2 := GetMatcherWithDefaults(root, true, nil)
+	require.False(t, m2.IsIgnored("secret.md", false), "oversized .vantageignore must be refused")
 }

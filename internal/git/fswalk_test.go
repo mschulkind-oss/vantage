@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -38,6 +39,21 @@ func TestIsWorktree(t *testing.T) {
 
 	// Nonexistent directory
 	require.False(t, IsWorktree(filepath.Join(dir, "does-not-exist")))
+
+	// Symlinked .git file must be refused
+	target := filepath.Join(dir, "real-gitfile")
+	require.NoError(t, os.WriteFile(target, []byte("gitdir: /path/to/main/.git/worktrees/wt\n"), 0o644))
+	symlinkWT := filepath.Join(dir, "symlink-wt")
+	require.NoError(t, os.MkdirAll(symlinkWT, 0o755))
+	require.NoError(t, os.Symlink(target, filepath.Join(symlinkWT, ".git")))
+	require.False(t, IsWorktree(symlinkWT))
+
+	// Oversized .git file must be refused
+	oversizedWT := filepath.Join(dir, "oversized-wt")
+	require.NoError(t, os.MkdirAll(oversizedWT, 0o755))
+	oversized := "gitdir: " + strings.Repeat("a", maxWorktreeGitFileBytes) + "\n"
+	require.NoError(t, os.WriteFile(filepath.Join(oversizedWT, ".git"), []byte(oversized), 0o644))
+	require.False(t, IsWorktree(oversizedWT))
 }
 
 func TestDirHasGitRequiresDirectory(t *testing.T) {

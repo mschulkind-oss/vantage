@@ -1,6 +1,8 @@
 package git
 
 import (
+	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -17,16 +19,31 @@ func dirHasGit(dir string) bool {
 	return err == nil && info.IsDir()
 }
 
+const (
+	maxWorktreeGitFileBytes = 64 << 10
+	maxUntrackedDiffBytes   = 4 << 20
+)
+
 // IsWorktree reports whether dir is a linked git worktree (where .git is a file
 // pointing to a gitdir, as created by "git worktree add").
 func IsWorktree(dir string) bool {
 	gitPath := filepath.Join(dir, ".git")
-	info, err := os.Stat(gitPath)
-	if err != nil || info.IsDir() {
+	info, err := os.Lstat(gitPath)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxWorktreeGitFileBytes {
 		return false
 	}
-	data, err := os.ReadFile(gitPath)
+	f, err := openRegularNoFollow(gitPath)
 	if err != nil {
+		return false
+	}
+	defer f.Close()
+
+	openedInfo, err := f.Stat()
+	if err != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) || openedInfo.Size() > maxWorktreeGitFileBytes {
+		return false
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxWorktreeGitFileBytes+1))
+	if err != nil || len(data) > maxWorktreeGitFileBytes {
 		return false
 	}
 	return strings.HasPrefix(strings.TrimSpace(string(data)), "gitdir:")
@@ -75,11 +92,25 @@ func hasHiddenParent(rel string) bool {
 }
 
 // readFileReplace reads path as UTF-8, replacing invalid sequences with the
-// Unicode replacement character so the result is always valid UTF-8.
+// Unicode replacement character so the result is always valid UTF-8. It refuses
+// non-regular files (such as FIFOs) and files exceeding maxUntrackedDiffBytes.
 func readFileReplace(path string) (string, error) {
-	data, err := os.ReadFile(path)
+	f, err := openNonBlock(path)
 	if err != nil {
 		return "", err
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxUntrackedDiffBytes {
+		return "", errors.New("git: not a bounded regular file")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxUntrackedDiffBytes+1))
+	if err != nil {
+		return "", err
+	}
+	if len(data) > maxUntrackedDiffBytes {
+		return "", errors.New("git: file exceeds diff limit")
 	}
 	if utf8.Valid(data) {
 		return string(data), nil

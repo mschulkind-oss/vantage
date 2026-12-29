@@ -25,6 +25,8 @@
 package ignore
 
 import (
+	"errors"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -251,8 +253,11 @@ func (m *Matcher) clearSpec(dst **loadedSpec) bool {
 	return true
 }
 
+const maxIgnoreFileBytes = 1 << 20
+
 // reloadOne loads path into *dst, returning whether the slot changed. A
-// missing or unreadable file clears the slot. Caller must hold m.mu.
+// missing, non-regular, symlinked, oversized, or unreadable file clears the
+// slot. Caller must hold m.mu.
 func (m *Matcher) reloadOne(path string, dst **loadedSpec, force bool) bool {
 	if path == "" {
 		if *dst == nil {
@@ -261,8 +266,8 @@ func (m *Matcher) reloadOne(path string, dst **loadedSpec, force bool) bool {
 		*dst = nil
 		return true
 	}
-	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxIgnoreFileBytes {
 		if *dst == nil {
 			return false
 		}
@@ -274,7 +279,7 @@ func (m *Matcher) reloadOne(path string, dst **loadedSpec, force bool) bool {
 	if !force && *dst != nil && (*dst).mtime.Equal(mtime) {
 		return false
 	}
-	data, err := os.ReadFile(path)
+	data, err := readRegularIgnoreFile(path, info)
 	if err != nil {
 		slog.Debug("ignore: failed to read source", "path", path, "error", err)
 		if *dst == nil {
@@ -287,6 +292,30 @@ func (m *Matcher) reloadOne(path string, dst **loadedSpec, force bool) bool {
 	*dst = &loadedSpec{mtime: mtime, compiled: compiled}
 	slog.Info("ignore: loaded source", "path", path, "lines", len(compiled.raw))
 	return true
+}
+
+func readRegularIgnoreFile(path string, expected os.FileInfo) ([]byte, error) {
+	f, err := openRegularNoFollow(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || !os.SameFile(expected, info) || info.Size() > maxIgnoreFileBytes {
+		return nil, errors.New("ignore: source is not a bounded regular file")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxIgnoreFileBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxIgnoreFileBytes {
+		return nil, errors.New("ignore: source exceeds size limit")
+	}
+	return data, nil
 }
 
 func specLines(s *loadedSpec) *compiledLines {
@@ -410,13 +439,22 @@ func GetMatcherWithDefaults(root string, enabled bool, defaults []string) *Match
 		defaultsKey: strings.Join(defaults, "\x00"),
 	}
 	cacheMu.Lock()
-	defer cacheMu.Unlock()
 	if m, ok := matcherCache[key]; ok {
+		cacheMu.Unlock()
 		perf.Default.Count("ignore_matcher_cache_hit")
 		return m
 	}
+	userPath := defaultUserFn()
+	cacheMu.Unlock()
+
 	perf.Default.Count("ignore_matcher_cache_miss")
-	m := NewMatcherWithDefaults(key.root, enabled, defaultUserFn(), defaults)
+	m := NewMatcherWithDefaults(key.root, enabled, userPath, defaults)
+
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	if existing, ok := matcherCache[key]; ok {
+		return existing
+	}
 	matcherCache[key] = m
 	return m
 }

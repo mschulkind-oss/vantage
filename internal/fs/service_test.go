@@ -675,6 +675,29 @@ func TestStopAtReposKeepsRepositoriesOutOfEveryWalk(t *testing.T) {
 	require.Equal(t, "# idea\n", got.Content)
 }
 
+func TestStopAtReposRejectsSymlinkIntoNestedRepo(t *testing.T) {
+	t.Cleanup(ClearMarkdownDirCache)
+	dir := looseRoot(t)
+
+	require.NoError(t, os.Symlink(filepath.Join(dir, "alpha", "README.md"), filepath.Join(dir, "link.md")))
+	require.NoError(t, os.Symlink(filepath.Join(dir, "alpha"), filepath.Join(dir, "linkdir")))
+
+	svc := New(Config{RootPath: dir, StopAtRepos: true})
+
+	_, ok, err := svc.ResolveFile("link.md")
+	require.NoError(t, err)
+	require.False(t, ok, "symlink into nested repo must not resolve")
+
+	_, err = svc.ReadFile("link.md")
+	require.ErrorIs(t, err, ErrInvalidPath)
+
+	_, err = svc.ReadFile("linkdir/README.md")
+	require.ErrorIs(t, err, ErrInvalidPath)
+
+	_, err = svc.ListDirectory("linkdir", Options{})
+	require.ErrorIs(t, err, ErrInvalidPath)
+}
+
 func TestHasMarkdownStopsAtRepositories(t *testing.T) {
 	t.Cleanup(ClearMarkdownDirCache)
 	dir := t.TempDir()

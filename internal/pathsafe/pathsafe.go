@@ -125,7 +125,24 @@ func containedAfterSymlinks(root, full string) bool {
 	if err != nil {
 		return false
 	}
-	return within(resolvedRoot, resolved)
+	if !within(resolvedRoot, resolved) {
+		return false
+	}
+	rel, err := filepath.Rel(resolvedRoot, resolved)
+	if err != nil {
+		return false
+	}
+	if rel != "." {
+		if ignore.IsAlwaysIgnored(rel) {
+			return false
+		}
+		for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
+			if fsname.Same(part, ".git") {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // within reports whether p is root itself or lies beneath it.

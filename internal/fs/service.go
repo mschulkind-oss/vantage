@@ -19,6 +19,7 @@ package fs
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -268,16 +269,35 @@ func (s *FileSystemService) isBoundary(full string) bool {
 }
 
 // withinBoundary reports whether full — a validated path under the root — is a
-// boundary or lies inside one, checking every directory from the root down.
+// boundary or lies inside one, checking every directory from the root down on
+// both the lexical path and its symlink-resolved target.
 func (s *FileSystemService) withinBoundary(full string) bool {
 	if !s.stopAtRepos {
 		return false
 	}
-	rel, err := filepath.Rel(s.rootPath, full)
+	if s.withinBoundaryPath(s.rootPath, full) {
+		return true
+	}
+	resolved, err := filepath.EvalSymlinks(full)
+	if err != nil {
+		return true
+	}
+	resolvedRoot := s.rootPath
+	if r, err := filepath.EvalSymlinks(s.rootPath); err == nil {
+		resolvedRoot = r
+	}
+	return s.withinBoundaryPath(resolvedRoot, resolved)
+}
+
+func (s *FileSystemService) withinBoundaryPath(root, full string) bool {
+	rel, err := filepath.Rel(root, full)
 	if err != nil || rel == "." {
 		return false
 	}
-	dir := s.rootPath
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		return true
+	}
+	dir := root
 	for _, part := range strings.Split(rel, string(os.PathSeparator)) {
 		dir = filepath.Join(dir, part)
 		if s.isBoundary(dir) {
@@ -829,6 +849,8 @@ func (s *FileSystemService) ResolveFile(path string) (full string, ok bool, err 
 	return full, true, nil
 }
 
+const maxReadFileBytes = 16 << 20
+
 // ReadFile reads path (relative to the root) and returns its content. When the
 // bytes are valid UTF-8 the encoding is "utf-8" and Content is the text;
 // otherwise the encoding is "binary" and Content is empty. A path that fails
@@ -845,8 +867,18 @@ func (s *FileSystemService) ReadFile(path string) (*model.FileContent, error) {
 		return nil, newPathError("Not a file")
 	}
 
-	data, err := os.ReadFile(full)
+	f, err := openNonBlock(full)
 	if err != nil {
+		return nil, newPathError("Not a file")
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxReadFileBytes {
+		return nil, newPathError("Not a file")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxReadFileBytes+1))
+	if err != nil || len(data) > maxReadFileBytes {
 		return nil, newPathError("Not a file")
 	}
 	if utf8.Valid(data) {

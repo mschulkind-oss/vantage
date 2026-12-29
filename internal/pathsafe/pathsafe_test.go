@@ -166,3 +166,35 @@ func TestResolveHandlesSymlinkedRoot(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, filepath.Join(linkedRoot, "a.md"), got)
 }
+
+func TestResolveRejectsSymlinkToGitOrVantage(t *testing.T) {
+	root, _ := newRoot(t)
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "docs"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".git"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".git", "config"), []byte("[core]\n"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "sub", ".git"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "sub", ".git", "HEAD"), []byte("ref: refs/heads/main\n"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".vantage", "inbox"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".vantage", "state.json"), []byte("{}"), 0o644))
+
+	require.NoError(t, os.Symlink(filepath.Join("..", ".git", "config"), filepath.Join(root, "docs", "leak.md")))
+	require.NoError(t, os.Symlink(filepath.Join("..", ".git"), filepath.Join(root, "docs", "gitdir")))
+	require.NoError(t, os.Symlink(filepath.Join("..", "sub", ".git", "HEAD"), filepath.Join(root, "docs", "subgit.md")))
+	require.NoError(t, os.Symlink(filepath.Join("..", ".vantage", "state.json"), filepath.Join(root, "docs", "vantage-leak.md")))
+	require.NoError(t, os.Symlink(filepath.Join("..", ".vantage"), filepath.Join(root, "docs", "vantagedir")))
+
+	for _, rel := range []string{
+		"docs/leak.md",
+		"docs/gitdir/config",
+		"docs/gitdir/missing",
+		"docs/subgit.md",
+		"docs/vantage-leak.md",
+		"docs/vantagedir/state.json",
+		"docs/vantagedir/inbox/x.jsonl",
+	} {
+		t.Run(rel, func(t *testing.T) {
+			_, err := Resolve(root, rel)
+			require.ErrorIs(t, err, ErrInvalid)
+		})
+	}
+}
