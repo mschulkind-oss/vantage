@@ -103,6 +103,32 @@ def read_macho_minos(binary: Path) -> tuple[int, int, int]:
     raise ValueError(f"{binary}: no macOS LC_BUILD_VERSION load command found")
 
 
+def semver_to_pep440(raw_version: str) -> str:
+    """Translate a semver version (X.Y.Z or X.Y.Z-pre) to PEP 440."""
+    if "-" not in raw_version:
+        return raw_version
+    base, pre = raw_version.split("-", 1)
+    if re.fullmatch(r"\d+", pre):
+        return f"{base}a{pre}"
+    match = re.fullmatch(r"([A-Za-z]+)(?:[.\-]?(\d+))?", pre)
+    if match:
+        ident, num = match.group(1).lower(), match.group(2) or "0"
+        if ident in ("a", "alpha"):
+            return f"{base}a{num}"
+        if ident in ("b", "beta"):
+            return f"{base}b{num}"
+        if ident in ("c", "rc", "pre", "preview"):
+            return f"{base}rc{num}"
+        if ident == "dev":
+            return f"{base}.dev{num}"
+        if ident == "post":
+            return f"{base}.post{num}"
+        return f"{base}.dev{num}"
+    digits = re.search(r"(\d+)$", pre)
+    num = digits.group(1) if digits else "0"
+    return f"{base}.dev{num}"
+
+
 def record_line(archive_path: str, data: bytes) -> str:
     digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest())
     return f"{archive_path},sha256={digest.decode().rstrip('=')},{len(data)}"
@@ -158,7 +184,8 @@ def main() -> int:
     # PEP 503 normalization, which is also the name used inside the archive.
     package = distribution.replace("-", "_")
     description = args.readme.read_text()
-    version: str = args.version
+    raw_version: str = args.version
+    version: str = semver_to_pep440(raw_version)
     tag = f"py3-none-{args.platform_tag}"
     dist_info = f"{package}-{version}.dist-info"
     data_scripts = f"{package}-{version}.data/scripts"
@@ -273,7 +300,7 @@ def main() -> int:
                 # for the bytes they installed rather than at the top of a file
                 # that has already moved on. Wheels are only ever built from a
                 # tag, which is what makes the URL resolvable.
-                f"Project-URL: Changelog, {HOMEPAGE}/releases/tag/v{version}\n"
+                f"Project-URL: Changelog, {HOMEPAGE}/releases/tag/v{raw_version}\n"
                 f"Requires-Python: {args.requires_python}\n"
                 "Description-Content-Type: text/markdown\n"
                 "\n" + description

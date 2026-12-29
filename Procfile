@@ -9,5 +9,5 @@
 # stderr: every rebuild would otherwise ask the user's real service port about
 # itself and print the startup tip into the dev log, pointing at :8000 rather
 # than the :8201 this loop is for.
-backend: VANTAGE_NO_TIPS=1 air -build.entrypoint ./tmp/vantage-dev -build.entrypoint serve -build.entrypoint --port -build.entrypoint ${DEV_BACKEND_PORT:-8200} -build.entrypoint ${TARGET_REPO:-.}
-frontend: VITE_API_TARGET=http://localhost:${DEV_BACKEND_PORT:-8200} VITE_WS_TARGET=ws://localhost:${DEV_BACKEND_PORT:-8200} cd frontend && npm run dev -- --port ${DEV_FRONTEND_PORT:-8201} ${DEV_HOST:+--host ${DEV_HOST}}
+backend: VANTAGE_NO_TIPS=1 air -build.entrypoint ./tmp/vantage-dev -build.entrypoint serve -build.entrypoint --port -build.entrypoint ${DEV_BACKEND_PORT:-8200} -build.entrypoint "${TARGET_REPO:-.}"
+frontend: cd frontend && VITE_API_TARGET="http://localhost:${DEV_BACKEND_PORT:-8200}" VITE_WS_TARGET="ws://localhost:${DEV_BACKEND_PORT:-8200}" npm run dev -- --port "${DEV_FRONTEND_PORT:-8201}" ${DEV_HOST:+--host "${DEV_HOST}"}

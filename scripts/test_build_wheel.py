@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -67,7 +68,7 @@ class BuildWheelMacOSTagTest(unittest.TestCase):
         self.out_dir = self.root / "wheels"
 
     def run_build_wheel(
-        self, binary: Path, platform_tag: str
+        self, binary: Path, platform_tag: str, version: str = "0.0.0"
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
@@ -86,7 +87,7 @@ class BuildWheelMacOSTagTest(unittest.TestCase):
                 "--platform-tag",
                 platform_tag,
                 "--version",
-                "0.0.0",
+                version,
                 "--out-dir",
                 str(self.out_dir),
             ],
@@ -145,6 +146,62 @@ class BuildWheelMacOSTagTest(unittest.TestCase):
         res = self.run_build_wheel(binary, "manylinux_2_17_x86_64")
         self.assertEqual(res.returncode, 0, msg=res.stderr)
         self.assertEqual(len(list(self.out_dir.glob("*.whl"))), 1)
+
+    def test_translates_semver_prerelease_to_pep440_and_keeps_raw_tag_url(self) -> None:
+        binary = self.root / "linux-bin"
+        binary.write_bytes(b"\x7fELF" + b"\x00" * 64)
+        cases = [
+            ("0.4.0-rc.1", "0.4.0rc1"),
+            ("0.4.0-alpha.2", "0.4.0a2"),
+            ("0.4.0-beta.3", "0.4.0b3"),
+            ("0.4.0-pre", "0.4.0rc0"),
+            ("0.4.0-dev.4", "0.4.0.dev4"),
+            ("0.4.0-next.1", "0.4.0.dev1"),
+        ]
+        for raw_ver, pep_ver in cases:
+            with self.subTest(raw_ver=raw_ver):
+                out_dir = self.root / f"wheels-{pep_ver}"
+                res = subprocess.run(
+                    [
+                        sys.executable,
+                        str(BUILD_WHEEL),
+                        "--binary",
+                        str(binary),
+                        "--distribution",
+                        "vantage-md",
+                        "--script",
+                        "vantage",
+                        "--summary",
+                        "Test wheel",
+                        "--readme",
+                        str(self.readme),
+                        "--platform-tag",
+                        "manylinux_2_17_x86_64",
+                        "--version",
+                        raw_ver,
+                        "--out-dir",
+                        str(out_dir),
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res.returncode, 0, msg=res.stderr)
+                expected_whl = (
+                    out_dir / f"vantage_md-{pep_ver}-py3-none-manylinux_2_17_x86_64.whl"
+                )
+                self.assertTrue(
+                    expected_whl.is_file(),
+                    f"expected {expected_whl}, got {list(out_dir.glob('*.whl'))}",
+                )
+                with zipfile.ZipFile(expected_whl) as zf:
+                    metadata = zf.read(
+                        f"vantage_md-{pep_ver}.dist-info/METADATA"
+                    ).decode()
+                    self.assertIn(f"Version: {pep_ver}\n", metadata)
+                    self.assertIn(
+                        f"Project-URL: Changelog, https://github.com/mschulkind-oss/vantage/releases/tag/v{raw_ver}\n",
+                        metadata,
+                    )
 
 
 if __name__ == "__main__":

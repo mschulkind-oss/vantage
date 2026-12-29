@@ -55,6 +55,26 @@ jobs:
           ref: refs/tags/v${{ inputs.version }}
           fetch-depth: 0
 
+      - name: Validate release inputs and tag ancestry
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          TAG_SHA: ${{ inputs.tag_sha }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s\n' "$RELEASE_VERSION" | awk 'NR == 1 && /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ { ok=1 } END { exit !(ok && NR == 1) }'; then
+            echo "::error::invalid release version '$RELEASE_VERSION' (want X.Y.Z or X.Y.Z-pre)."
+            exit 1
+          fi
+          if [ -n "$TAG_SHA" ] && [ "$(git rev-parse HEAD)" != "$TAG_SHA" ]; then
+            echo "::error::tag v${RELEASE_VERSION} HEAD ($(git rev-parse HEAD)) does not match tag_sha ($TAG_SHA)."
+            exit 1
+          fi
+          if [ -n "$RELEASE_SHA" ] && [ "$(git rev-parse HEAD^ 2>/dev/null || true)" != "$RELEASE_SHA" ]; then
+            echo "::error::tag v${RELEASE_VERSION} parent ($(git rev-parse HEAD^ 2>/dev/null || true)) does not match sha ($RELEASE_SHA)."
+            exit 1
+          fi
+
       - name: Extract the release notes from the tag's CHANGELOG.md
         env:
           RELEASE_VERSION: ${{ inputs.version }}
@@ -109,6 +129,26 @@ jobs:
         with:
           ref: refs/tags/v${{ inputs.version }}
           fetch-depth: 0
+
+      - name: Validate release inputs and tag ancestry
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_SHA: ${{ inputs.sha }}
+          TAG_SHA: ${{ inputs.tag_sha }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s\n' "$RELEASE_VERSION" | awk 'NR == 1 && /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ { ok=1 } END { exit !(ok && NR == 1) }'; then
+            echo "::error::invalid release version '$RELEASE_VERSION' (want X.Y.Z or X.Y.Z-pre)."
+            exit 1
+          fi
+          if [ -n "$TAG_SHA" ] && [ "$(git rev-parse HEAD)" != "$TAG_SHA" ]; then
+            echo "::error::tag v${RELEASE_VERSION} HEAD ($(git rev-parse HEAD)) does not match tag_sha ($TAG_SHA)."
+            exit 1
+          fi
+          if [ -n "$RELEASE_SHA" ] && [ "$(git rev-parse HEAD^ 2>/dev/null || true)" != "$RELEASE_SHA" ]; then
+            echo "::error::tag v${RELEASE_VERSION} parent ($(git rev-parse HEAD^ 2>/dev/null || true)) does not match sha ($RELEASE_SHA)."
+            exit 1
+          fi
 
       - name: Install mise (go, node, bun)
         uses: jdx/mise-action@v5
@@ -202,10 +242,24 @@ jobs:
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: tap
 
+      - name: Validate release version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s\n' "$RELEASE_VERSION" | awk 'NR == 1 && /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ { ok=1 } END { exit !(ok && NR == 1) }'; then
+            echo "::error::invalid release version '$RELEASE_VERSION' (want X.Y.Z or X.Y.Z-pre)."
+            exit 1
+          fi
+
       - name: Generate the formula
-        run: ./scripts/update-brew-tap.sh "${{ inputs.version }}" tap
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: ./scripts/update-brew-tap.sh "$RELEASE_VERSION" tap
 
       - name: Commit and push to the tap
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           cd tap
@@ -216,7 +270,7 @@ jobs:
             echo "Formula unchanged; nothing to commit."
             exit 0
           fi
-          git commit -m "vantage ${{ inputs.version }}"
+          git commit -m "vantage ${RELEASE_VERSION}"
           git push
 
   dispatch-publish:
@@ -229,9 +283,15 @@ jobs:
       - name: Dispatch publish.yml for PyPI and npm OIDC publishing
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
+          if ! printf '%s\n' "$RELEASE_VERSION" | awk 'NR == 1 && /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ { ok=1 } END { exit !(ok && NR == 1) }'; then
+            echo "::error::invalid release version '$RELEASE_VERSION' (want X.Y.Z or X.Y.Z-pre)."
+            exit 1
+          fi
           gh workflow run publish.yml \
-            --repo "${{ github.repository }}" \
+            --repo "$GITHUB_REPOSITORY" \
             --ref main \
-            -f "version=${{ inputs.version }}"
+            -f "version=${RELEASE_VERSION}"

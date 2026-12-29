@@ -351,13 +351,19 @@ func (g *gate) requireJobs(ctx context.Context, runID int64, attempt int) error 
 			families[family][item.Name] = true
 		}
 	}
-	for _, required := range []string{"secrets-scan", "commits", "check", "compat-previous", "e2e"} {
+	for _, required := range []string{"secrets-scan", "commits", "check-go", "check-js", "compat-previous", "e2e"} {
 		if len(families[required]) == 0 {
 			return fmt.Errorf("completed CI run is missing required job family %q", required)
 		}
 	}
-	if len(families["check"]) < 2 {
-		return errors.New("completed CI run is missing a required check OS matrix job")
+	if len(families["check-go"]) < 2 {
+		return errors.New("completed CI run is missing a required check-go OS matrix job")
+	}
+	if len(families["check-js"]) < 2 {
+		return errors.New("completed CI run is missing a required check-js OS matrix job")
+	}
+	if len(families["e2e"]) < 4 {
+		return errors.New("completed CI run is missing a required e2e shard job")
 	}
 	return nil
 }
@@ -663,7 +669,7 @@ func newestDispatched(runs []run, repo, sha string, workflowID int64, before map
 }
 
 func jobFamily(name string) string {
-	for _, family := range []string{"secrets-scan", "commits", "check", "compat-previous", "e2e"} {
+	for _, family := range []string{"secrets-scan", "commits", "check-go", "check-js", "compat-previous", "e2e"} {
 		if name == family || strings.HasPrefix(name, family+" (") {
 			return family
 		}

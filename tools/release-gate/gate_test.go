@@ -204,7 +204,7 @@ func TestRunAndJobPaginationAreConsumed(t *testing.T) {
 }
 
 func TestMissingRequiredOrFailedJobsRefuse(t *testing.T) {
-	for _, mode := range []string{"missing-e2e", "failed-check", "empty", "duplicate-matrix"} {
+	for _, mode := range []string{"missing-e2e", "missing-e2e-shard", "missing-check-go", "missing-check-js", "failed-check", "empty", "duplicate-matrix"} {
 		t.Run(mode, func(t *testing.T) {
 			api := newFakeAPI()
 			api.runs = []run{testRun(100, 1, "completed", "success")}
@@ -611,7 +611,34 @@ func (api *fakeAPI) serveJobs(w http.ResponseWriter, r *http.Request) {
 	if api.jobMode == "missing-e2e" {
 		filtered := jobs[:0]
 		for _, item := range jobs {
-			if item.Name != "e2e" {
+			if jobFamily(item.Name) != "e2e" {
+				filtered = append(filtered, item)
+			}
+		}
+		jobs = filtered
+	}
+	if api.jobMode == "missing-e2e-shard" {
+		filtered := jobs[:0]
+		for _, item := range jobs {
+			if item.Name != "e2e (4)" {
+				filtered = append(filtered, item)
+			}
+		}
+		jobs = filtered
+	}
+	if api.jobMode == "missing-check-go" {
+		filtered := jobs[:0]
+		for _, item := range jobs {
+			if item.Name != "check-go (macos-latest)" {
+				filtered = append(filtered, item)
+			}
+		}
+		jobs = filtered
+	}
+	if api.jobMode == "missing-check-js" {
+		filtered := jobs[:0]
+		for _, item := range jobs {
+			if item.Name != "check-js (macos-latest)" {
 				filtered = append(filtered, item)
 			}
 		}
@@ -619,7 +646,7 @@ func (api *fakeAPI) serveJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	if api.jobMode == "failed-check" {
 		for i := range jobs {
-			if strings.HasPrefix(jobs[i].Name, "check (") {
+			if strings.HasPrefix(jobs[i].Name, "check-go (") {
 				jobs[i].Conclusion = "failure"
 				break
 			}
@@ -627,8 +654,8 @@ func (api *fakeAPI) serveJobs(w http.ResponseWriter, r *http.Request) {
 	}
 	if api.jobMode == "duplicate-matrix" {
 		for i := range jobs {
-			if strings.HasPrefix(jobs[i].Name, "check (") {
-				jobs[i].Name = "check (same)"
+			if strings.HasPrefix(jobs[i].Name, "check-go (") {
+				jobs[i].Name = "check-go (same)"
 			}
 		}
 	}
@@ -975,9 +1002,14 @@ func successfulJobs() []job {
 	return []job{
 		{Name: "secrets-scan", Conclusion: "success"},
 		{Name: "commits", Conclusion: "success"},
-		{Name: "check (ubuntu-latest)", Conclusion: "success"},
-		{Name: "check (macos-latest)", Conclusion: "success"},
+		{Name: "check-go (ubuntu-latest)", Conclusion: "success"},
+		{Name: "check-go (macos-latest)", Conclusion: "success"},
+		{Name: "check-js (ubuntu-latest)", Conclusion: "success"},
+		{Name: "check-js (macos-latest)", Conclusion: "success"},
 		{Name: "compat-previous", Conclusion: "success"},
-		{Name: "e2e", Conclusion: "success"},
+		{Name: "e2e (1)", Conclusion: "success"},
+		{Name: "e2e (2)", Conclusion: "success"},
+		{Name: "e2e (3)", Conclusion: "success"},
+		{Name: "e2e (4)", Conclusion: "success"},
 	}
 }

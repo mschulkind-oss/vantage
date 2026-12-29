@@ -458,8 +458,13 @@ release *args:
     if [ -n "$refs" ]; then
         tagged="$(printf '%s\n' "$refs" | awk -v peeled="refs/tags/v$v^{}" '$2 == peeled { print $1 }')"
         [ -n "$tagged" ] || tagged="$(printf '%s\n' "$refs" | awk 'NR == 1 { print $1 }')"
-        if [ "$tagged" = "$sha" ]; then
-            echo "v$v is already tagged at HEAD; requesting it again, which only a tag-only release can resume (docs/reference/release-process.md#resuming-a-tag-only-release)."
+        if ! git fetch --quiet --no-tags origin "refs/tags/v$v"; then
+            echo "✗ could not fetch refs/tags/v$v from origin — restore connectivity and retry. No release request was sent." >&2
+            exit 1
+        fi
+        tag_parent="$(git rev-parse "FETCH_HEAD^" 2>/dev/null || true)"
+        if [ "$tag_parent" = "$sha" ]; then
+            echo "v$v is already tagged for HEAD ($sha); requesting it again, which only a tag-only release can resume (docs/reference/release-process.md#resuming-a-tag-only-release)."
         elif [ "$(sh scripts/release-version.sh --unreleased)" = content ]; then
             echo "✗ v$v, CHANGELOG.md's newest dated section, is already tagged at $tagged, and [Unreleased] holds the changes since — rename '## [Unreleased]' to '## [X.Y.Z] - $(date -u +%Y-%m-%d)' for the next version, commit, and run 'just release' again. No release request was sent." >&2
             exit 1

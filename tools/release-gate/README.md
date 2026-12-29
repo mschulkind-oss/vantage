@@ -22,8 +22,10 @@ The helper waits through queued/running states and missing runs until the deadli
 non-success conclusions immediately; a cancelled run, which `ci.yml`'s concurrency group leaves when a
 newer push supersedes it, is refused with the `gh workflow run ci.yml --repo OWNER/REPO --ref main -f sha=SHA`
 that proves the exact commit. It verifies the latest run attempt and paginates the jobs endpoint, requiring
-successful `secrets-scan`, `commits`, `compat-previous`, `e2e`, and both `check` OS matrix jobs
-(`check (ubuntu-latest)` and `check (macos-latest)`). If these job IDs or matrix cardinalities change in
+successful `secrets-scan`, `commits`, `compat-previous`, both `check-go` OS matrix jobs
+(`check-go (ubuntu-latest)` and `check-go (macos-latest)`), both `check-js` OS matrix jobs
+(`check-js (ubuntu-latest)` and `check-js (macos-latest)`), and all four `e2e` shard jobs
+(`e2e (1)` through `e2e (4)`). If these job IDs or matrix cardinalities change in
 `ci.yml`, update this fixed gate and its fixtures with the workflow change.
 
 Optional credentials are read only from `GH_TOKEN`, then `GITHUB_TOKEN`; there is no token flag. Redirects

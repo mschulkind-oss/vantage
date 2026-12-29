@@ -94,8 +94,8 @@ jobs:
           set -euo pipefail
           python3 -m venv /tmp/wheelcheck
           /tmp/wheelcheck/bin/pip install --quiet \
-            "wheels/vantage_md-${RELEASE_VERSION}-py3-none-manylinux_2_17_x86_64.whl" \
-            "wheels/vantage_check-${RELEASE_VERSION}-py3-none-manylinux_2_28_x86_64.whl"
+            wheels/vantage_md-*-py3-none-manylinux_2_17_x86_64.whl \
+            wheels/vantage_check-*-py3-none-manylinux_2_28_x86_64.whl
           /tmp/wheelcheck/bin/vantage --version | grep -F "${RELEASE_VERSION}"
           /tmp/wheelcheck/bin/vantage-md --version
           /tmp/wheelcheck/bin/vantage-check --version | grep -F "${RELEASE_VERSION}"
@@ -138,6 +138,13 @@ jobs:
         run: cp CHANGELOG.md packages/vantage-md/CHANGELOG.md
 
       - name: Publish to npm
-        run: npm publish --provenance --access public --workspace vantage-md
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag_flag=""
+          if [[ "$RELEASE_VERSION" == *-* ]]; then
+            tag_flag="--tag next"
+          fi
+          npm publish --provenance --access public --workspace vantage-md $tag_flag
