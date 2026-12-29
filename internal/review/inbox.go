@@ -26,6 +26,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -239,7 +240,7 @@ func (s *Store) consumeInboxFile(root, repo, name string) []string {
 		byDoc[l.Path] = append(byDoc[l.Path], ResponseEntry{
 			ShortID: shortID,
 			Summary: l.Summary,
-			Nonce:   deliveryNonce(l.Nonce, l.Path, shortID, l.Summary, outcome),
+			Nonce:   deliveryNonce(l.Nonce, l.Path, shortID, l.Summary, outcome, round, l.RootTextVersion),
 			Round:   round,
 
 			RootVersion: l.RootTextVersion,
@@ -291,14 +292,11 @@ func (s *Store) consumeInboxFile(root, repo, name string) []string {
 // keyless deliveries therefore collapse into one; they already do within a
 // single batch, and only lines that ignored the documented nonce rule are
 // affected at all.
-func deliveryNonce(nonce, path, shortID, summary, outcome string) string {
+func deliveryNonce(nonce, path, shortID, summary, outcome string, round int, rootTextVersion string) string {
 	if nonce != "" {
 		return nonce
 	}
-	payload := path + "\x00" + shortID + "\x00" + summary
-	if outcome != "" {
-		payload += "\x00" + outcome
-	}
+	payload := path + "\x00" + shortID + "\x00" + summary + "\x00" + outcome + "\x00" + strconv.Itoa(round) + "\x00" + rootTextVersion
 	sum := sha256.Sum256([]byte(payload))
 	return "auto-" + hex.EncodeToString(sum[:])
 }

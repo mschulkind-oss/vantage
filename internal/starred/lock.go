@@ -116,11 +116,21 @@ func releaseLock(lockPath, token string) {
 // whether it did. A lock that vanished on its own also counts: the next
 // exclusive create will win.
 //
-// The token is re-read immediately before the delete, so a lock replaced
-// between the staleness check and the removal is left to its new owner rather
-// than deleted out from under it.
+// The file is opened first and stat'd via its descriptor, then re-stat'd
+// immediately before removal with os.SameFile so a lock replaced between the
+// staleness check and the removal is left to its new owner rather than deleted
+// out from under it.
 func breakStaleLock(lockPath string) bool {
-	info, err := os.Stat(lockPath)
+	return breakStaleLockWithHook(lockPath, nil)
+}
+
+func breakStaleLockWithHook(lockPath string, beforeRemove func()) bool {
+	f, err := os.Open(lockPath)
+	if err != nil {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	info, err := f.Stat()
+	_ = f.Close()
 	if err != nil {
 		return errors.Is(err, fs.ErrNotExist)
 	}
@@ -129,18 +139,21 @@ func breakStaleLock(lockPath string) bool {
 		return false
 	}
 
-	before, err := os.ReadFile(lockPath)
+	if beforeRemove != nil {
+		beforeRemove()
+	}
+
+	// Re-stat by path right before unlinking so a lock replaced by a
+	// concurrent writer after we opened it is never deleted out from under it.
+	cur, err := os.Stat(lockPath)
 	if err != nil {
 		return errors.Is(err, fs.ErrNotExist)
 	}
-	after, err := os.ReadFile(lockPath)
-	if err != nil {
-		return errors.Is(err, fs.ErrNotExist)
-	}
-	if string(before) != string(after) {
+	if !os.SameFile(info, cur) || time.Since(cur.ModTime()) < lockStale {
 		return false
 	}
 
 	slog.Warn("starred: breaking stale lock", "path", lockPath, "age", age)
-	return os.Remove(lockPath) == nil
+	err = os.Remove(lockPath)
+	return err == nil || errors.Is(err, fs.ErrNotExist)
 }

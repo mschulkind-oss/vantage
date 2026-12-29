@@ -176,3 +176,32 @@ func TestMoveTakesBothLocksWithoutDeadlock(t *testing.T) {
 	}
 	require.ElementsMatch(t, []string{"cx", "cy"}, commentIDs(both))
 }
+
+func TestMoveIntoExistingDestinationPreservesSrcSessions(t *testing.T) {
+	s := NewStore(t.TempDir())
+	src := reviewWith("old.md", []string{"c1"})
+	src.Sessions = []model.CommentSession{
+		{ID: "s-src", CommentID: "c1", State: model.SessionOpen},
+		{ID: "s-shared", CommentID: "c1", State: model.SessionOpen},
+	}
+	dst := reviewWith("new.md", []string{"c2"})
+	dst.Sessions = []model.CommentSession{
+		{ID: "s-dst", CommentID: "c2", State: model.SessionOpen},
+		{ID: "s-shared", CommentID: "c2", State: model.SessionClosed},
+	}
+	require.NoError(t, s.Save("old.md", "", src))
+	require.NoError(t, s.Save("new.md", "", dst))
+
+	got, moved, err := s.Move("old.md", "new.md", "")
+	require.NoError(t, err)
+	require.True(t, moved)
+
+	ids := make([]string, 0, len(got.Sessions))
+	byID := make(map[string]model.CommentSession, len(got.Sessions))
+	for _, sess := range got.Sessions {
+		ids = append(ids, sess.ID)
+		byID[sess.ID] = sess
+	}
+	require.ElementsMatch(t, []string{"s-dst", "s-shared", "s-src"}, ids)
+	require.Equal(t, model.SessionClosed, byID["s-shared"].State, "destination session wins on duplicate ID")
+}

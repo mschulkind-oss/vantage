@@ -14,6 +14,7 @@ package review
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"hash/fnv"
 	"io/fs"
 	"log/slog"
@@ -22,6 +23,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mschulkind-oss/vantage/internal/model"
 )
@@ -152,10 +154,32 @@ func (s *Store) getLocked(filePath, repo string) (*model.ReviewData, error) {
 	}
 	var data model.ReviewData
 	if err := json.Unmarshal(raw, &data); err != nil {
-		slog.Warn("review: failed to parse review file; treating as absent", "path", p, "error", err)
+		backup, bErr := backupCorruptFile(p)
+		if bErr != nil {
+			slog.Warn("review: failed to parse review file; backup failed", "path", p, "error", err, "backupError", bErr)
+			return nil, fmt.Errorf("review: corrupt store file %s (backup failed: %w)", p, bErr)
+		}
+		slog.Warn("review: failed to parse review file; backed up and treating as absent", "path", p, "backup", backup, "error", err)
 		return nil, nil
 	}
 	return &data, nil
+}
+
+func backupCorruptFile(path string) (string, error) {
+	dir := filepath.Dir(path)
+	base := filepath.Base(path)
+	prefix := fmt.Sprintf("%s.corrupt-%s-", base, time.Now().UTC().Format("20060102T150405"))
+	f, err := os.CreateTemp(dir, prefix+"*")
+	if err != nil {
+		return "", err
+	}
+	backup := f.Name()
+	_ = f.Close()
+	if err := os.Rename(path, backup); err != nil {
+		_ = os.Remove(backup)
+		return "", err
+	}
+	return backup, nil
 }
 
 // Save writes data for filePath in repo atomically: it marshals to a temp file
@@ -202,6 +226,13 @@ func (s *Store) saveLocked(filePath, repo string, data *model.ReviewData) error 
 	}
 
 	dst := s.reviewFile(filePath, repo)
+	if existing, err := os.ReadFile(dst); err == nil && !json.Valid(existing) {
+		backup, bErr := backupCorruptFile(dst)
+		if bErr != nil {
+			return fmt.Errorf("review: corrupt store file %s (backup failed: %w)", dst, bErr)
+		}
+		slog.Warn("review: backed up corrupt store file before save", "path", dst, "backup", backup)
+	}
 	if err := os.Rename(tmpName, dst); err != nil {
 		return err
 	}
@@ -278,6 +309,15 @@ func (s *Store) Move(from, to, repo string) (*model.ReviewData, bool, error) {
 		for _, id := range src.DeletedIDs {
 			if !slices.Contains(moved.DeletedIDs, id) {
 				moved.DeletedIDs = append(moved.DeletedIDs, id)
+			}
+		}
+		haveSess := make(map[string]struct{}, len(dst.Sessions))
+		for _, sess := range dst.Sessions {
+			haveSess[sess.ID] = struct{}{}
+		}
+		for _, sess := range src.Sessions {
+			if _, dup := haveSess[sess.ID]; !dup {
+				moved.Sessions = append(moved.Sessions, sess)
 			}
 		}
 		if n := len(moved.Nonces); n > maxNonces {

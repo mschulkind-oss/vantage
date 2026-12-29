@@ -461,3 +461,39 @@ func TestSaveOverwritesAnExistingStore(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 }
+
+func TestAddRefusesForeignRootWithoutOverwriting(t *testing.T) {
+	s := newTestStore(t)
+	require.NoError(t, os.MkdirAll(filepath.Dir(s.path), 0o755))
+	raw, err := json.Marshal(file{Root: "/some/other/project", Entries: []Entry{{Path: "secret.md"}}})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(s.path, raw, 0o644))
+
+	_, err = s.Add(Entry{Path: "mine.md"})
+	require.ErrorIs(t, err, ErrForeignRoot)
+
+	_, _, err = s.Remove("", "secret.md")
+	require.ErrorIs(t, err, ErrForeignRoot)
+
+	after, err := os.ReadFile(s.path)
+	require.NoError(t, err)
+	require.Equal(t, raw, after, "foreign-root store file must remain untouched")
+}
+
+func TestAddBacksUpCorruptFileBeforeWriting(t *testing.T) {
+	s := newTestStore(t)
+	require.NoError(t, os.MkdirAll(filepath.Dir(s.path), 0o755))
+	corrupt := []byte("{not valid json")
+	require.NoError(t, os.WriteFile(s.path, corrupt, 0o644))
+
+	entries, err := s.Add(Entry{Path: "a.md"})
+	require.NoError(t, err)
+	require.Len(t, entries, 1)
+
+	matches, err := filepath.Glob(s.path + ".corrupt-*")
+	require.NoError(t, err)
+	require.Len(t, matches, 1, "corrupt file must be backed up")
+	backedUp, err := os.ReadFile(matches[0])
+	require.NoError(t, err)
+	require.Equal(t, corrupt, backedUp)
+}

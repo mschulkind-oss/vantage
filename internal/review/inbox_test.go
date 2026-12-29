@@ -588,3 +588,34 @@ func TestConsumeInboxOutcomeChangeAndRetries(t *testing.T) {
 	require.Equal(t, "deferred", data.Comments[0].Reactions[2].Outcome)
 	require.Equal(t, "recorded", data.Comments[0].Reactions[3].Outcome)
 }
+
+func TestConsumeInboxKeylessFollowUpWithDifferentRoundOrRootVersion(t *testing.T) {
+	root := t.TempDir()
+	s := NewStore(t.TempDir())
+	seedDocWithComment(t, s, root, "a.md", "c1a2b3c4deadbeef", cmdDoc, 3)
+
+	// Round 0 keyless delivery.
+	writeInboxFile(t, root, "1.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":0,"root_text_version":"v1","summary":"done"}`+"\n")
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+
+	// Follow-up round 1 keyless delivery with identical summary must not be dropped.
+	writeInboxFile(t, root, "2.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":1,"root_text_version":"v1","summary":"done"}`+"\n")
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+
+	// Different root_text_version with identical summary on round 2 must not be dropped.
+	writeInboxFile(t, root, "3.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","round":2,"root_text_version":"v2","summary":"done"}`+"\n")
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+
+	data, err := s.Get("a.md", "")
+	require.NoError(t, err)
+	require.Len(t, data.Comments[0].Reactions, 3)
+
+	// Synthesized nonces must also differ when only root_text_version changes.
+	require.NotEqual(t,
+		deliveryNonce("", "a.md", "c1a2b3c4", "done", "", 1, "v1"),
+		deliveryNonce("", "a.md", "c1a2b3c4", "done", "", 1, "v2"),
+	)
+}

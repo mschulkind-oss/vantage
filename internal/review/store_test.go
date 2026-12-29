@@ -566,3 +566,21 @@ func TestDefaultStoreUsesLiteralPath(t *testing.T) {
 	require.True(t, filepath.IsAbs(s.Dir()) || s.Dir() == filepath.Join(".local", "share", "vantage", "reviews"))
 	require.Contains(t, s.Dir(), filepath.Join(".local", "share", "vantage", "reviews"))
 }
+
+func TestCorruptReviewFileIsBackedUpBeforeOverwrite(t *testing.T) {
+	dir := t.TempDir()
+	s := NewStore(dir)
+	p := s.reviewFile("broken.md", "")
+	corrupt := []byte("{not valid json")
+	require.NoError(t, os.WriteFile(p, corrupt, 0o644))
+
+	// Direct Save must back up the corrupt file instead of silently overwriting it.
+	require.NoError(t, s.Save("broken.md", "", model.NewReviewData("broken.md")))
+
+	matches, err := filepath.Glob(p + ".corrupt-*")
+	require.NoError(t, err)
+	require.Len(t, matches, 1, "corrupt review file must be backed up")
+	backedUp, err := os.ReadFile(matches[0])
+	require.NoError(t, err)
+	require.Equal(t, corrupt, backedUp)
+}

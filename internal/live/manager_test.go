@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -283,4 +284,32 @@ func (r *levelRecorder) count() int                         { return len(r.recor
 func (r *levelRecorder) last() (slog.Level, string) {
 	rec := r.records[len(r.records)-1]
 	return rec.Level, rec.Message
+}
+
+// TestWriteLoopTimeoutEvictsStalledClient verifies that a stalled TCP client
+// (never reading from its socket) trips the write timeout, evicts the client,
+// and closes the socket instead of leaking writeLoop.
+func TestWriteLoopTimeoutEvictsStalledClient(t *testing.T) {
+	m := NewManager(quietLogger(), nil)
+	m.writeTimeout = 50 * time.Millisecond
+
+	c, srv := dialTestServer(t, m, nil, "http://localhost:5173")
+	defer srv.Close()
+	defer c.CloseNow()
+
+	require.Eventually(t, func() bool { return m.Count() == 1 }, time.Second, 10*time.Millisecond)
+
+	// Client intentionally stops reading. Push large payloads until the kernel
+	// TCP send buffer fills and ws.Write blocks long enough to hit writeTimeout.
+	payload := map[string]any{"type": "files_changed", "pad": strings.Repeat("x", 256<<10)}
+	for range 64 {
+		if m.Count() == 0 {
+			break
+		}
+		m.Broadcast(payload)
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	require.Eventually(t, func() bool { return m.Count() == 0 }, 3*time.Second, 20*time.Millisecond,
+		"stalled client must be evicted by write timeout or slow-client eviction")
 }

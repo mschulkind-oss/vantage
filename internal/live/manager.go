@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/coder/websocket"
 )
@@ -26,6 +27,10 @@ import (
 // falls this far behind the broadcaster is treated as a slow client and
 // evicted instead of stalling every other connection.
 const sendBuffer = 32
+
+// defaultWriteTimeout bounds a single WebSocket write so a stalled TCP peer
+// cannot wedge writeLoop indefinitely even before sendBuffer overflows.
+const defaultWriteTimeout = 5 * time.Second
 
 // conn wraps a single WebSocket connection with its own buffered send channel.
 // The writer goroutine is the sole writer of the connection, which keeps the
@@ -56,6 +61,9 @@ type Manager struct {
 	// allowedOrigins are extra WebSocket-origin hostnames permitted beyond the
 	// always-allowed loopback names. Read-only after construction.
 	allowedOrigins map[string]struct{}
+
+	// writeTimeout bounds each ws.Write in writeLoop; <= 0 uses defaultWriteTimeout.
+	writeTimeout time.Duration
 }
 
 // NewManager returns an empty Manager. If logger is nil the default slog logger
@@ -122,9 +130,15 @@ func (m *Manager) disconnect(c *conn) {
 	m.logger.Info("websocket disconnected", "addr", c.addr, "total", total)
 }
 
-// stop signals the writer goroutine to exit exactly once.
+// stop signals the writer goroutine to exit exactly once and closes the
+// underlying socket immediately so a blocked Write or Read unblocks.
 func (c *conn) stop() {
-	c.closeOnce.Do(func() { close(c.closed) })
+	c.closeOnce.Do(func() {
+		close(c.closed)
+		if c.ws != nil {
+			_ = c.ws.CloseNow()
+		}
+	})
 }
 
 // writeLoop is the single writer for c. It drains the send channel until the
@@ -134,6 +148,10 @@ func (m *Manager) writeLoop(ctx context.Context, c *conn) {
 		// CloseNow is safe to call repeatedly and unblocks any peer.
 		_ = c.ws.CloseNow()
 	}()
+	timeout := m.writeTimeout
+	if timeout <= 0 {
+		timeout = defaultWriteTimeout
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -141,7 +159,10 @@ func (m *Manager) writeLoop(ctx context.Context, c *conn) {
 		case <-c.closed:
 			return
 		case msg := <-c.send:
-			if err := c.ws.Write(ctx, websocket.MessageText, msg); err != nil {
+			wctx, cancel := context.WithTimeout(ctx, timeout)
+			err := c.ws.Write(wctx, websocket.MessageText, msg)
+			cancel()
+			if err != nil {
 				m.logger.Debug("websocket write failed, evicting", "addr", c.addr, "error", err)
 				m.disconnect(c)
 				return

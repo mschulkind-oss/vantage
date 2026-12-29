@@ -22,6 +22,10 @@ import (
 // dirName is the subdirectory of the user config dir holding one file per root.
 const dirName = "starred"
 
+// ErrForeignRoot is returned when a write encounters an existing store file
+// whose root does not match the Store's root.
+var ErrForeignRoot = errors.New("starred: store file belongs to another root")
+
 // Store reads and writes the single JSON file backing one root's bookmarks.
 //
 // One mutex, not the review store's shard array: a Store owns exactly one file,
@@ -251,7 +255,7 @@ func (s *Store) Add(e Entry) ([]Entry, error) {
 	}
 	defer unlock()
 
-	f, err := s.loadLocked()
+	f, err := s.loadForWriteLocked()
 	if err != nil {
 		return nil, err
 	}
@@ -291,7 +295,7 @@ func (s *Store) Remove(repo, path string) ([]Entry, bool, error) {
 	}
 	defer unlock()
 
-	f, err := s.loadLocked()
+	f, err := s.loadForWriteLocked()
 	if err != nil {
 		return nil, false, err
 	}
@@ -314,6 +318,59 @@ func (s *Store) Remove(repo, path string) ([]Entry, bool, error) {
 		return nil, false, err
 	}
 	return f.Entries, true, nil
+}
+
+// loadForWriteLocked reads and validates the store file before a mutation
+// (caller must hold s.mu and the cross-process file lock). Corrupt JSON is
+// backed up rather than silently overwritten; a file belonging to another root
+// is refused with ErrForeignRoot.
+func (s *Store) loadForWriteLocked() (*file, error) {
+	empty := &file{Root: s.root, Entries: []Entry{}}
+
+	raw, err := os.ReadFile(s.path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return empty, nil
+		}
+		return nil, err
+	}
+
+	var f file
+	if err := json.Unmarshal(raw, &f); err != nil {
+		backup, bErr := backupCorruptFile(s.path)
+		if bErr != nil {
+			return nil, fmt.Errorf("starred: unreadable store file %s (backup failed: %w)", s.path, bErr)
+		}
+		slog.Warn("starred: backed up corrupt store file", "path", s.path, "backup", backup, "error", err)
+		return empty, nil
+	}
+	if f.Root != s.root {
+		slog.Warn("starred: refusing to modify store file belonging to another root",
+			"path", s.path, "want", s.root, "got", f.Root)
+		return nil, fmt.Errorf("%w: %s has root %q, want %q", ErrForeignRoot, s.path, f.Root, s.root)
+	}
+	if f.Entries == nil {
+		f.Entries = []Entry{}
+	}
+	SortEntries(f.Entries)
+	return &f, nil
+}
+
+func backupCorruptFile(path string) (string, error) {
+	dir := filepath.Dir(path)
+	base := filepath.Base(path)
+	prefix := fmt.Sprintf("%s.corrupt-%s-", base, time.Now().UTC().Format("20060102T150405"))
+	f, err := os.CreateTemp(dir, prefix+"*")
+	if err != nil {
+		return "", err
+	}
+	backup := f.Name()
+	_ = f.Close()
+	if err := os.Rename(path, backup); err != nil {
+		_ = os.Remove(backup)
+		return "", err
+	}
+	return backup, nil
 }
 
 // loadLocked reads and sorts the store file. Callers must hold s.mu.

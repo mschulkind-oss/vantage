@@ -102,6 +102,30 @@ func TestStaleBreakLeavesALockThatChangedUnderIt(t *testing.T) {
 
 	require.False(t, breakStaleLock(lockPath), "a fresh lock is not stale")
 	require.FileExists(t, lockPath)
+
+	// Simulate a stale lock that is broken and replaced by a concurrent writer
+	// between the initial staleness check and os.Remove.
+	old := time.Now().Add(-2 * lockStale)
+	require.NoError(t, os.Chtimes(lockPath, old, old))
+
+	var concurrentRelease func()
+	var concurrentToken []byte
+	broke := breakStaleLockWithHook(lockPath, func() {
+		require.NoError(t, os.Remove(lockPath))
+		var acqErr error
+		concurrentRelease, acqErr = s.acquireFileLock()
+		require.NoError(t, acqErr)
+		var readErr error
+		concurrentToken, readErr = os.ReadFile(lockPath)
+		require.NoError(t, readErr)
+	})
+	require.False(t, broke, "must not break a lock replaced concurrently")
+	require.NotNil(t, concurrentRelease)
+	defer concurrentRelease()
+
+	afterToken, err := os.ReadFile(lockPath)
+	require.NoError(t, err, "concurrent writer's fresh lock must survive")
+	require.Equal(t, concurrentToken, afterToken)
 }
 
 // Every acquisition gets its own token, or ownership could not be told apart.
