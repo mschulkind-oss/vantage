@@ -270,10 +270,12 @@ func (s *GitService) RepoName() string {
 // files_changed, the browser answered by re-fetching status, and the next
 // status touched the index again — a loop that never quiesced and that showed
 // up as an endless stream of `files changed … paths: .git/index` with nobody
-// editing anything. Every command here is a read, so none of them wants that
+// editing anything. core.quotepath=false keeps non-ASCII UTF-8 paths unquoted,
+// and core.fsmonitor=false avoids invoking repository-configured filesystem
+// monitor helpers. Every command here is a read, so none of them wants that
 // lock; see also the watcher's content-fingerprint gate, which covers the same
 // rewrite when some other tool on the machine performs it.
-var readOnlyArgs = []string{"--no-optional-locks"}
+var readOnlyArgs = []string{"--no-optional-locks", "-c", "core.quotepath=false", "-c", "core.fsmonitor=false"}
 
 // run executes "git <args...>" in cwd with the given timeout and returns stdout.
 // A non-zero exit, a timeout, or a missing binary is returned as an error; the
@@ -442,8 +444,9 @@ func (s *GitService) LastCommitsBatch(paths []string) map[string]model.GitCommit
 
 	out, err := s.run(s.workingDir, timeoutDefault,
 		"log",
+		"-z",
 		"--max-count=500",
-		"--format=%H%x00%an%x00%ae%x00%ct%x00%s",
+		"--format=%x00%H%x00%an%x00%ae%x00%ct%x00%s",
 		"--name-only",
 	)
 	if err != nil {
@@ -451,28 +454,33 @@ func (s *GitService) LastCommitsBatch(paths []string) map[string]model.GitCommit
 	}
 
 	var current *model.GitCommit
-	for _, line := range strings.Split(string(out), "\n") {
-		if line == "" {
-			continue
-		}
-		if strings.Contains(line, "\x00") {
-			fields := strings.SplitN(line, "\x00", 5)
-			if len(fields) >= 5 {
+	expectFirstFile := false
+	tokens := strings.Split(string(out), "\x00")
+	for i := 0; i < len(tokens); i++ {
+		tok := tokens[i]
+		if tok == "" {
+			if i+5 < len(tokens) {
 				c := model.GitCommit{
-					Hexsha:      fields[0],
-					AuthorName:  orUnknown(fields[1]),
-					AuthorEmail: fields[2],
-					Date:        epochToTime(fields[3]),
-					Message:     fields[4],
+					Hexsha:      tokens[i+1],
+					AuthorName:  orUnknown(tokens[i+2]),
+					AuthorEmail: tokens[i+3],
+					Date:        epochToTime(tokens[i+4]),
+					Message:     tokens[i+5],
 				}
 				current = &c
+				expectFirstFile = true
+				i += 5
 			}
 			continue
 		}
 		if current == nil {
 			continue
 		}
-		name := strings.TrimSpace(line)
+		name := tok
+		if expectFirstFile {
+			name = strings.TrimPrefix(name, "\n")
+			expectFirstFile = false
+		}
 		orig, ok := repoPaths[name]
 		if !ok {
 			continue
@@ -512,21 +520,23 @@ func (s *GitService) Status() map[string]string {
 	}
 	perf.Default.Count("status_cache_miss")
 
-	out, err := s.run(s.workingDir, timeoutDefault, "status", "--porcelain=v1", "-unormal")
+	out, err := s.run(s.workingDir, timeoutDefault, "status", "--porcelain=v1", "-unormal", "-z")
 	if err != nil {
 		return map[string]string{}
 	}
 
 	result := map[string]string{}
-	for _, line := range strings.Split(string(out), "\n") {
-		if len(line) < 4 {
+	entries := strings.Split(string(out), "\x00")
+	for i := 0; i < len(entries); i++ {
+		entry := entries[i]
+		if len(entry) < 4 {
 			continue
 		}
-		xy := line[:2]
-		filePath := strings.TrimSpace(line[3:])
-		// Renames: "R  old -> new" — key the new path.
-		if idx := strings.Index(filePath, " -> "); idx >= 0 {
-			filePath = filePath[idx+len(" -> "):]
+		xy := entry[:2]
+		filePath := entry[3:]
+		// With -z, renames/copies emit "XY new\0old\0": skip the old path.
+		if xy[0] == 'R' || xy[0] == 'C' || xy[1] == 'R' || xy[1] == 'C' {
+			i++
 		}
 
 		rel, ok := s.relToRepoPath(filePath)
@@ -608,10 +618,10 @@ func (s *GitService) FileDiff(path, commitSHA string) (*model.FileDiff, error) {
 	var rawOut []byte
 	if parent != "" {
 		rawOut, err = s.run(s.workingDir, timeoutDefault,
-			"diff", parent, commitSHA, "--", relPath)
+			"diff", "--no-ext-diff", "--no-textconv", "--no-color", parent, commitSHA, "--", relPath)
 	} else {
 		rawOut, err = s.run(s.workingDir, timeoutDefault,
-			"diff", emptyTreeSHA, commitSHA, "--", relPath)
+			"diff", "--no-ext-diff", "--no-textconv", "--no-color", emptyTreeSHA, commitSHA, "--", relPath)
 	}
 	if err != nil {
 		return nil, nil
@@ -668,7 +678,8 @@ func (s *GitService) WorkingDiff(path string) (*model.FileDiff, error) {
 	if fileStatus == "untracked" {
 		rawDiff = s.diffUntrackedFile(path)
 	} else {
-		out, err := s.run(s.workingDir, timeoutDefault, "diff", "HEAD", "--", s.repoRelativePath(path))
+		out, err := s.run(s.workingDir, timeoutDefault,
+			"diff", "--no-ext-diff", "--no-textconv", "--no-color", "HEAD", "--", s.repoRelativePath(path))
 		if err != nil {
 			return nil, nil
 		}
@@ -1182,10 +1193,13 @@ func (s *GitService) computeRecents(limit int, extLower []string, showHidden, sh
 	var results []model.RecentFile
 	seen := map[string]struct{}{}
 
-	// 1. Untracked files from git ls-files --others.
-	for _, line := range strings.Split(untrackedOut, "\n") {
-		rel := strings.TrimSpace(line)
-		if rel == "" {
+	// 1. Untracked files from git ls-files --others -z.
+	for _, name := range strings.Split(untrackedOut, "\x00") {
+		if name == "" {
+			continue
+		}
+		rel, ok := s.relToRepoPath(name)
+		if !ok {
 			continue
 		}
 		if s.shouldSkip(rel, m) {
@@ -1268,8 +1282,9 @@ func (s *GitService) computeRecents(limit int, extLower []string, showHidden, sh
 func (s *GitService) recentsLog() string {
 	out, err := s.run(s.workingDir, timeoutDefault,
 		"log",
+		"-z",
 		"--max-count=50",
-		"--format=%H%x00%an%x00%ct%x00%s",
+		"--format=%x00%H%x00%an%x00%ct%x00%s",
 		"--name-only",
 		"--diff-filter=ACDMR",
 	)
@@ -1283,7 +1298,7 @@ func (s *GitService) recentsLog() string {
 // matching the extension globs. It uses the configurable walk timeout because
 // this probe walks the whole working tree.
 func (s *GitService) recentsUntracked(extGlobs, excludeFrom []string, showHidden, showGitignored, report bool) string {
-	args := []string{"ls-files", "--others"}
+	args := []string{"ls-files", "--others", "-z"}
 	if !showGitignored {
 		args = append(args, "--exclude-standard")
 	}
@@ -1420,7 +1435,7 @@ func (s *GitService) LastWalkReport() (WalkReport, bool) {
 // recentsStatusITA runs the intent-to-add status probe (-uno: no untracked
 // enumeration, just the index).
 func (s *GitService) recentsStatusITA() string {
-	out, err := s.run(s.workingDir, timeoutDefault, "status", "--porcelain=v1", "-uno")
+	out, err := s.run(s.workingDir, timeoutDefault, "status", "--porcelain=v1", "-uno", "-z")
 	if err != nil {
 		return ""
 	}
@@ -1428,15 +1443,14 @@ func (s *GitService) recentsStatusITA() string {
 }
 
 // recentsStaged returns repoPath-relative names of staged files
-// ("git diff --cached --name-only").
+// ("git diff --cached --name-only -z").
 func (s *GitService) recentsStaged() []string {
-	out, err := s.run(s.workingDir, timeoutStaged, "diff", "--cached", "--name-only")
+	out, err := s.run(s.workingDir, timeoutStaged, "diff", "--cached", "--name-only", "-z")
 	if err != nil {
 		return nil
 	}
 	var paths []string
-	for _, line := range strings.Split(string(out), "\n") {
-		name := strings.TrimSpace(line)
+	for _, name := range strings.Split(string(out), "\x00") {
 		if name == "" {
 			continue
 		}
@@ -1448,18 +1462,23 @@ func (s *GitService) recentsStaged() []string {
 }
 
 // intentToAddPaths extracts repoPath-relative paths of intent-to-add files
-// (" A" status) from a porcelain status output.
+// (" A" status) from a NUL-delimited porcelain status output.
 func (s *GitService) intentToAddPaths(statusOutput string) []string {
 	var paths []string
-	for _, line := range strings.Split(statusOutput, "\n") {
-		if len(line) < 4 {
+	entries := strings.Split(statusOutput, "\x00")
+	for i := 0; i < len(entries); i++ {
+		entry := entries[i]
+		if len(entry) < 4 {
 			continue
 		}
-		if line[:2] != " A" {
+		xy := entry[:2]
+		if xy[0] == 'R' || xy[0] == 'C' || xy[1] == 'R' || xy[1] == 'C' {
+			i++
+		}
+		if xy != " A" {
 			continue
 		}
-		name := strings.TrimSpace(line[3:])
-		if rel, ok := s.relToRepoPath(name); ok {
+		if rel, ok := s.relToRepoPath(entry[3:]); ok {
 			paths = append(paths, rel)
 		}
 	}
@@ -1478,6 +1497,69 @@ func (s *GitService) recentsFromLog(
 ) []model.RecentFile {
 	var out []model.RecentFile
 	var cur *logInfo
+	addFile := func(name string) {
+		if cur == nil || name == "" {
+			return
+		}
+		rel, ok := s.relToRepoPath(name)
+		if !ok {
+			return
+		}
+		if s.shouldSkip(rel, m) {
+			return
+		}
+		if !s.matchesExt(rel, extLower) {
+			return
+		}
+		if !showHidden && hasHiddenParent(rel) {
+			return
+		}
+		if _, dup := seen[rel]; dup {
+			return
+		}
+		info, ok := statRegularNonSymlink(filepath.Join(s.repoPath, rel))
+		if !ok {
+			return
+		}
+		seen[rel] = struct{}{}
+		out = append(out, model.RecentFile{
+			Path:       rel,
+			Date:       info.ModTime().UTC(),
+			AuthorName: orUnknown(cur.author),
+			Message:    cur.message,
+			Hexsha:     cur.hexsha,
+			Untracked:  false,
+		})
+	}
+
+	if strings.HasPrefix(logOut, "\x00") {
+		expectFirstFile := false
+		tokens := strings.Split(logOut, "\x00")
+		for i := 0; i < len(tokens); i++ {
+			tok := tokens[i]
+			if tok == "" {
+				if i+4 < len(tokens) {
+					cur = &logInfo{
+						hexsha:  tokens[i+1],
+						author:  tokens[i+2],
+						ct:      tokens[i+3],
+						message: tokens[i+4],
+					}
+					expectFirstFile = true
+					i += 4
+				}
+				continue
+			}
+			name := tok
+			if expectFirstFile {
+				name = strings.TrimPrefix(name, "\n")
+				expectFirstFile = false
+			}
+			addFile(name)
+		}
+		return out
+	}
+
 	for _, line := range strings.Split(logOut, "\n") {
 		if line == "" {
 			continue
@@ -1494,42 +1576,7 @@ func (s *GitService) recentsFromLog(
 			}
 			continue
 		}
-		if cur == nil {
-			continue
-		}
-		name := strings.TrimSpace(line)
-		if name == "" {
-			continue
-		}
-		rel, ok := s.relToRepoPath(name)
-		if !ok {
-			continue
-		}
-		if s.shouldSkip(rel, m) {
-			continue
-		}
-		if !s.matchesExt(rel, extLower) {
-			continue
-		}
-		if !showHidden && hasHiddenParent(rel) {
-			continue
-		}
-		if _, dup := seen[rel]; dup {
-			continue
-		}
-		info, ok := statRegularNonSymlink(filepath.Join(s.repoPath, rel))
-		if !ok {
-			continue
-		}
-		seen[rel] = struct{}{}
-		out = append(out, model.RecentFile{
-			Path:       rel,
-			Date:       info.ModTime().UTC(),
-			AuthorName: orUnknown(cur.author),
-			Message:    cur.message,
-			Hexsha:     cur.hexsha,
-			Untracked:  false,
-		})
+		addFile(line)
 	}
 	return out
 }

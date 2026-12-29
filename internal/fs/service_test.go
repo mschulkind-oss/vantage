@@ -728,3 +728,20 @@ func TestListAllFilesEmptyIsNotNil(t *testing.T) {
 	require.NotNil(t, files)
 	require.Empty(t, files)
 }
+
+func TestGitignoredNamesPreservesLeadingAndTrailingSpaces(t *testing.T) {
+	dir := initRepo(t)
+	writeFile(t, dir, ".gitignore", " ignored-lead.md\nignored-trail.md \n")
+	writeFile(t, dir, " ignored-lead.md", "# hidden\n")
+	writeFile(t, dir, "ignored-trail.md ", "# hidden\n")
+	writeFile(t, dir, "visible.md", "# visible\n")
+
+	svc := New(Config{RootPath: dir})
+	nodes, err := svc.ListDirectory(".", Options{ShowHidden: false, ShowGitignored: false})
+	require.NoError(t, err)
+	names := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		names = append(names, n.Name)
+	}
+	require.Equal(t, []string{"visible.md"}, names)
+}

@@ -32,7 +32,7 @@ func TestGitScanAnalysisGetReadsEvidenceWithoutScanning(t *testing.T) {
 	decode(t, w, &body)
 	require.NotNil(t, body.Evidence)
 	require.Nil(t, body.Diagnostic)
-	require.Contains(t, body.Evidence.Command, "git --no-optional-locks ls-files --others")
+	require.Contains(t, body.Evidence.Command, "git --no-optional-locks -c core.quotepath=false -c core.fsmonitor=false ls-files --others")
 	require.False(t, body.Evidence.Gitignored)
 	require.Equal(t, ".", body.Evidence.Directory)
 	require.NotZero(t, body.Evidence.Settings)

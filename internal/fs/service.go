@@ -595,7 +595,6 @@ func (s *FileSystemService) gitignoredNames(dir string) map[string]struct{} {
 	}
 	ignored := map[string]struct{}{}
 	for _, p := range strings.Split(string(out), "\x00") {
-		p = strings.TrimSpace(p)
 		if p == "" {
 			continue
 		}

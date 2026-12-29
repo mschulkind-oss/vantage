@@ -536,7 +536,7 @@ func TestWalkEvidenceCapturesCommandSettingsAndPreservesTimeoutForOtherWalkKind(
 	require.True(t, ok)
 	require.True(t, first.TimedOut)
 	require.Equal(t, "timeout", first.Error)
-	require.Contains(t, first.Command, "git --no-optional-locks ls-files --others")
+	require.Contains(t, first.Command, "git --no-optional-locks -c core.quotepath=false -c core.fsmonitor=false ls-files --others")
 	require.Equal(t, time.Nanosecond, first.Timeout)
 	require.False(t, first.Gitignored)
 	require.True(t, first.UseIgnoreFiles)

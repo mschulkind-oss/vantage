@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -778,4 +779,134 @@ func TestWalkExcludeArgsPrunesConfiguredDirs(t *testing.T) {
 func TestWalkExcludeArgsEmptyWithoutExclusions(t *testing.T) {
 	svc := NewService(t.TempDir(), Options{})
 	require.Empty(t, svc.walkExcludeArgs())
+}
+
+func TestRecentsSubdirectoryIncludesUntrackedFiles(t *testing.T) {
+	ClearRecentFilesCache()
+	t.Cleanup(ClearRecentFilesCache)
+
+	root := initRepo(t)
+	writeFile(t, root, "root.md", "# root\n")
+	writeFile(t, root, "other/outside.md", "# outside\n")
+	runGit(t, root, "add", "root.md")
+	runGit(t, root, "commit", "-m", "initial commit")
+
+	writeFile(t, root, "sub/note.md", "# note\n")
+	writeFile(t, root, "sub/nested/deep.md", "# deep\n")
+
+	depth := 0
+	svc := NewService(filepath.Join(root, "sub"), Options{WalkMaxDepth: &depth})
+	recents := svc.Recents(10, nil, true, true)
+
+	var paths []string
+	for _, rf := range recents {
+		paths = append(paths, rf.Path)
+	}
+	require.Equal(t, []string{"note.md"}, paths, "subdirectory untracked files must be converted to repoPath-relative and respect WalkMaxDepth")
+	require.True(t, recents[0].Untracked)
+}
+
+func TestSpecialFilenamesInStatusRecentsAndBatch(t *testing.T) {
+	ClearStatusCache()
+	ClearRecentFilesCache()
+	t.Cleanup(ClearStatusCache)
+	t.Cleanup(ClearRecentFilesCache)
+
+	repo := initRepo(t)
+	specials := []string{
+		"café-résumé.md",
+		"a -> b.md",
+		" leading.md",
+	}
+	for _, name := range specials {
+		writeFile(t, repo, name, "# "+name+"\n")
+	}
+	writeFile(t, repo, "old-name.md", "# old\n")
+	runGit(t, repo, "add", "--all")
+	runGit(t, repo, "commit", "-m", "add special files")
+
+	// Modify tracked special files and rename one to a name containing " -> ".
+	writeFile(t, repo, "a -> b.md", "# modified\n")
+	runGit(t, repo, "mv", "old-name.md", "renamed -> target.md")
+
+	// Untracked special files (non-ASCII UTF-8 and leading/trailing spaces).
+	writeFile(t, repo, "untracked café.md", "# untracked utf8\n")
+	writeFile(t, repo, "untracked space .md", "# untracked space\n")
+
+	// Staged intent-to-add and staged new file with special name.
+	writeFile(t, repo, " staged-ita.md", "# ita\n")
+	runGit(t, repo, "add", "-N", " staged-ita.md")
+
+	svc := NewService(repo, Options{})
+
+	status := svc.Status()
+	require.Equal(t, "modified", status["a -> b.md"], "Status must not split literal ' -> ' in non-rename paths")
+	require.Equal(t, "modified", status["renamed -> target.md"], "Status must key the destination path for renames")
+	require.NotContains(t, status, "target.md")
+	require.NotContains(t, status, "old-name.md")
+	require.Equal(t, "untracked", status["untracked café.md"])
+	require.Equal(t, "untracked", status["untracked space .md"])
+	require.Equal(t, "added", status[" staged-ita.md"])
+
+	batch := svc.LastCommitsBatch(specials)
+	for _, name := range specials {
+		c, ok := batch[name]
+		require.True(t, ok, "LastCommitsBatch must preserve %q", name)
+		require.Equal(t, "add special files", c.Message)
+	}
+
+	recents := svc.Recents(20, nil, true, true)
+	recentPaths := make([]string, 0, len(recents))
+	for _, rf := range recents {
+		recentPaths = append(recentPaths, rf.Path)
+	}
+	for _, want := range []string{
+		"café-résumé.md",
+		"a -> b.md",
+		" leading.md",
+		"renamed -> target.md",
+		"untracked café.md",
+		"untracked space .md",
+		" staged-ita.md",
+	} {
+		require.Contains(t, recentPaths, want)
+	}
+}
+
+func TestDiffIgnoresUserDiffConfig(t *testing.T) {
+	ClearStatusCache()
+	t.Cleanup(ClearStatusCache)
+
+	repo := initRepo(t)
+	writeFile(t, repo, ".gitattributes", "*.md diff=markdown\n")
+	writeFile(t, repo, "doc.md", "line 1\n")
+	runGit(t, repo, "add", ".gitattributes", "doc.md")
+	runGit(t, repo, "commit", "-m", "initial")
+
+	writeFile(t, repo, "doc.md", "line 2\n")
+	runGit(t, repo, "add", "doc.md")
+	runGit(t, repo, "commit", "-m", "second")
+	headSHA := strings.TrimSpace(runGit(t, repo, "rev-parse", "HEAD"))
+
+	writeFile(t, repo, "doc.md", "line 3\n")
+
+	// Configure hostile diff/fsmonitor settings in the repo config.
+	runGit(t, repo, "config", "diff.external", "false")
+	runGit(t, repo, "config", "diff.markdown.textconv", "false")
+	runGit(t, repo, "config", "color.diff", "always")
+	runGit(t, repo, "config", "core.fsmonitor", "/nonexistent/fsmonitor-helper")
+
+	svc := NewService(repo, Options{})
+
+	fd, err := svc.FileDiff("doc.md", headSHA)
+	require.NoError(t, err)
+	require.NotNil(t, fd, "FileDiff must ignore diff.external and diff.markdown.textconv")
+	require.NotContains(t, fd.RawDiff, "\x1b[", "FileDiff must disable color.diff=always")
+	require.NotEmpty(t, fd.Hunks)
+
+	wd, err := svc.WorkingDiff("doc.md")
+	require.NoError(t, err)
+	require.NotNil(t, wd, "WorkingDiff must ignore diff.external and diff.markdown.textconv")
+	require.NotContains(t, wd.RawDiff, "\x1b[", "WorkingDiff must disable color.diff=always")
+	require.NotEmpty(t, wd.Hunks)
 }
