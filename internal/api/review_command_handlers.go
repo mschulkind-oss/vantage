@@ -48,6 +48,7 @@ func (h *Handlers) reviewCommandTarget(w http.ResponseWriter, r *http.Request) (
 // review_changed broadcaster. Centralized so the status shapes cannot drift
 // between endpoints.
 func (h *Handlers) writeCommandResult(w http.ResponseWriter, repo, path string, data *model.ReviewData, err error) {
+	var pe *review.PreconditionError
 	switch {
 	case errors.Is(err, review.ErrCommentNotFound):
 		writeError(w, http.StatusNotFound, "No comment found")
@@ -61,8 +62,8 @@ func (h *Handlers) writeCommandResult(w http.ResponseWriter, repo, path string, 
 		writeConflict(w, "Changed outside this session", "external_text_edit")
 	case errors.Is(err, review.ErrQuestionBound):
 		writeConflict(w, "The comment is already bound to a question", "already_bound")
-	case isPrecondition(err):
-		writeConflict(w, "The evidence is out of date", err.(*review.PreconditionError).Reason)
+	case errors.As(err, &pe):
+		writeConflict(w, "The evidence is out of date", pe.Reason)
 	case err != nil:
 		slog.Error("api: review command failed", "path", path, "error", err)
 		writeError(w, http.StatusInternalServerError, "Failed to update review")
@@ -74,11 +75,6 @@ func (h *Handlers) writeCommandResult(w http.ResponseWriter, repo, path string, 
 		// the literal null, matching ReviewGet's absent shape.
 		writeJSON(w, http.StatusOK, data)
 	}
-}
-
-func isPrecondition(err error) bool {
-	var p *review.PreconditionError
-	return errors.As(err, &p)
 }
 
 // writeConflict answers 409 with the {"error":…} envelope plus a machine

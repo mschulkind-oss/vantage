@@ -278,10 +278,21 @@ func generateAPIData(
 // (its subtree is not recursed).
 func generateTreeData(out string, fsSvc *fsservice.FileSystemService, logger *slog.Logger) error {
 	treeOpts := fsservice.Options{IncludeGit: true, ShowHidden: true, ShowGitignored: true}
+	visited := make(map[string]bool)
 	queue := []string{"."}
 	for len(queue) > 0 {
 		dir := queue[0]
 		queue = queue[1:]
+
+		absDir := filepath.Join(fsSvc.RootPath(), filepath.FromSlash(dir))
+		canonical, err := filepath.EvalSymlinks(absDir)
+		if err != nil {
+			canonical = filepath.Clean(absDir)
+		}
+		if visited[canonical] {
+			continue
+		}
+		visited[canonical] = true
 
 		nodes, err := api.BuildTree(fsSvc, dir, treeOpts)
 		if err != nil {

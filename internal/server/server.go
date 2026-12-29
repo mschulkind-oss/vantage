@@ -994,6 +994,13 @@ func (s *Server) unregister(name string) {
 	s.reposMu.Lock()
 	delete(s.repos, name)
 	s.order = slices.DeleteFunc(s.order, func(n string) bool { return n == name })
+	// A retired repository's limits are no longer anyone's concern; one that
+	// returns reports afresh. Clearing under both locks prevents an in-flight
+	// reportDegraded or walkFinished from re-inserting the retired repo.
+	s.degradedMu.Lock()
+	delete(s.degraded, name)
+	delete(s.timedOutWalks, name)
+	s.degradedMu.Unlock()
 	s.reposMu.Unlock()
 
 	s.watchersMu.Lock()
@@ -1002,13 +1009,6 @@ func (s *Server) unregister(name string) {
 		delete(s.watchers, name)
 	}
 	s.watchersMu.Unlock()
-
-	// A retired repository's limits are no longer anyone's concern; one that
-	// returns reports afresh.
-	s.degradedMu.Lock()
-	delete(s.degraded, name)
-	delete(s.timedOutWalks, name)
-	s.degradedMu.Unlock()
 
 	// Copy-on-write, per the invariant on the field: readers are holding this
 	// map without the lock.
@@ -1040,7 +1040,27 @@ func (s *Server) reportDegraded(d model.Degradation) {
 	if d.Message == "" {
 		d.Message = degradationMessageFor(s.goos, d, s.cfg)
 	}
+	s.reposMu.RLock()
+	if _, active := s.repos[d.Repo]; !active {
+		s.reposMu.RUnlock()
+		return
+	}
 	s.degradedMu.Lock()
+	broadcast, logFirst := s.recordDegradedLocked(d)
+	s.degradedMu.Unlock()
+	s.reposMu.RUnlock()
+	if logFirst {
+		s.logger.Warn("server: project is degraded", "repo", d.Repo, "kind", d.Kind, "path", d.Path, "message", d.Message)
+	}
+	if broadcast {
+		s.manager.Broadcast(degradedChangedMessage{Type: "degraded_changed", Repo: d.Repo})
+	}
+}
+
+// recordDegradedLocked updates s.degraded[d.Repo][d.Kind] while s.degradedMu
+// is held. It reports whether the caller should broadcast degraded_changed and
+// log the first sighting.
+func (s *Server) recordDegradedLocked(d model.Degradation) (broadcast, logFirst bool) {
 	kinds := s.degraded[d.Repo]
 	if kinds == nil {
 		kinds = map[string]model.Degradation{}
@@ -1048,16 +1068,15 @@ func (s *Server) reportDegraded(d model.Degradation) {
 	}
 	prev, seen := kinds[d.Kind]
 	kinds[d.Kind] = d
-	s.degradedMu.Unlock()
 	switch {
 	case !seen:
-		s.logger.Warn("server: project is degraded", "repo", d.Repo, "kind", d.Kind, "path", d.Path, "message", d.Message)
+		return true, true
 	case d.Count > prev.Count && d.Count&(d.Count-1) == 0:
 		// A power of two: the count has doubled since the last push.
+		return true, false
 	default:
-		return
+		return false, false
 	}
-	s.manager.Broadcast(degradedChangedMessage{Type: "degraded_changed", Repo: d.Repo})
 }
 
 // walkFinished records how one of repo's untracked-file walks ended. A
@@ -1071,13 +1090,27 @@ func (s *Server) walkFinished(repo string, r git.WalkReport) {
 	walk := r
 	walk.TimedOut = false
 	if r.TimedOut {
+		s.reposMu.RLock()
+		if _, active := s.repos[repo]; !active {
+			s.reposMu.RUnlock()
+			return
+		}
 		s.degradedMu.Lock()
 		if s.timedOutWalks[repo] == nil {
 			s.timedOutWalks[repo] = map[git.WalkReport]bool{}
 		}
 		s.timedOutWalks[repo][walk] = true
+		d := model.Degradation{Repo: repo, Kind: model.DegradationWalkTimeout}
+		d.Message = degradationMessageFor(s.goos, d, s.cfg)
+		broadcast, logFirst := s.recordDegradedLocked(d)
 		s.degradedMu.Unlock()
-		s.reportDegraded(model.Degradation{Repo: repo, Kind: model.DegradationWalkTimeout})
+		s.reposMu.RUnlock()
+		if logFirst {
+			s.logger.Warn("server: project is degraded", "repo", d.Repo, "kind", d.Kind, "path", d.Path, "message", d.Message)
+		}
+		if broadcast {
+			s.manager.Broadcast(degradedChangedMessage{Type: "degraded_changed", Repo: d.Repo})
+		}
 		return
 	}
 	s.degradedMu.Lock()

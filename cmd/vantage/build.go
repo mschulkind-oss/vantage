@@ -3,9 +3,12 @@ package main
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/mschulkind-oss/vantage/internal/config"
 	"github.com/mschulkind-oss/vantage/internal/static"
 )
 
@@ -42,11 +45,21 @@ func newBuildCmd() *cobra.Command {
 				return fmt.Errorf("resolving output: %w", err)
 			}
 
+			excludeDirs := slices.Clone(config.DefaultExcludeDirs)
+			if rel, err := filepath.Rel(src, out); err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				base := filepath.Base(out)
+				if !slices.Contains(excludeDirs, base) {
+					excludeDirs = append(excludeDirs, base)
+				}
+			}
+
 			if err := static.Build(static.Config{
-				Source:       src,
-				Output:       out,
-				RepoName:     name,
-				FrontendDist: frontendDist,
+				Source:         src,
+				Output:         out,
+				RepoName:       name,
+				ExcludeDirs:    excludeDirs,
+				UseIgnoreFiles: true,
+				FrontendDist:   frontendDist,
 			}); err != nil {
 				return err
 			}

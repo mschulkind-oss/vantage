@@ -1962,6 +1962,17 @@ func TestUnregisterForgetsARepositorysDegradations(t *testing.T) {
 	require.Equal(t, "beta", got[0].Repo)
 }
 
+func TestRetiredRepoCannotBeReinsertedIntoDegraded(t *testing.T) {
+	srv, _ := daemonServer(t)
+	srv.unregister("alpha")
+
+	srv.reportDegraded(model.Degradation{Repo: "alpha", Kind: model.DegradationWatchLimit, Path: "docs", Count: 1})
+	srv.walkFinished("alpha", git.WalkReport{Dir: "docs", Gitignored: true, TimedOut: true})
+	srv.watcherFailed("alpha", fmt.Errorf("boom"))
+
+	require.Empty(t, degradedList(t, srv.Handler()))
+}
+
 func TestShouldProbeActivity(t *testing.T) {
 	cases := []struct {
 		name                          string

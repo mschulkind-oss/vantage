@@ -782,6 +782,10 @@ func (c *Config) GetRepo(name string) *RepoConfig {
 // human-readable string per problem, in a stable order, or an empty slice when
 // the config is sound.
 func (c *Config) Validate() []string {
+	return c.validate(runtime.GOOS)
+}
+
+func (c *Config) validate(goos string) []string {
 	var errs []string
 
 	if len(c.Repos) == 0 {
@@ -792,11 +796,14 @@ func (c *Config) Validate() []string {
 	for _, repo := range c.Repos {
 		if repo.Name == "" {
 			errs = append(errs, fmt.Sprintf("Repository name is empty: %s", repo.Path))
+		} else if strings.ContainsAny(repo.Name, `/\`) || strings.Contains(repo.Name, "..") {
+			errs = append(errs, fmt.Sprintf("Invalid repository name (must not contain /, \\, or ..): %s", repo.Name))
 		}
-		if _, dup := seen[repo.Name]; dup {
+		key := fsname.Key(goos, repo.Name)
+		if _, dup := seen[key]; dup {
 			errs = append(errs, fmt.Sprintf("Duplicate repository name: %s", repo.Name))
 		}
-		seen[repo.Name] = struct{}{}
+		seen[key] = struct{}{}
 
 		if info, err := os.Stat(repo.Path); err != nil {
 			errs = append(errs, fmt.Sprintf("Repository path does not exist: %s", repo.Path))

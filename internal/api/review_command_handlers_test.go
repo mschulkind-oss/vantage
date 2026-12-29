@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mschulkind-oss/vantage/internal/model"
+	"github.com/mschulkind-oss/vantage/internal/review"
 	"github.com/stretchr/testify/require"
 )
 
@@ -473,4 +475,19 @@ func TestRoutesTableIncludesReviewCommands(t *testing.T) {
 		require.Falsef(t, ok, "route %s %s is retired and must stay out of the table",
 			gone.method, gone.pattern)
 	}
+}
+
+func TestWriteCommandResultWrappedPreconditionError(t *testing.T) {
+	ce := newCmdEnv(t)
+	w := httptest.NewRecorder()
+	wrapped := fmt.Errorf("apply command: %w", &review.PreconditionError{Reason: "stale_evidence"})
+
+	require.NotPanics(t, func() {
+		ce.h.writeCommandResult(w, ce.repo, "a.md", nil, wrapped)
+	})
+	require.Equal(t, http.StatusConflict, w.Code)
+
+	var body map[string]string
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Equal(t, "stale_evidence", body["reason"])
 }

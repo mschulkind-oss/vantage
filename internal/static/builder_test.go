@@ -291,6 +291,22 @@ func TestBuildRefusesFrontendDistWithoutIndex(t *testing.T) {
 	require.True(t, os.IsNotExist(statErr), "no output directory is created")
 }
 
+func TestGenerateTreeDataTerminatesOnSymlinkCycle(t *testing.T) {
+	src := t.TempDir()
+	out := t.TempDir()
+	dist := t.TempDir()
+	writeFile(t, src, "docs/guide.md", "# Guide\n")
+	writeFile(t, dist, "index.html", `<!doctype html><html><head></head><body>ok</body></html>`)
+	if err := os.Symlink("..", filepath.Join(src, "docs", "loop")); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+
+	require.NoError(t, Build(Config{Source: src, Output: out, FrontendDist: dist, Logger: testLogger()}))
+	require.FileExists(t, filepath.Join(out, filepath.FromSlash(TreePath("."))))
+	require.FileExists(t, filepath.Join(out, filepath.FromSlash(TreePath("docs"))))
+	require.NoFileExists(t, filepath.Join(out, filepath.FromSlash(TreePath("docs/loop"))))
+}
+
 // readJSON decodes the JSON file at path into v.
 func readJSON(t *testing.T, path string, v any) {
 	t.Helper()

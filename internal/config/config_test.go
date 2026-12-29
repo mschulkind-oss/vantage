@@ -625,6 +625,29 @@ func TestValidateErrorClasses(t *testing.T) {
 		c.Repos = []RepoConfig{{Name: "ok", Path: repo}}
 		require.Empty(t, c.Validate())
 	})
+
+	t.Run("invalid-repo-name", func(t *testing.T) {
+		repo := t.TempDir()
+		for _, bad := range []string{"a/b", `a\b`, "..", "foo..bar"} {
+			c := Defaults()
+			c.MultiRepo = true
+			c.Repos = []RepoConfig{{Name: bad, Path: repo}}
+			errs := c.Validate()
+			require.Contains(t, joinAll(errs), "Invalid repository name")
+		}
+	})
+
+	t.Run("duplicate-names-case-folding", func(t *testing.T) {
+		repo := t.TempDir()
+		c := Defaults()
+		c.MultiRepo = true
+		c.Repos = []RepoConfig{
+			{Name: "Notes", Path: repo},
+			{Name: "notes", Path: repo},
+		}
+		require.Contains(t, joinAll(c.validate("darwin")), "Duplicate repository name: notes")
+		require.Empty(t, c.validate("linux"))
+	})
 }
 
 func TestGetRepo(t *testing.T) {

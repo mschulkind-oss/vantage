@@ -77,6 +77,35 @@ func TestBuildPrintsDeployHints(t *testing.T) {
 	require.NotContains(t, printed, "wrangler pages deploy")
 }
 
+func TestBuildExcludesDefaultsIgnoreAndNestedOutput(t *testing.T) {
+	src := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(src, "README.md"), []byte("# Home\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(src, ".vantageignore"), []byte("ignored/\n"), 0o644))
+	for _, rel := range []string{
+		"node_modules/pkg/a.md",
+		".venv/lib/b.md",
+		"ignored/c.md",
+	} {
+		p := filepath.Join(src, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte("# Skip\n"), 0o644))
+	}
+	out := filepath.Join(src, "site")
+	// Pre-populate a markdown file inside the nested output dir to ensure it is not crawled.
+	require.NoError(t, os.MkdirAll(out, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(out, "stale.md"), []byte("# Stale\n"), 0o644))
+
+	root := newRootCmd()
+	var buf bytes.Buffer
+	root.SetOut(&buf)
+	root.SetArgs([]string{"build", src, "-o", out})
+	require.NoError(t, root.Execute())
+
+	filesJSON, err := os.ReadFile(filepath.Join(out, "api", "files.json"))
+	require.NoError(t, err)
+	require.JSONEq(t, `["README.md"]`, string(filesJSON))
+}
+
 func TestVersionTemplate(t *testing.T) {
 	root := newRootCmd()
 	var out bytes.Buffer
