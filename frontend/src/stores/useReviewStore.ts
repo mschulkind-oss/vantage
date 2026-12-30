@@ -586,7 +586,7 @@ async function boxWrite(
   }
   const seq = ++saveSeq;
   const loadSeqAtStart = loadSeq;
-  const moving = moveSettled(target.path);
+  const moving = moveSettled(target.base, target.path);
   if (moving) await moving;
   const path = target.path;
   const { data } = await send(target.base, path);
@@ -718,11 +718,20 @@ let saveSeq = 0;
  * the new path's review before the move landed and found none, or wrote one
  * that the move then had to merge into.
  */
-let pendingMove: { to: string; done: Promise<void> } | null = null;
+let pendingMove: {
+  base: string | null;
+  to: string;
+  done: Promise<void>;
+} | null = null;
 
-/** The moves in flight, waited for by what reads or writes the review at `path`. */
-const moveSettled = (path: string): Promise<void> | null =>
-  pendingMove && pendingMove.to === path ? pendingMove.done : null;
+/** The moves in flight, waited for by what reads or writes the review at `path` in `base`. */
+const moveSettled = (
+  base: string | null,
+  path: string,
+): Promise<void> | null =>
+  pendingMove && pendingMove.base === base && pendingMove.to === path
+    ? pendingMove.done
+    : null;
 
 export interface PendingSelection {
   anchor: CommentAnchor;
@@ -742,6 +751,7 @@ interface ReviewState {
 
   // Current file
   filePath: string | null;
+  repoBase: string | null;
   lastContent: string | null;
 
   // Comments
@@ -858,6 +868,7 @@ interface ReviewState {
 export const useReviewStore = create<ReviewState>((set, get) => ({
   isReviewMode: false,
   filePath: null,
+  repoBase: null,
   lastContent: null,
   comments: [],
   pendingSelection: null,
@@ -889,12 +900,15 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
     // reader turned it on for starts in it: its toggle is its own, and
     // waiting for the server to confirm it took review mode's bar away and
     // back, moving the document twice.
-    const switchingFile = get().filePath !== filePath;
+    const switchingFile =
+      get().filePath !== filePath ||
+      (get().repoBase !== null && get().repoBase !== base);
     if (switchingFile) {
       const nextMode = canEnterReviewMode() && readReviewModePref(filePath);
       if (get().isReviewMode !== nextMode) captureBeforeModeChange();
       set({
         filePath,
+        repoBase: base,
         comments: [],
         pendingSelection: null,
         isReviewMode: nextMode,
@@ -908,23 +922,26 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
         // default. useReviewHighlights republishes on its first render.
         commentsDrifted: false,
       });
+    } else if (get().repoBase === null) {
+      set({ repoBase: base });
     }
 
     const seq = ++loadSeq;
     const saveSeqAtStart = saveSeq;
     // The review may be on its way here from the path the document was
     // followed from, and until it lands the server has none to give.
-    const moving = moveSettled(filePath);
+    const moving = moveSettled(base, filePath);
     if (moving) await moving;
     // A response is stale if a newer load started, if a local write happened
     // while it was in flight, or if the user has since moved to a different
-    // file.  Applying it would resurrect the previous file's comments, revert
-    // a reply the reviewer just made, or leave filePath pointing at the wrong
-    // document.
+    // file or repo.  Applying it would resurrect the previous file's comments,
+    // revert a reply the reviewer just made, or leave filePath pointing at the
+    // wrong document.
     const isStale = () =>
       seq !== loadSeq ||
       saveSeq !== saveSeqAtStart ||
-      get().filePath !== filePath;
+      get().filePath !== filePath ||
+      getApiBase() !== base;
 
     set({ isLoading: true });
     try {
@@ -944,6 +961,7 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
         set({
           comments: data.comments,
           filePath: data.file_path,
+          repoBase: base,
           // Auto-enable review mode if the file has saved review data OR if
           // the user explicitly toggled it on for this file (persisted in
           // localStorage).  Without the persistence, refreshing a fresh
@@ -964,13 +982,9 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
         // isStale() above already guarantees this response matches the current
         // file and that no local write landed while the GET was in flight, so
         // this cannot clobber a fresh reviewer action.
-        set({ comments: [] });
-        if (persistedOn) {
-          // Honor the toggle rather than kicking the reviewer out of review
-          // mode mid-session; they land in an empty review instead.
-          if (!get().isReviewMode) captureBeforeModeChange();
-          set({ isReviewMode: true });
-        }
+        const nextMode = persistedOn;
+        if (get().isReviewMode !== nextMode) captureBeforeModeChange();
+        set({ comments: [], isReviewMode: nextMode });
       }
     } catch {
       // No review data yet — still honor the persisted toggle if present.
@@ -984,13 +998,13 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
   },
 
   followDocument: (from, to) => {
-    const { filePath, isReviewMode } = get();
-    if (filePath === from) {
+    const base = getApiBase();
+    const { filePath, repoBase, isReviewMode } = get();
+    if (filePath === from && (repoBase === null || repoBase === base)) {
       if (isReviewMode && canEnterReviewMode()) writeReviewModePref(to, true);
-      set({ filePath: to });
+      set({ filePath: to, repoBase: base });
     }
 
-    const base = getApiBase();
     if (!base || isStaticMode()) return;
     // A comment box open on the document goes on saving to it where it is now.
     retargetBoxes(base, from, to);
@@ -1007,7 +1021,12 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
         );
         // What the server filed under `to`, which is what this store holds
         // unless a review was there already and the two were merged.
-        if (data?.comments && seq === saveSeq && get().filePath === to) {
+        if (
+          data?.comments &&
+          seq === saveSeq &&
+          get().filePath === to &&
+          getApiBase() === base
+        ) {
           set({ comments: data.comments });
         }
       } catch {
@@ -1016,7 +1035,7 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
         // this shows what is filed there.
       }
     });
-    const move = { to, done };
+    const move = { base, to, done };
     pendingMove = move;
     void done.then(() => {
       if (pendingMove === move) pendingMove = null;
@@ -1055,7 +1074,7 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
       // A comment saved just after its document was followed is written where
       // the review has been moved to, not beside it while the move is still on
       // its way.
-      const moving = moveSettled(filePath);
+      const moving = moveSettled(base, filePath);
       if (moving) await moving;
       const res = await fn(base, filePath);
       // Adopt what the server actually persisted. Skipped if anything newer
@@ -1067,7 +1086,8 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
         saved?.comments &&
         seq === saveSeq &&
         loadSeq === loadSeqAtStart &&
-        get().filePath === filePath
+        get().filePath === filePath &&
+        getApiBase() === base
       ) {
         set({ comments: saved.comments });
       }
@@ -1078,8 +1098,10 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
       // resyncing silently just deletes the reviewer's turn from the screen
       // with no explanation, which is the same silent loss in a new place.
       console.error("Review command failed", e);
-      set({ commandError: { message: commandErrorMessage(e), draft } });
-      get().loadReview(filePath);
+      if (get().filePath === filePath && getApiBase() === base) {
+        set({ commandError: { message: commandErrorMessage(e), draft } });
+        get().loadReview(filePath);
+      }
     }
   },
 
@@ -1324,15 +1346,23 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
 
     try {
       await axios.delete(`${base}/review`, { params: { path: filePath } });
-    } catch {
-      // ignore
+    } catch (e) {
+      console.error("Review command failed", e);
+      if (get().filePath === filePath && getApiBase() === base) {
+        set({ commandError: { message: commandErrorMessage(e) } });
+        get().loadReview(filePath);
+      }
+      return;
     }
+
+    if (get().filePath !== filePath || getApiBase() !== base) return;
     // Invalidate any write still in flight: its echo would otherwise be
     // adopted after this clear and resurrect the review that was just deleted.
     saveSeq++;
     set({
       comments: [],
       pendingSelection: null,
+      commandError: null,
     });
   },
 
@@ -1344,9 +1374,16 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
     if (base && filePath) {
       try {
         await axios.delete(`${base}/review`, { params: { path: filePath } });
-      } catch {
-        // ignore
+      } catch (e) {
+        console.error("Review command failed", e);
+        if (get().filePath === filePath && getApiBase() === base) {
+          set({ commandError: { message: commandErrorMessage(e) } });
+          get().loadReview(filePath);
+        }
+        return;
       }
+
+      if (get().filePath !== filePath || getApiBase() !== base) return;
       writeReviewModePref(filePath, false);
     }
 
@@ -1361,6 +1398,7 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
       comments: [],
       pendingSelection: null,
       lastContent: null,
+      commandError: null,
     });
   },
 

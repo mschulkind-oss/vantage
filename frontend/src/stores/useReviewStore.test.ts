@@ -43,6 +43,7 @@ const resetStores = () => {
   useReviewStore.setState({
     isReviewMode: false,
     filePath: null,
+    repoBase: null,
     lastContent: null,
     comments: [],
     pendingSelection: null,
@@ -780,16 +781,153 @@ describe("useReviewStore", () => {
       expect(useReviewStore.getState().comments).toEqual([]);
     });
 
-    it("still clears local state even if server delete fails", async () => {
+    it("surfaces commandError and resyncs via loadReview when server delete fails", async () => {
+      const existing = [
+        { id: "c1", selected_text: "x", comment: "y", created_at: 0 },
+      ];
+      localStorage.setItem("vantage.reviewMode:doc.md", "on");
       useReviewStore.setState({
         filePath: "doc.md",
         isReviewMode: true,
+        comments: existing,
       });
-      mockedAxios.delete.mockRejectedValueOnce(new Error("500"));
+      mockedAxios.delete.mockRejectedValueOnce({
+        response: { status: 500, data: { error: "Delete failed" } },
+      });
+      mockedAxios.get.mockResolvedValueOnce({
+        data: { file_path: "doc.md", comments: existing },
+      });
 
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       await useReviewStore.getState().endReview();
+      errSpy.mockRestore();
 
-      expect(useReviewStore.getState().isReviewMode).toBe(false);
+      expect(useReviewStore.getState().isReviewMode).toBe(true);
+      expect(useReviewStore.getState().commandError?.message).toBe(
+        "Delete failed",
+      );
+      expect(localStorage.getItem("vantage.reviewMode:doc.md")).toBe("on");
+      expect(mockedAxios.get).toHaveBeenCalledWith("/api/review", {
+        params: { path: "doc.md" },
+      });
+    });
+
+    it("does not mutate the active document when endReview settles after navigation", async () => {
+      const slow = deferred<{ data: Record<string, never> }>();
+      mockedAxios.delete.mockReturnValueOnce(slow.promise);
+      localStorage.setItem("vantage.reviewMode:doc-a.md", "on");
+      useReviewStore.setState({
+        filePath: "doc-a.md",
+        repoBase: "/api",
+        isReviewMode: true,
+        comments: [
+          { id: "c1", selected_text: "x", comment: "y", created_at: 0 },
+        ],
+      });
+
+      const pending = useReviewStore.getState().endReview();
+
+      const other = [
+        { id: "c2", selected_text: "a", comment: "b", created_at: 1 },
+      ];
+      useReviewStore.setState({
+        filePath: "doc-b.md",
+        repoBase: "/api",
+        isReviewMode: true,
+        comments: other,
+      });
+
+      slow.resolve({ data: {} });
+      await pending;
+
+      expect(useReviewStore.getState().isReviewMode).toBe(true);
+      expect(useReviewStore.getState().comments).toBe(other);
+      expect(localStorage.getItem("vantage.reviewMode:doc-a.md")).toBe("on");
+    });
+  });
+
+  describe("deleteReview", () => {
+    it("clears comments on success", async () => {
+      useReviewStore.setState({
+        filePath: "doc.md",
+        repoBase: "/api",
+        comments: [
+          { id: "c1", selected_text: "x", comment: "y", created_at: 0 },
+        ],
+      });
+      mockedAxios.delete.mockResolvedValueOnce({ data: {} });
+
+      await useReviewStore.getState().deleteReview();
+
+      expect(useReviewStore.getState().comments).toEqual([]);
+      expect(useReviewStore.getState().commandError).toBeNull();
+    });
+
+    it("surfaces commandError and resyncs via loadReview when server delete fails", async () => {
+      const existing = [
+        { id: "c1", selected_text: "x", comment: "y", created_at: 0 },
+      ];
+      useReviewStore.setState({
+        filePath: "doc.md",
+        repoBase: "/api",
+        isReviewMode: true,
+        comments: existing,
+      });
+      mockedAxios.delete.mockRejectedValueOnce({
+        response: { status: 500, data: { error: "Delete failed" } },
+      });
+      mockedAxios.get.mockResolvedValueOnce({
+        data: { file_path: "doc.md", comments: existing },
+      });
+
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      await useReviewStore.getState().deleteReview();
+      errSpy.mockRestore();
+
+      expect(useReviewStore.getState().commandError?.message).toBe(
+        "Delete failed",
+      );
+      expect(mockedAxios.get).toHaveBeenCalledWith("/api/review", {
+        params: { path: "doc.md" },
+      });
+    });
+
+    it("does not clear comments or set commandError when settled after repo switch", async () => {
+      useRepoStore.setState({ isMultiRepo: true, currentRepo: "repo-a" });
+      let rejectDelete!: (err: unknown) => void;
+      mockedAxios.delete.mockReturnValueOnce(
+        new Promise((_, rej) => {
+          rejectDelete = rej;
+        }),
+      );
+      useReviewStore.setState({
+        filePath: "README.md",
+        repoBase: "/api/r/repo-a",
+        comments: [
+          { id: "c1", selected_text: "x", comment: "y", created_at: 0 },
+        ],
+      });
+
+      const pending = useReviewStore.getState().deleteReview();
+
+      useRepoStore.setState({ isMultiRepo: true, currentRepo: "repo-b" });
+      const repoBComments = [
+        { id: "c2", selected_text: "b", comment: "keep", created_at: 1 },
+      ];
+      useReviewStore.setState({
+        filePath: "README.md",
+        repoBase: "/api/r/repo-b",
+        comments: repoBComments,
+      });
+
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      rejectDelete(new Error("500"));
+      await pending;
+      errSpy.mockRestore();
+
+      expect(useReviewStore.getState().comments).toBe(repoBComments);
+      expect(useReviewStore.getState().commandError).toBeNull();
+      expect(mockedAxios.get).not.toHaveBeenCalled();
     });
   });
 
@@ -2025,6 +2163,113 @@ describe("command failures are surfaced, not swallowed", () => {
     await useReviewStore.getState().editComment("abcdef12-0000", "reworded");
 
     expect(useReviewStore.getState().commandError).toBeNull();
+  });
+
+  it("does not hijack the active document when a failed command settles after navigation", async () => {
+    useReviewStore.setState({
+      filePath: "doc-a.md",
+      repoBase: "/api",
+      comments: [
+        mkThreadComment("abcdef12-0000", "please clarify", [agentAddressed]),
+      ],
+    });
+    let rejectCmd!: (err: unknown) => void;
+    mockedAxios.post.mockReturnValueOnce(
+      new Promise((_, rej) => {
+        rejectCmd = rej;
+      }),
+    );
+
+    const pending = useReviewStore
+      .getState()
+      .replyToComment("abcdef12-0000", "lost reply");
+
+    // Navigate to doc-b.md before the command fails.
+    mockedAxios.get.mockResolvedValueOnce({
+      data: { file_path: "doc-b.md", comments: [] },
+    });
+    await useReviewStore.getState().loadReview("doc-b.md");
+    mockedAxios.get.mockClear();
+
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    rejectCmd({
+      response: { status: 500, data: { error: "Boom" } },
+    });
+    await pending;
+    errSpy.mockRestore();
+
+    expect(useReviewStore.getState().filePath).toBe("doc-b.md");
+    expect(useReviewStore.getState().commandError).toBeNull();
+    expect(mockedAxios.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("cross-repo isolation for matching file paths", () => {
+  beforeEach(() => {
+    resetStores();
+    localStorage.clear();
+    vi.clearAllMocks();
+  });
+  afterEach(() => localStorage.clear());
+
+  it("resets review state when switching repos on matching README.md", async () => {
+    useRepoStore.setState({ isMultiRepo: true, currentRepo: "repo-a" });
+    mockedAxios.get.mockResolvedValueOnce({
+      data: {
+        file_path: "README.md",
+        comments: [mkThreadComment("c-a", "repo-a comment", [])],
+      },
+    });
+    await useReviewStore.getState().loadReview("README.md");
+    expect(useReviewStore.getState().isReviewMode).toBe(true);
+    expect(useReviewStore.getState().comments).toHaveLength(1);
+    expect(useReviewStore.getState().repoBase).toBe("/api/r/repo-a");
+
+    // Switch to repo-b which also opens README.md with no review data.
+    useRepoStore.setState({ isMultiRepo: true, currentRepo: "repo-b" });
+    mockedAxios.get.mockResolvedValueOnce({ data: null });
+    await useReviewStore.getState().loadReview("README.md");
+
+    const state = useReviewStore.getState();
+    expect(state.filePath).toBe("README.md");
+    expect(state.repoBase).toBe("/api/r/repo-b");
+    expect(state.comments).toEqual([]);
+    expect(state.isReviewMode).toBe(false);
+  });
+
+  it("discards a stale loadReview response after switching repos", async () => {
+    useRepoStore.setState({ isMultiRepo: true, currentRepo: "repo-a" });
+    const slowA = deferred<{ data: ReviewData | null }>();
+    mockedAxios.get.mockReturnValueOnce(slowA.promise);
+
+    const loadingA = useReviewStore.getState().loadReview("README.md");
+
+    useRepoStore.setState({ isMultiRepo: true, currentRepo: "repo-b" });
+    slowA.resolve({
+      data: {
+        file_path: "README.md",
+        comments: [mkThreadComment("c-a", "from repo-a", [])],
+      },
+    });
+    await loadingA;
+
+    expect(useReviewStore.getState().comments).toEqual([]);
+    expect(useReviewStore.getState().isReviewMode).toBe(false);
+  });
+
+  it("resets isReviewMode when data is null and persisted preference is off", async () => {
+    useReviewStore.setState({
+      filePath: "doc.md",
+      repoBase: "/api",
+      isReviewMode: true,
+      comments: [mkThreadComment("c1", "comment", [])],
+    });
+    mockedAxios.get.mockResolvedValueOnce({ data: null });
+
+    await useReviewStore.getState().loadReview("doc.md");
+
+    expect(useReviewStore.getState().comments).toEqual([]);
+    expect(useReviewStore.getState().isReviewMode).toBe(false);
   });
 });
 

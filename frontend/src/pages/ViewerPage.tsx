@@ -385,7 +385,7 @@ export const ViewerPage: React.FC = () => {
     if (currentPath && currentPath.toLowerCase().endsWith(".md")) {
       loadReview(currentPath).catch(() => {});
     }
-  }, [currentPath, loadReview]);
+  }, [currentPath, currentRepo, loadReview]);
 
   // Track lastContent so the clipboard prompt has source lines to render.
   // Before/after capture is entirely server-side: the comment's anchored
