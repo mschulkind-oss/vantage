@@ -125,11 +125,22 @@ export function rehypeVantageAlerts() {
       const kind = match[1].toLowerCase() as VantageAlert;
       lead.value = lead.value.slice(match[0].length);
 
-      // A paragraph holding nothing but the marker leaves an empty <p> that
-      // typography still gives a margin to, so the callout opens with a blank
-      // line. Drop it — but only when it is genuinely empty, since
-      // `> [!NOTE]\n> text` puts the text in this same node.
-      if (lead.value === "" && paragraph.children.length === 1) {
+      // A hard break on the marker line (`> [!NOTE]  \n> Body`) leaves a
+      // leading `<br>` right after the empty marker text; drop both so the
+      // alert body does not open with a blank line.
+      if (lead.value === "") {
+        const next = paragraph.children[1];
+        if (next?.type === "element" && next.tagName === "br") {
+          paragraph.children.splice(0, 2);
+        } else if (paragraph.children.length === 1) {
+          paragraph.children.length = 0;
+        }
+      }
+
+      // A paragraph holding nothing but the marker (and an optional hard break)
+      // leaves an empty <p> that typography still gives a margin to, so the
+      // callout opens with a blank line. Drop it.
+      if (paragraph.children.length === 0) {
         node.children = node.children.filter((c) => c !== paragraph);
       }
 

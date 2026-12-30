@@ -66,6 +66,21 @@ describe("a diagram whose render fails", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(logged).not.toHaveBeenCalled();
   });
+
+  it("uses a monotonic counter for render IDs across same-millisecond renders", async () => {
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1234567890);
+    render.mockResolvedValue({ svg: "<svg></svg>" });
+    renderComponent(
+      createElement(MermaidDiagram, { code: "graph LR\n A-->B" }),
+    );
+    renderComponent(
+      createElement(MermaidDiagram, { code: "graph LR\n A-->B" }),
+    );
+
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2));
+    expect(render.mock.calls[0][0]).not.toBe(render.mock.calls[1][0]);
+    nowSpy.mockRestore();
+  });
 });
 
 /**

@@ -38,6 +38,7 @@
 
 import type { Element, Parents, Properties, Root, RootContent } from "hast";
 import type { Plugin } from "unified";
+import { VANTAGE_OQ_ID } from "./vantageDirectives.js";
 
 /**
  * Where the snapshot lives between the two halves.
@@ -100,7 +101,11 @@ function isDisplayMath(node: RootContent): node is Element {
 function carriedProperties(properties: Properties | undefined): Properties {
   const carried: Properties = {};
   for (const [key, value] of Object.entries(properties ?? {})) {
-    if (key === "dataSourceLine" || key.startsWith("dataVantage")) {
+    if (
+      key === "dataSourceLine" ||
+      key.startsWith("dataVantage") ||
+      (key === "id" && typeof value === "string" && VANTAGE_OQ_ID.test(value))
+    ) {
       carried[key] = value;
     }
   }

@@ -112,6 +112,19 @@ describe("FrontmatterDisplay", () => {
     expect(screen.getByText("vantage")).toBeInTheDocument();
     expect(screen.getByText("hand-rolled")).toBeInTheDocument();
   });
+
+  it("does not treat a Date in `extra` or `taxonomies` as a plain object", () => {
+    render(
+      <FrontmatterDisplay
+        frontmatter={{
+          extra: new Date("2026-01-15T00:00:00Z"),
+          taxonomies: new Date("2026-02-20T00:00:00Z"),
+        }}
+      />,
+    );
+    expect(screen.getByText("2026-01-15")).toBeInTheDocument();
+    expect(screen.getByText("2026-02-20")).toBeInTheDocument();
+  });
 });
 
 describe("FrontmatterDisplay — `next` links its question ids", () => {

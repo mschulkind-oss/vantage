@@ -81,7 +81,8 @@
    `position: relative` offsets nothing; it makes the box the containing block
    of the tick below. `frontend/e2e/task_list.spec.ts` measures where the box
    lands and that it stays in the scroll container. */
-.task-list-item > input[type="checkbox"] {
+.task-list-item > input[type="checkbox"],
+.task-list-item > p:first-child > input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
   float: left;
@@ -105,14 +106,16 @@
 /* ── Done ───────────────────────────────────────────────────────────────── */
 /* Filled, in the tip tone — the same green a `badge=done` chip and a
    `tone=tip` section use. */
-.task-list-item > input[type="checkbox"]:checked {
+.task-list-item > input[type="checkbox"]:checked,
+.task-list-item > p:first-child > input[type="checkbox"]:checked {
   border-color: var(--vantage-tone-tip-accent);
   background-color: var(--vantage-tone-tip-accent);
 }
 /* The tick is drawn as a rotated border pair rather than as a glyph, so it does
    not depend on a font having the character and cannot be selected or copied as
    text — a checkbox's state belongs to the input, not to the document's text. */
-.task-list-item > input[type="checkbox"]:checked::after {
+.task-list-item > input[type="checkbox"]:checked::after,
+.task-list-item > p:first-child > input[type="checkbox"]:checked::after {
   content: "";
   position: absolute;
   left: 0.22em;
@@ -126,14 +129,16 @@
 /* The dark theme's tip accent is a *light* green, so a white tick on it is the
    low-contrast pairing rather than the safe one. Invert: the tick has to read
    against the fill in both themes, which is the whole job of a tick. */
-.dark .task-list-item > input[type="checkbox"]:checked {
+.dark .task-list-item > input[type="checkbox"]:checked,
+.dark .task-list-item > p:first-child > input[type="checkbox"]:checked {
   --vantage-task-tick: #052e16;
 }
 /* A done item recedes. `--vantage-task-done-fade` is a variable rather than a
    literal so the one judgment call in this file is tunable in one place, and
    0.62 is deliberately further down than `emphasis=quiet`'s 0.88: a checklist
    is scanned for what is left, and this text has already been read. */
-.task-list-item:has(> input[type="checkbox"]:checked) {
+.task-list-item:has(> input[type="checkbox"]:checked),
+.task-list-item:has(> p:first-child > input[type="checkbox"]:checked) {
   opacity: var(--vantage-task-done-fade, 0.62);
 }
 
@@ -144,13 +149,16 @@
    and must survive printing. #57606a is the gray the rest of the print block
    uses. */
 @media print {
-  .task-list-item:has(> input[type="checkbox"]:checked) {
+  .task-list-item:has(> input[type="checkbox"]:checked),
+  .task-list-item:has(> p:first-child > input[type="checkbox"]:checked) {
     opacity: 1;
   }
-  .task-list-item > input[type="checkbox"] {
+  .task-list-item > input[type="checkbox"],
+  .task-list-item > p:first-child > input[type="checkbox"] {
     border-color: #57606a;
   }
-  .task-list-item > input[type="checkbox"]:checked {
+  .task-list-item > input[type="checkbox"]:checked,
+  .task-list-item > p:first-child > input[type="checkbox"]:checked {
     border-color: #57606a;
     background-color: #57606a;
   }

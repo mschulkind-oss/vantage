@@ -208,4 +208,14 @@ describe("open question anchors", () => {
     // The question is still an open question; only the anchor is refused.
     expect(html).toContain('data-vantage-oq="true"');
   });
+
+  it("carries promoted OQ-* ids across display-math <pre> replacement", async () => {
+    const html = await render(
+      `<!-- vantage: oq id=OQ-42 leaning="Use math." -->\n\n$$\nx^2 + y^2 = z^2\n$$`,
+    );
+    const dom = renderedDOM(html);
+    const anchored = dom.querySelector("#OQ-42");
+    expect(anchored).not.toBeNull();
+    expect(anchored?.classList.contains("katex-display")).toBe(true);
+  });
 });

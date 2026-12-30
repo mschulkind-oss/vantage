@@ -162,6 +162,7 @@ const ResetIcon = () => (
 
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 8;
+let nextRenderId = 0;
 
 /**
  * Zoom + pan viewport for the maximized diagram. Wheel/buttons zoom (anchored
@@ -169,8 +170,10 @@ const MAX_SCALE = 8;
  * the modal gives it.
  */
 function ZoomableSvg({ svg }: { svg: string }) {
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [{ scale, offset }, setTransform] = useState({
+    scale: 1,
+    offset: { x: 0, y: 0 },
+  });
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -181,26 +184,29 @@ function ZoomableSvg({ svg }: { svg: string }) {
   const viewportRef = useRef<HTMLDivElement>(null);
 
   const reset = useCallback(() => {
-    setScale(1);
-    setOffset({ x: 0, y: 0 });
+    setTransform({ scale: 1, offset: { x: 0, y: 0 } });
   }, []);
 
   const zoomBy = useCallback(
     (factor: number, anchor?: { x: number; y: number }) => {
-      setScale((prev) => {
-        const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, prev * factor));
-        if (next === prev) return prev;
+      const rect = viewportRef.current?.getBoundingClientRect();
+      setTransform((prev) => {
+        const next = Math.min(
+          MAX_SCALE,
+          Math.max(MIN_SCALE, prev.scale * factor),
+        );
+        if (next === prev.scale) return prev;
+        if (!rect) return { scale: next, offset: prev.offset };
         // Keep the anchor point (cursor, or viewport center) stationary.
-        const rect = viewportRef.current?.getBoundingClientRect();
-        if (rect) {
-          const ax = (anchor?.x ?? rect.width / 2) - rect.width / 2;
-          const ay = (anchor?.y ?? rect.height / 2) - rect.height / 2;
-          setOffset((o) => ({
-            x: ax - ((ax - o.x) * next) / prev,
-            y: ay - ((ay - o.y) * next) / prev,
-          }));
-        }
-        return next;
+        const ax = (anchor?.x ?? rect.width / 2) - rect.width / 2;
+        const ay = (anchor?.y ?? rect.height / 2) - rect.height / 2;
+        return {
+          scale: next,
+          offset: {
+            x: ax - ((ax - prev.offset.x) * next) / prev.scale,
+            y: ay - ((ay - prev.offset.y) * next) / prev.scale,
+          },
+        };
       });
     },
     [],
@@ -232,10 +238,13 @@ function ZoomableSvg({ svg }: { svg: string }) {
   const handlePointerMove = (e: React.PointerEvent) => {
     const d = dragRef.current;
     if (!d) return;
-    setOffset({
-      x: d.originX + (e.clientX - d.startX),
-      y: d.originY + (e.clientY - d.startY),
-    });
+    setTransform((prev) => ({
+      ...prev,
+      offset: {
+        x: d.originX + (e.clientX - d.startX),
+        y: d.originY + (e.clientY - d.startY),
+      },
+    }));
   };
 
   const endDrag = (e: React.PointerEvent) => {
@@ -487,7 +496,7 @@ const MermaidDiagramInner: React.FC<MermaidDiagramProps> = ({ code }) => {
         }
 
         const m = await getMermaid();
-        const id = `${stableId}-${Date.now()}`;
+        const id = `${stableId}-${++nextRenderId}`;
         const { svg: renderedSvg } = await m.render(id, code);
 
         if (mounted) {

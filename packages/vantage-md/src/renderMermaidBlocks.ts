@@ -18,6 +18,8 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { getCachedSvg, hasCachedSvg, setCachedSvg } from "./mermaidCache.js";
 import { getMermaid } from "./mermaidLoader.js";
+
+let nextRenderId = 0;
 import { currentMermaidPalette } from "./mermaidTheme.js";
 import { buildRemarkPlugins } from "./remarkPlugins.js";
 
@@ -85,7 +87,7 @@ export async function renderMermaidBlocks(
         hash = (hash << 5) - hash + code.charCodeAt(i);
         hash = hash & hash;
       }
-      const id = `mermaid-${Math.abs(hash).toString(36)}-${Date.now()}`;
+      const id = `mermaid-${Math.abs(hash).toString(36)}-${++nextRenderId}`;
 
       const { svg } = await mermaid.render(id, code);
       setCachedSvg(code, svg);

@@ -1844,6 +1844,22 @@ describe("the `collapsed` token", () => {
     });
   });
 
+  it("does not let a later unknown value clobber an earlier valid key", async () => {
+    const host = await render(
+      [
+        "<!-- vantage: block tone=note -->",
+        "<!-- vantage: block tone=bogus -->",
+        "",
+        "Paragraph.",
+      ].join("\n"),
+    );
+
+    expect(stamped(host.querySelector("p"))).toEqual({
+      "data-vantage-tone": "note",
+      "data-vantage-run": "only",
+    });
+  });
+
   it("keeps a value the vocabulary does not contain out of the DOM", async () => {
     const host = await render(
       "<!-- vantage: section collapsed=maybe -->\n\n## H\n\nBody.\n",

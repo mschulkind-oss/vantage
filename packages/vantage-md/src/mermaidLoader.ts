@@ -82,12 +82,17 @@ export async function getMermaid(): Promise<typeof mermaidAPI> {
     return mermaidInstance;
   }
   if (!mermaidLoading) {
-    mermaidLoading = import("mermaid").then((mod) => {
-      const m = mod.default;
-      configure(m, currentMermaidPalette());
-      mermaidInstance = m;
-      return m;
-    });
+    mermaidLoading = import("mermaid")
+      .then((mod) => {
+        const m = mod.default;
+        configure(m, currentMermaidPalette());
+        mermaidInstance = m;
+        return m;
+      })
+      .catch((err) => {
+        mermaidLoading = null;
+        throw err;
+      });
   }
   const loaded = await mermaidLoading;
   const wanted = currentMermaidPalette();

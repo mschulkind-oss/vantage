@@ -56,6 +56,13 @@ describe("GFM alerts compile to data-vantage-alert", () => {
     expect(html).toContain('data-vantage-alert="note"');
     expect(html).not.toMatch(/<p[^>]*>\s*<\/p>/);
   });
+
+  it("strips a leading <br> after a hard-break marker line", async () => {
+    const html = await render("> [!NOTE]  \n> Body after hard break.\n");
+    expect(html).toContain('data-vantage-alert="note"');
+    expect(html).toContain("Body after hard break.");
+    expect(html).not.toContain("<br");
+  });
 });
 
 describe("GFM alerts leave everything else alone", () => {

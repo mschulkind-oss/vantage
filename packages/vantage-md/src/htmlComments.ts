@@ -32,7 +32,7 @@ export interface CommentSegment {
   innerOffset: number;
   /** Offset of the first character after the terminator. */
   endOffset: number;
-  terminator: "-->" | "--!>" | null;
+  terminator: "-->" | "--!>" | ">" | "->" | null;
 }
 
 export interface TextSegment {
@@ -54,12 +54,41 @@ export type Segment = CommentSegment | TextSegment;
  * so this is the one place the checker does by hand what parse5 does for the
  * viewer, and it is kept deliberately narrow.
  */
+/**
+ * Find the next `<!--` outside of quoted HTML tag attributes.
+ */
+function findCommentOpen(raw: string, from: number): number {
+  let inTag = false;
+  for (let i = from; i < raw.length; i++) {
+    if (!inTag) {
+      if (raw.startsWith(COMMENT_OPEN, i)) return i;
+      if (
+        raw[i] === "<" &&
+        i + 1 < raw.length &&
+        /[A-Za-z/?!]/.test(raw[i + 1])
+      ) {
+        inTag = true;
+      }
+      continue;
+    }
+    const ch = raw[i];
+    if (ch === '"' || ch === "'") {
+      const endQuote = raw.indexOf(ch, i + 1);
+      if (endQuote === -1) return -1;
+      i = endQuote;
+    } else if (ch === ">") {
+      inTag = false;
+    }
+  }
+  return -1;
+}
+
 export function scanComments(raw: string): Segment[] {
   const segments: Segment[] = [];
   let cursor = 0;
 
   for (;;) {
-    const open = raw.indexOf(COMMENT_OPEN, cursor);
+    const open = findCommentOpen(raw, cursor);
     if (open === -1) {
       if (cursor < raw.length) {
         segments.push({
@@ -79,6 +108,34 @@ export function scanComments(raw: string): Segment[] {
     }
 
     const innerOffset = open + COMMENT_OPEN.length;
+    // HTML5 abrupt-closing-of-empty-comment: `<!-->` and `<!--->`.
+    if (raw[innerOffset] === ">") {
+      const endOffset = innerOffset + 1;
+      segments.push({
+        kind: "comment",
+        value: "",
+        offset: open,
+        innerOffset,
+        endOffset,
+        terminator: ">",
+      });
+      cursor = endOffset;
+      continue;
+    }
+    if (raw.startsWith("->", innerOffset)) {
+      const endOffset = innerOffset + 2;
+      segments.push({
+        kind: "comment",
+        value: "",
+        offset: open,
+        innerOffset,
+        endOffset,
+        terminator: "->",
+      });
+      cursor = endOffset;
+      continue;
+    }
+
     const close = COMMENT_CLOSE.exec(raw.slice(innerOffset));
     if (close === null) {
       segments.push({

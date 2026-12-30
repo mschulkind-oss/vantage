@@ -78,8 +78,8 @@ export function useLineAnchor(
         if (overflow === "auto" || overflow === "scroll") break;
         scrollParent = scrollParent.parentElement;
       }
+      const target = firstMatch;
       if (scrollParent) {
-        const target = firstMatch;
         requestAnimationFrame(() => {
           const offset =
             target.getBoundingClientRect().top -
@@ -87,41 +87,48 @@ export function useLineAnchor(
             scrollParent!.scrollTop;
           scrollParent!.scrollTo({ top: offset - 32, behavior: "smooth" });
         });
+      } else {
+        requestAnimationFrame(() => {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
       }
     }
   }, [hash, containerRef, clearHighlights]);
 
+  const dismiss = useCallback(() => {
+    clearHighlights();
+    if (window.location.hash) {
+      history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+    }
+  }, [clearHighlights]);
+
   // Dismiss on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        clearHighlights();
-        if (window.location.hash) {
-          history.replaceState(null, "", window.location.pathname);
-        }
-      }
+      if (e.key === "Escape") dismiss();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [clearHighlights]);
+  }, [dismiss]);
 
   // Dismiss on click on highlighted area
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
     const handler = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest(`.${HIGHLIGHT_CLASS}`)) {
-        clearHighlights();
-        if (window.location.hash) {
-          history.replaceState(null, "", window.location.pathname);
-        }
+      const el = containerRef.current;
+      if (!el) return;
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (el.contains(target) && target.closest(`.${HIGHLIGHT_CLASS}`)) {
+        dismiss();
       }
     };
-    el.addEventListener("click", handler);
-    return () => el.removeEventListener("click", handler);
-  }, [containerRef, clearHighlights]);
+    document.addEventListener("click", handler);
+    return () => document.removeEventListener("click", handler);
+  }, [containerRef, dismiss]);
 
   return { clearHighlights };
 }

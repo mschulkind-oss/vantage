@@ -215,6 +215,24 @@ const OWN_NODE_TAGS = new Set(["hr", "p"]);
  * closes, counting the same tag nested inside it; one never closed runs to the
  * end of its parent, as the HTML parser keeps it open.
  */
+/**
+ * Find the closing `>` of a tag starting after `<tag`, skipping quoted
+ * attribute values so `>` or `</div>` inside `"..."` / `'...'` is ignored.
+ */
+function findTagClose(text: string, from: number): number {
+  for (let i = from; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"' || ch === "'") {
+      const endQuote = text.indexOf(ch, i + 1);
+      if (endQuote === -1) return -1;
+      i = endQuote;
+    } else if (ch === ">") {
+      return i;
+    }
+  }
+  return -1;
+}
+
 export function rawElementEnd(
   children: RootContent[],
   start: number,
@@ -225,10 +243,13 @@ export function rawElementEnd(
     const first = children[start];
     if (first?.type !== "html") return { child: start, offset: Infinity };
     if (tag === "hr") {
-      const match = /^\s*<hr(?=[\s/>])[^>]*>/i.exec(first.value.slice(from));
+      const slice = first.value.slice(from);
+      const match = /^\s*<hr(?=[\s/>])/i.exec(slice);
+      if (!match) return { child: start, offset: Infinity };
+      const closeAt = findTagClose(slice, match[0].length);
       return {
         child: start,
-        offset: match ? from + match[0].length : Infinity,
+        offset: closeAt === -1 ? Infinity : from + closeAt + 1,
       };
     }
     const closeP = /<\/p\s*>/i;
@@ -244,8 +265,7 @@ export function rawElementEnd(
     }
     return { child: start, offset: first.value.length };
   }
-  const open = new RegExp(`<${tag}(?=[\\s/>])[^>]*?(/?)>`, "gi");
-  const close = new RegExp(`</${tag}\\s*>`, "gi");
+  const lowerTag = tag.toLowerCase();
   let depth = 0;
   for (let i = start; i < children.length; i++) {
     const child = children[i];
@@ -253,27 +273,34 @@ export function rawElementEnd(
     for (const segment of scanComments(child.value)) {
       if (segment.kind !== "text") continue;
       if (i === start && segment.offset < from) continue;
-      const events: { at: number; end: number; delta: number }[] = [];
-      for (const match of segment.value.matchAll(open)) {
-        if (match[1] !== "/") {
-          events.push({
-            at: match.index,
-            end: match.index + match[0].length,
-            delta: 1,
-          });
+      const text = segment.value;
+      for (let pos = 0; pos < text.length; pos++) {
+        if (text[pos] !== "<") continue;
+        if (pos + 1 >= text.length) break;
+        const next = text[pos + 1];
+        if (!/[A-Za-z/!?]/.test(next)) continue;
+
+        const closeAt = findTagClose(text, pos + 2);
+        if (closeAt === -1) break;
+
+        if (next === "/") {
+          const nameSlice = text.slice(pos + 2, closeAt).trimEnd();
+          if (nameSlice.toLowerCase() === lowerTag) {
+            depth -= 1;
+            if (depth <= 0) {
+              return { child: i, offset: segment.offset + closeAt + 1 };
+            }
+          }
+        } else if (
+          text.slice(pos + 1, pos + 1 + lowerTag.length).toLowerCase() ===
+            lowerTag &&
+          (pos + 1 + lowerTag.length === closeAt ||
+            /[\s/]/.test(text[pos + 1 + lowerTag.length]))
+        ) {
+          // Non-void HTML elements (e.g. `<div/>`) do not self-close in HTML5.
+          depth += 1;
         }
-      }
-      for (const match of segment.value.matchAll(close)) {
-        events.push({
-          at: match.index,
-          end: match.index + match[0].length,
-          delta: -1,
-        });
-      }
-      events.sort((a, b) => a.at - b.at);
-      for (const { delta, end } of events) {
-        depth += delta;
-        if (depth <= 0) return { child: i, offset: segment.offset + end };
+        pos = closeAt;
       }
     }
   }

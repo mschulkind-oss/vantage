@@ -408,7 +408,11 @@ function stampRun(
   for (const directive of run) {
     if (directive.name === "section" || directive.name === "block") {
       styleName = directive.name;
-      for (const pair of directive.pairs) style.set(pair.key, pair.value);
+      for (const pair of directive.pairs) {
+        if (accepts(directive.name, pair.key, pair.value)) {
+          style.set(pair.key, pair.value);
+        }
+      }
     }
     // A question directive is merged below, and any other name drops the
     // whole directive: there is no target semantics without a name. A
