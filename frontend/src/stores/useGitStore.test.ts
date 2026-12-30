@@ -320,4 +320,194 @@ describe("useGitStore", () => {
       expect(useGitStore.getState().diff).toBeNull();
     });
   });
+
+  describe("cross-repo race guards and resets", () => {
+    it("exposes historyError and ignores stale fetchHistory responses across repo switches", async () => {
+      useRepoStore.setState({ isMultiRepo: true, currentRepo: "alpha" });
+      const slowAlpha = deferred<{ data: unknown }>();
+      mockedAxios.get.mockReturnValueOnce(slowAlpha.promise);
+
+      const alphaReq = useGitStore.getState().fetchHistory("README.md");
+      expect(useGitStore.getState().isLoading).toBe(true);
+
+      // Switch to beta before alpha resolves
+      useRepoStore.setState({ currentRepo: "beta" });
+      expect(useGitStore.getState().isLoading).toBe(false);
+
+      const betaHistory = [commit("Beta commit")];
+      mockedAxios.get.mockResolvedValueOnce({ data: betaHistory });
+      await useGitStore.getState().fetchHistory("README.md");
+      expect(useGitStore.getState().history).toEqual(betaHistory);
+      expect(useGitStore.getState().historyError).toBe(false);
+
+      // Alpha's slow response lands — must not overwrite beta's state
+      slowAlpha.resolve({ data: [commit("Alpha commit")] });
+      await alphaReq;
+
+      expect(useGitStore.getState().history).toEqual(betaHistory);
+      expect(useGitStore.getState().historyByPath["README.md"]).toEqual(
+        betaHistory,
+      );
+
+      // Error sets historyError = true
+      mockedAxios.get.mockRejectedValueOnce(new Error("boom"));
+      await useGitStore.getState().fetchHistory("README.md");
+      expect(useGitStore.getState().historyError).toBe(true);
+      expect(useGitStore.getState().isLoading).toBe(false);
+    });
+
+    it("ignores stale fetchHistory responses when a newer path is requested in the same repo", async () => {
+      const slowA = deferred<{ data: unknown }>();
+      const fastB = deferred<{ data: unknown }>();
+      mockedAxios.get
+        .mockReturnValueOnce(slowA.promise)
+        .mockReturnValueOnce(fastB.promise);
+
+      const reqA = useGitStore.getState().fetchHistory("a.md");
+      const reqB = useGitStore.getState().fetchHistory("b.md");
+
+      const bCommits = [commit("B")];
+      fastB.resolve({ data: bCommits });
+      await reqB;
+
+      slowA.resolve({ data: [commit("A")] });
+      await reqA;
+
+      expect(useGitStore.getState().history).toEqual(bCommits);
+      expect(useGitStore.getState().isLoading).toBe(false);
+    });
+
+    it("gates fetchDiff and fetchWorkingDiff against repo switches and newer requests", async () => {
+      useRepoStore.setState({ isMultiRepo: true, currentRepo: "alpha" });
+      const slowDiff = deferred<{ data: unknown }>();
+      mockedAxios.get.mockReturnValueOnce(slowDiff.promise);
+
+      const alphaDiffReq = useGitStore
+        .getState()
+        .fetchDiff("README.md", "abc123");
+      expect(useGitStore.getState().isDiffLoading).toBe(true);
+
+      useRepoStore.setState({ currentRepo: "beta" });
+      expect(useGitStore.getState().showDiff).toBe(false);
+      expect(useGitStore.getState().diff).toBeNull();
+
+      slowDiff.resolve({ data: { file_path: "README.md", raw_diff: "alpha" } });
+      await alphaDiffReq;
+      expect(useGitStore.getState().diff).toBeNull();
+      expect(useGitStore.getState().showDiff).toBe(false);
+
+      // fetchWorkingDiff gated against closeDiff
+      const slowWorking = deferred<{ data: unknown }>();
+      mockedAxios.get.mockReturnValueOnce(slowWorking.promise);
+      const workingReq = useGitStore.getState().fetchWorkingDiff("README.md");
+      useGitStore.getState().closeDiff();
+      slowWorking.resolve({
+        data: { file_path: "README.md", raw_diff: "working" },
+      });
+      await workingReq;
+      expect(useGitStore.getState().diff).toBeNull();
+      expect(useGitStore.getState().showDiff).toBe(false);
+    });
+
+    it("keys _recentFilesPromise by apiBase and ignores stale fetchRecentFiles", async () => {
+      useRepoStore.setState({ isMultiRepo: true, currentRepo: "alpha" });
+      const alphaDeferred = deferred<{ data: unknown }>();
+      const betaDeferred = deferred<{ data: unknown }>();
+      mockedAxios.get
+        .mockReturnValueOnce(alphaDeferred.promise)
+        .mockReturnValueOnce(betaDeferred.promise);
+
+      const alphaPromise = useGitStore.getState().fetchRecentFiles();
+      useRepoStore.setState({ currentRepo: "beta" });
+      const betaPromise = useGitStore.getState().fetchRecentFiles();
+
+      // Must issue a separate request for beta instead of reusing alpha's promise
+      expect(mockedAxios.get).toHaveBeenCalledTimes(2);
+      expect(mockedAxios.get).toHaveBeenNthCalledWith(
+        1,
+        expect.stringContaining("/api/r/alpha/git/recent"),
+      );
+      expect(mockedAxios.get).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining("/api/r/beta/git/recent"),
+      );
+
+      const betaFiles = [
+        {
+          path: "b.md",
+          last_commit_date: "2024-01-01T00:00:00Z",
+          last_commit_message: "Beta",
+        },
+      ];
+      betaDeferred.resolve({ data: betaFiles });
+      await betaPromise;
+
+      alphaDeferred.resolve({
+        data: [
+          {
+            path: "a.md",
+            last_commit_date: "2024-01-01T00:00:00Z",
+            last_commit_message: "Alpha",
+          },
+        ],
+      });
+      await alphaPromise;
+
+      expect(useGitStore.getState().recentFiles).toEqual(betaFiles);
+    });
+
+    it("gates fetchRepoInfo and resets repo-scoped fields on repo change", async () => {
+      useRepoStore.setState({ isMultiRepo: true, currentRepo: "alpha" });
+      const slowInfo = deferred<{ data: unknown }>();
+      mockedAxios.get.mockReturnValueOnce(slowInfo.promise);
+
+      const alphaInfo = useGitStore.getState().fetchRepoInfo();
+      useRepoStore.setState({ currentRepo: "beta" });
+
+      slowInfo.resolve({ data: { name: "alpha", root_path: "/alpha" } });
+      await alphaInfo;
+
+      expect(useGitStore.getState().repoName).toBeNull();
+      expect(useGitStore.getState().repoRootPath).toBeNull();
+      expect(useGitStore.getState().isRepoInfoLoading).toBe(false);
+
+      // Populate beta fields, then switch to gamma — all repo-scoped fields reset
+      useGitStore.setState({
+        history: [commit("Beta")],
+        historyError: true,
+        diff: {
+          commit_hexsha: "123",
+          commit_message: "m",
+          commit_author: "a",
+          commit_date: "d",
+          file_path: "f",
+          hunks: [],
+          raw_diff: "",
+        },
+        showDiff: true,
+        recentFiles: [
+          {
+            path: "b.md",
+            last_commit_date: "2024-01-01T00:00:00Z",
+            last_commit_message: "Beta",
+          },
+        ],
+        repoName: "beta",
+        repoRootPath: "/beta",
+      });
+
+      useRepoStore.setState({ currentRepo: "gamma" });
+      expect(useGitStore.getState()).toMatchObject({
+        history: [],
+        historyError: false,
+        diff: null,
+        showDiff: false,
+        recentFiles: [],
+        repoName: null,
+        repoRootPath: null,
+        statusByPath: {},
+        historyByPath: {},
+      });
+    });
+  });
 });

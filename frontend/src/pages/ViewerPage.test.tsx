@@ -1190,6 +1190,28 @@ describe("ViewerPage", () => {
       expect(mockSetCurrentRepo).toHaveBeenCalledWith("beta");
     });
 
+    it("refreshes fileTree when returning from ScanAnalysisPage with currentRepo already set and tree unloaded", () => {
+      mockUseParams.mockReturnValue({ "*": "beta/b.md" });
+      installRepoStore({
+        repos: [{ name: "beta" }],
+        currentRepo: "beta",
+        treeLoadedForRepo: null,
+        fileTree: [],
+      });
+      renderPage();
+      expect(mockSetCurrentRepo).not.toHaveBeenCalled();
+      expect(mockRefreshTree).toHaveBeenCalledTimes(1);
+
+      mockRefreshTree.mockClear();
+      installRepoStore({
+        repos: [{ name: "beta" }],
+        currentRepo: "beta",
+        treeLoadedForRepo: "beta",
+      });
+      renderPage();
+      expect(mockRefreshTree).not.toHaveBeenCalled();
+    });
+
     it("tells the reader the error page is waiting, while the socket is up", () => {
       installRepoStore({
         repos: [],

@@ -26,6 +26,7 @@ interface RepoState {
   reposLoaded: boolean; // Whether repos have been loaded
   repoSortMode: "alphabetical" | "recent"; // How to sort repos in the list
   fileTree: FileNode[];
+  treeLoadedForRepo: string | null;
   fileContent: FileContent | null;
   currentDirectory: FileNode[] | null;
   isLoading: boolean;
@@ -91,6 +92,11 @@ export interface LoadOptions {
  * path to return, and the bookmark offer keyed to it.
  */
 let navSeq = 0;
+/**
+ * Monotonic counter making tree and directory-children loads safe against
+ * repository switches and filter changes.
+ */
+let treeSeq = 0;
 
 // Helper to get API base path.
 // Returns null in multi-repo mode when no repo is selected, to prevent
@@ -181,6 +187,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   reposLoaded: false,
   repoSortMode: parseSortMode(readPreference("vantage:repoSortMode")),
   fileTree: [],
+  treeLoadedForRepo: null,
   fileContent: null,
   currentDirectory: null,
   isLoading: false,
@@ -208,11 +215,13 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   setShowHidden: (show) => {
+    treeSeq++;
     writePreference("vantage:showHidden", String(show));
     set({ showHidden: show });
   },
 
   setShowGitignored: (show) => {
+    treeSeq++;
     writePreference("vantage:showGitignored", String(show));
     set({ showGitignored: show });
   },
@@ -232,6 +241,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         currentDirectory: isMultiRepo ? null : get().currentDirectory,
         fileContent: isMultiRepo ? null : get().fileContent,
         fileTree: isMultiRepo ? [] : get().fileTree,
+        treeLoadedForRepo: isMultiRepo ? null : get().treeLoadedForRepo,
       });
     } catch (error) {
       console.error("Failed to load repos", error);
@@ -263,9 +273,12 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   setCurrentRepo: (repo, options) => {
     // Skip full reset if already on this repo (e.g. coming back from HistoryPage)
     if (repo === get().currentRepo) return;
+    navSeq++;
+    treeSeq++;
     set({
       currentRepo: repo,
       fileTree: [],
+      treeLoadedForRepo: null,
       fileContent: null,
       currentDirectory: null,
       currentPath: null,
@@ -400,17 +413,22 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     // Using Promise.all here would race: a child dir response arriving
     // before its parent causes updateTreeNode to silently drop the update,
     // leaving the child expanded with no children (permanent spinner).
+    const seq = treeSeq;
+    const repo = get().currentRepo;
     const { loadDirChildren } = useRepoStore.getState();
     for (const p of paths) {
+      if (seq !== treeSeq || get().currentRepo !== repo) return;
       const { fileTree: currentTree } = useRepoStore.getState();
       const node = findNode(currentTree, p);
       if (!node || !node.children) {
         await loadDirChildren(p);
+        if (seq !== treeSeq || get().currentRepo !== repo) return;
       }
     }
   },
 
   loadDirChildren: async (path) => {
+    const seq = treeSeq;
     const { currentRepo, isMultiRepo } = get();
     const apiBase = getApiBase(currentRepo, isMultiRepo);
     if (!apiBase) return; // No repo selected in multi-repo mode
@@ -419,15 +437,20 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         `${apiBase}/tree?${getTreeParams(path)}`,
         { timeout: 15_000 },
       );
+      if (seq !== treeSeq || get().currentRepo !== currentRepo) return;
       set((state) => {
         if (path === ".") {
-          return { fileTree: mergeNodes(state.fileTree, response.data) };
+          return {
+            fileTree: mergeNodes(state.fileTree, response.data),
+            treeLoadedForRepo: currentRepo,
+          };
         }
         return {
           fileTree: updateTreeNode(state.fileTree, path, response.data),
         };
       });
     } catch (error) {
+      if (seq !== treeSeq || get().currentRepo !== currentRepo) return;
       console.error("Failed to load directory children", error);
       // Set empty children so the loading skeleton doesn't get stuck
       set((state) => ({
@@ -447,7 +470,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const response = await axios.get<FileContent>(
         `${apiBase}/content?path=${encodeURIComponent(path)}`,
       );
-      if (seq !== navSeq) return;
+      if (seq !== navSeq || get().currentRepo !== currentRepo) return;
       set({
         fileContent: response.data,
         currentPath: path,
@@ -455,7 +478,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         currentDirectory: null,
       });
     } catch {
-      if (seq !== navSeq) return;
+      if (seq !== navSeq || get().currentRepo !== currentRepo) return;
       if (options?.keepOnFailure) {
         set({ isLoading: false });
         return;
@@ -478,6 +501,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
   viewDirectory: async (path, options) => {
     const seq = ++navSeq;
+    const tSeq = treeSeq;
     const { currentRepo, isMultiRepo } = get();
     const apiBase = getApiBase(currentRepo, isMultiRepo);
     if (!apiBase) return; // No repo selected in multi-repo mode
@@ -488,7 +512,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const response = await axios.get<FileNode[]>(
         `${apiBase}/tree?${getTreeParams(path, { include_git: "true" })}`,
       );
-      if (seq !== navSeq) return;
+      if (seq !== navSeq || tSeq !== treeSeq || get().currentRepo !== currentRepo)
+        return;
       set({
         currentDirectory: response.data,
         currentPath: path,
@@ -496,7 +521,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         fileContent: null,
       });
     } catch {
-      if (seq !== navSeq) return;
+      if (seq !== navSeq || tSeq !== treeSeq || get().currentRepo !== currentRepo)
+        return;
       if (options?.keepOnFailure) {
         set({ isLoading: false });
         return;
@@ -514,6 +540,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   refreshTree: async (path = ".") => {
+    const seq = treeSeq;
     const { currentRepo, isMultiRepo } = get();
     const apiBase = getApiBase(currentRepo, isMultiRepo);
     if (!apiBase) return; // No repo selected in multi-repo mode
@@ -521,9 +548,11 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const response = await axios.get<FileNode[]>(
         `${apiBase}/tree?${getTreeParams(path)}`,
       );
+      if (seq !== treeSeq || get().currentRepo !== currentRepo) return;
       if (path === ".") {
         set((state) => ({
           fileTree: mergeNodes(state.fileTree, response.data),
+          treeLoadedForRepo: currentRepo,
         }));
       } else {
         set((state) => ({
@@ -531,11 +560,13 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         }));
       }
     } catch (error) {
+      if (seq !== treeSeq || get().currentRepo !== currentRepo) return;
       console.error("Failed to refresh tree", error);
     }
   },
 
   refreshExpandedTree: async () => {
+    const seq = treeSeq;
     const { currentRepo, isMultiRepo } = get();
     const apiBase = getApiBase(currentRepo, isMultiRepo);
     if (!apiBase) return;
@@ -546,8 +577,10 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const response = await axios.get<FileNode[]>(
         `${apiBase}/tree?${getTreeParams(".")}`,
       );
+      if (seq !== treeSeq || get().currentRepo !== currentRepo) return;
       rootData = response.data;
     } catch (error) {
+      if (seq !== treeSeq || get().currentRepo !== currentRepo) return;
       console.error("Failed to refresh root tree", error);
     }
 
@@ -572,6 +605,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       }
     });
     dirResults.push(...(await Promise.all(fetches)));
+    if (seq !== treeSeq || get().currentRepo !== currentRepo) return;
 
     // 4. Apply ALL updates in a single set() — one render instead of N+1
     set((state) => {
@@ -586,7 +620,10 @@ export const useRepoStore = create<RepoState>((set, get) => ({
           tree = updateTreeNode(tree, path, children);
         }
       }
-      return { fileTree: tree };
+      return {
+        fileTree: tree,
+        ...(rootData ? { treeLoadedForRepo: currentRepo } : {}),
+      };
     });
   },
 }));
@@ -606,12 +643,14 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 subscribePreference("vantage:showEmptyDirs", (raw) =>
   useRepoStore.setState({ showEmptyDirs: parseDefaultOn(raw) }),
 );
-subscribePreference("vantage:showHidden", (raw) =>
-  useRepoStore.setState({ showHidden: parseDefaultOff(raw) }),
-);
-subscribePreference("vantage:showGitignored", (raw) =>
-  useRepoStore.setState({ showGitignored: parseDefaultOn(raw) }),
-);
+subscribePreference("vantage:showHidden", (raw) => {
+  treeSeq++;
+  useRepoStore.setState({ showHidden: parseDefaultOff(raw) });
+});
+subscribePreference("vantage:showGitignored", (raw) => {
+  treeSeq++;
+  useRepoStore.setState({ showGitignored: parseDefaultOn(raw) });
+});
 subscribePreference("vantage:repoSortMode", (raw) =>
   useRepoStore.setState({ repoSortMode: parseSortMode(raw) }),
 );

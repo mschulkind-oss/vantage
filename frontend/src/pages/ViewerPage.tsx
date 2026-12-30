@@ -131,6 +131,8 @@ export const ViewerPage: React.FC = () => {
     isMultiRepo,
     currentRepo,
     setCurrentRepo,
+    treeLoadedForRepo,
+    refreshTree,
     reposLoaded,
     repoSortMode,
     setRepoSortMode,
@@ -469,6 +471,11 @@ export const ViewerPage: React.FC = () => {
     else setReaderMoves((n) => n + 1);
   }
 
+  const treeLoadedForRepoRef = useRef(treeLoadedForRepo);
+  useEffect(() => {
+    treeLoadedForRepoRef.current = treeLoadedForRepo;
+  }, [treeLoadedForRepo]);
+
   // What a bookmark for this route would be keyed by. Derived from the URL so
   // it still answers when the repo store cannot — see bookmarkTargetFromRoute.
   const bookmarkTarget = useMemo(
@@ -557,6 +564,12 @@ export const ViewerPage: React.FC = () => {
         return; // Let the state update trigger a re-render
       }
 
+      // If the repo was already selected without loading its tree (e.g.
+      // returning from ScanAnalysisPage), refresh the tree now.
+      if (treeLoadedForRepoRef.current !== repoName) {
+        refreshTree();
+      }
+
       // Clear any previous errors and load the file/directory
       useRepoStore.setState({ error: null });
 
@@ -593,6 +606,7 @@ export const ViewerPage: React.FC = () => {
     currentRepo,
     repos,
     setCurrentRepo,
+    refreshTree,
     reposLoaded,
   ]);
 

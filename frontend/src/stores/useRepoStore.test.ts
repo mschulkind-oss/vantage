@@ -1095,3 +1095,125 @@ describe("another tab changing a tree setting", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("cross-repo and filter treeSeq / navSeq race guards", () => {
+  beforeEach(() => {
+    useRepoStore.setState({
+      isMultiRepo: true,
+      currentRepo: "alpha",
+      fileTree: [],
+      treeLoadedForRepo: null,
+      fileContent: null,
+      currentDirectory: null,
+      currentPath: null,
+      requestedPath: null,
+      expandedDirs: {},
+      isLoading: false,
+      error: null,
+      showHidden: false,
+      showGitignored: true,
+    });
+    vi.clearAllMocks();
+  });
+
+  it("bails out of in-flight loadFile, refreshTree, loadDirChildren, and refreshExpandedTree on setCurrentRepo", async () => {
+    let resolveFile: (v: unknown) => void = () => {};
+    let resolveTree: (v: unknown) => void = () => {};
+    let resolveChild: (v: unknown) => void = () => {};
+    let resolveExpandedRoot: (v: unknown) => void = () => {};
+    let resolveBetaTree: (v: unknown) => void = () => {};
+
+    mockedAxios.get
+      .mockReturnValueOnce(new Promise((r) => (resolveFile = r)))
+      .mockReturnValueOnce(new Promise((r) => (resolveTree = r)))
+      .mockReturnValueOnce(new Promise((r) => (resolveChild = r)))
+      .mockReturnValueOnce(new Promise((r) => (resolveExpandedRoot = r)))
+      .mockReturnValueOnce(new Promise((r) => (resolveBetaTree = r)));
+
+    const fileReq = useRepoStore.getState().loadFile("a.md");
+    const treeReq = useRepoStore.getState().refreshTree(".");
+    const childReq = useRepoStore.getState().loadDirChildren("docs");
+    const expReq = useRepoStore.getState().refreshExpandedTree();
+
+    useRepoStore.getState().setCurrentRepo("beta");
+
+    resolveFile({
+      data: { path: "a.md", content: "# Alpha", encoding: "utf-8" },
+    });
+    resolveTree({ data: [{ name: "alpha.md", path: "alpha.md", type: "file" }] });
+    resolveChild({ data: [{ name: "d.md", path: "docs/d.md", type: "file" }] });
+    resolveExpandedRoot({
+      data: [{ name: "alpha2.md", path: "alpha2.md", type: "file" }],
+    });
+    await Promise.all([fileReq, treeReq, childReq, expReq]);
+
+    expect(useRepoStore.getState().currentRepo).toBe("beta");
+    expect(useRepoStore.getState().fileContent).toBeNull();
+    expect(useRepoStore.getState().fileTree).toEqual([]);
+    expect(useRepoStore.getState().treeLoadedForRepo).toBeNull();
+
+    resolveBetaTree({
+      data: [{ name: "beta.md", path: "beta.md", type: "file" }],
+    });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(useRepoStore.getState().fileTree).toEqual([
+      { name: "beta.md", path: "beta.md", type: "file" },
+    ]);
+    expect(useRepoStore.getState().treeLoadedForRepo).toBe("beta");
+  });
+
+  it("bails out of in-flight loadPathDirectories when setCurrentRepo is called mid-loop", async () => {
+    let resolveFirst: (v: unknown) => void = () => {};
+    mockedAxios.get
+      .mockReturnValueOnce(new Promise((r) => (resolveFirst = r)))
+      .mockResolvedValue({ data: [] });
+
+    const pathReq = useRepoStore.getState().loadPathDirectories("a/b/c.md");
+    useRepoStore.getState().setCurrentRepo("beta", { refreshTree: false });
+
+    resolveFirst({ data: [{ name: "b", path: "a/b", type: "dir" }] });
+    await pathReq;
+
+    // Only the first directory ("a") was requested before switching; "a/b" was never requested
+    expect(mockedAxios.get).toHaveBeenCalledTimes(1);
+    expect(useRepoStore.getState().fileTree).toEqual([]);
+  });
+
+  it("bails out of in-flight tree and directory loads when filters change", async () => {
+    let resolveTree: (v: unknown) => void = () => {};
+    let resolveDir: (v: unknown) => void = () => {};
+    mockedAxios.get
+      .mockReturnValueOnce(new Promise((r) => (resolveTree = r)))
+      .mockReturnValueOnce(new Promise((r) => (resolveDir = r)));
+
+    const treeReq = useRepoStore.getState().refreshTree(".");
+    const dirReq = useRepoStore.getState().viewDirectory("docs");
+
+    useRepoStore.getState().setShowHidden(true);
+
+    resolveTree({ data: [{ name: "stale.md", path: "stale.md", type: "file" }] });
+    resolveDir({ data: [{ name: "stale.md", path: "docs/stale.md", type: "file" }] });
+    await Promise.all([treeReq, dirReq]);
+
+    expect(useRepoStore.getState().fileTree).toEqual([]);
+    expect(useRepoStore.getState().currentDirectory).toBeNull();
+    expect(useRepoStore.getState().treeLoadedForRepo).toBeNull();
+  });
+
+  it("clears treeLoadedForRepo when setCurrentRepo is called with refreshTree: false", () => {
+    useRepoStore.setState({
+      currentRepo: "alpha",
+      treeLoadedForRepo: "alpha",
+      fileTree: [{ name: "a.md", path: "a.md", type: "file" }],
+    });
+
+    useRepoStore
+      .getState()
+      .setCurrentRepo("beta", { refreshTree: false });
+
+    expect(useRepoStore.getState().currentRepo).toBe("beta");
+    expect(useRepoStore.getState().treeLoadedForRepo).toBeNull();
+    expect(useRepoStore.getState().fileTree).toEqual([]);
+  });
+});

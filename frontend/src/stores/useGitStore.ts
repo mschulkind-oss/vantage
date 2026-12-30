@@ -52,6 +52,7 @@ export const GIT_PATHS_KEPT = 32;
 interface GitState {
   /** The last history asked for, whichever path it was: the history page's. */
   history: GitCommit[];
+  historyError: boolean;
   /**
    * Each path's git status once the server has answered for it, by path, of
    * the repository asked about last. A path that is absent has no answer yet:
@@ -93,8 +94,9 @@ interface GitState {
 }
 
 // In-flight request deduplication to prevent concurrent identical requests
-// (e.g. multiple tabs or rapid WebSocket updates).
-let _recentFilesPromise: Promise<void> | null = null;
+// (e.g. multiple tabs or rapid WebSocket updates), keyed by apiBase.
+let _recentFilesPromise: { apiBase: string; promise: Promise<void> } | null =
+  null;
 
 /**
  * The API base the per-path answers belong to. A path names a file only
@@ -109,6 +111,10 @@ let answersBase: string | null = null;
  * (a document's load, then a push naming it).
  */
 let requestSeq = 0;
+let historySeq = 0;
+let diffSeq = 0;
+let recentSeq = 0;
+let repoInfoSeq = 0;
 const statusSent = new Map<string, number>();
 const historySent = new Map<string, number>();
 
@@ -127,12 +133,37 @@ function remember<T>(
   return next;
 }
 
-/** Forget every per-path answer and request number. For tests. */
-export function resetGitAnswers(): void {
+/** Reset all repo-scoped git state and invalidate in-flight requests. */
+function resetRepoScopedGitState(): void {
+  historySeq++;
+  diffSeq++;
+  recentSeq++;
+  repoInfoSeq++;
   answersBase = null;
   statusSent.clear();
   historySent.clear();
-  useGitStore.setState({ statusByPath: {}, historyByPath: {} });
+  _recentFilesPromise = null;
+  useGitStore.setState({
+    history: [],
+    historyError: false,
+    isLoading: false,
+    statusByPath: {},
+    historyByPath: {},
+    diff: null,
+    isDiffLoading: false,
+    showDiff: false,
+    recentFiles: [],
+    isRecentLoading: false,
+    recentFilesError: false,
+    repoName: null,
+    repoRootPath: null,
+    isRepoInfoLoading: false,
+  });
+}
+
+/** Forget every per-path answer and request number. For tests. */
+export function resetGitAnswers(): void {
+  resetRepoScopedGitState();
 }
 
 /**
@@ -153,11 +184,15 @@ function send(
   }
   const seq = ++requestSeq;
   sent.set(path, seq);
-  return () => apiBase === answersBase && sent.get(path) === seq;
+  return () =>
+    apiBase === answersBase &&
+    apiBase === getApiBase() &&
+    sent.get(path) === seq;
 }
 
 export const useGitStore = create<GitState>((set, get) => ({
   history: [],
+  historyError: false,
   statusByPath: {},
   historyByPath: {},
   isLoading: false,
@@ -175,21 +210,28 @@ export const useGitStore = create<GitState>((set, get) => ({
     const apiBase = getApiBase();
     if (!apiBase) return;
     const current = send(historySent, apiBase, path);
-    set({ isLoading: true });
+    const seq = ++historySeq;
+    set({ isLoading: true, historyError: false });
     try {
       const response = await axios.get<GitCommit[]>(
         `${apiBase}/git/history?path=${encodeURIComponent(path)}`,
       );
-      set({ history: response.data, isLoading: false });
       if (current()) {
         set({
           historyByPath: remember(get().historyByPath, path, response.data),
+          ...(seq === historySeq
+            ? { history: response.data, isLoading: false, historyError: false }
+            : {}),
         });
       }
     } catch {
-      set({ isLoading: false });
       if (current()) {
-        set({ historyByPath: remember(get().historyByPath, path, []) });
+        set({
+          historyByPath: remember(get().historyByPath, path, []),
+          ...(seq === historySeq
+            ? { isLoading: false, historyError: true }
+            : {}),
+        });
       }
     }
   },
@@ -218,13 +260,16 @@ export const useGitStore = create<GitState>((set, get) => ({
   fetchDiff: async (path, commitSha) => {
     const apiBase = getApiBase();
     if (!apiBase) return;
+    const seq = ++diffSeq;
     set({ isDiffLoading: true, showDiff: true });
     try {
       const response = await axios.get<FileDiff | null>(
         `${apiBase}/git/diff?path=${encodeURIComponent(path)}&commit=${encodeURIComponent(commitSha)}`,
       );
+      if (seq !== diffSeq || apiBase !== getApiBase()) return;
       set({ diff: response.data, isDiffLoading: false });
     } catch {
+      if (seq !== diffSeq || apiBase !== getApiBase()) return;
       set({ diff: null, isDiffLoading: false });
     }
   },
@@ -232,47 +277,56 @@ export const useGitStore = create<GitState>((set, get) => ({
   fetchWorkingDiff: async (path) => {
     const apiBase = getApiBase();
     if (!apiBase) return;
+    const seq = ++diffSeq;
     set({ isDiffLoading: true, showDiff: true });
     try {
       const response = await axios.get<FileDiff | null>(
         `${apiBase}/git/diff/working?path=${encodeURIComponent(path)}`,
       );
+      if (seq !== diffSeq || apiBase !== getApiBase()) return;
       set({ diff: response.data, isDiffLoading: false });
     } catch {
+      if (seq !== diffSeq || apiBase !== getApiBase()) return;
       set({ diff: null, isDiffLoading: false });
     }
   },
 
   closeDiff: () => {
-    set({ showDiff: false, diff: null });
+    diffSeq++;
+    set({ showDiff: false, diff: null, isDiffLoading: false });
   },
 
   fetchRecentFiles: async (force?: boolean) => {
     const apiBase = getApiBase();
     if (!apiBase) return;
-    // Deduplicate concurrent requests (skip dedup if force=true)
-    if (!force && _recentFilesPromise) return _recentFilesPromise;
+    // Deduplicate concurrent requests per apiBase (skip dedup if force=true)
+    if (!force && _recentFilesPromise?.apiBase === apiBase) {
+      return _recentFilesPromise.promise;
+    }
+    const seq = ++recentSeq;
     set({ isRecentLoading: true, recentFilesError: false });
     const promise = (async () => {
       let lastError = false;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          // Re-check apiBase on retry — repo may have initialized
-          const base = attempt === 0 ? apiBase : getApiBase();
-          if (!base) break;
+          // Re-check apiBase on retry — repo may have initialized or changed
+          const base: string | null = attempt === 0 ? apiBase : getApiBase();
+          if (!base || base !== apiBase || seq !== recentSeq) return;
           const response = await axios.get<RecentFile[]>(
             `${base}/git/recent?${getRecentParams(30)}`,
           );
+          if (seq !== recentSeq || apiBase !== getApiBase()) return;
           set({ recentFiles: response.data, isRecentLoading: false });
           return;
         } catch {
+          if (seq !== recentSeq || apiBase !== getApiBase()) return;
           lastError = true;
           if (attempt === 0) {
             await new Promise((r) => setTimeout(r, 1000));
           }
         }
       }
-      if (lastError) {
+      if (lastError && seq === recentSeq && apiBase === getApiBase()) {
         // Preserve existing data on error (don't wipe to [])
         set((state) => ({
           recentFilesError: true,
@@ -281,9 +335,11 @@ export const useGitStore = create<GitState>((set, get) => ({
         }));
       }
     })();
-    _recentFilesPromise = promise;
+    _recentFilesPromise = { apiBase, promise };
     promise.finally(() => {
-      _recentFilesPromise = null;
+      if (_recentFilesPromise?.promise === promise) {
+        _recentFilesPromise = null;
+      }
     });
     return promise;
   },
@@ -291,18 +347,43 @@ export const useGitStore = create<GitState>((set, get) => ({
   fetchRepoInfo: async () => {
     const apiBase = getApiBase();
     if (!apiBase) return;
+    const seq = ++repoInfoSeq;
     set({ isRepoInfoLoading: true });
     try {
       const response = await axios.get<{ name: string; root_path: string }>(
         `${apiBase}/info`,
       );
+      if (seq !== repoInfoSeq || apiBase !== getApiBase()) return;
       set({
         repoName: response.data.name,
         repoRootPath: response.data.root_path,
         isRepoInfoLoading: false,
       });
     } catch {
+      if (seq !== repoInfoSeq || apiBase !== getApiBase()) return;
       set({ repoName: null, repoRootPath: null, isRepoInfoLoading: false });
     }
   },
 }));
+
+// Reset repo-scoped git state whenever the active repository changes.
+if (
+  typeof useRepoStore.getState === "function" &&
+  typeof useRepoStore.subscribe === "function"
+) {
+  const initialRepoState = useRepoStore.getState();
+  if (initialRepoState) {
+    let trackedRepo = initialRepoState.currentRepo;
+    let trackedMultiRepo = initialRepoState.isMultiRepo;
+    useRepoStore.subscribe((state) => {
+      if (
+        state.currentRepo !== trackedRepo ||
+        state.isMultiRepo !== trackedMultiRepo
+      ) {
+        trackedRepo = state.currentRepo;
+        trackedMultiRepo = state.isMultiRepo;
+        resetRepoScopedGitState();
+      }
+    });
+  }
+}
