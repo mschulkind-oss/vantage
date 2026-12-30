@@ -71,6 +71,23 @@ describe("the planning pattern matcher", () => {
     expect(compileIgnorePatterns(["\\q.md"])("q.md")).toBe(false);
     expect(compileIgnorePatterns(["\\q.md", "*.md"])("q.md")).toBe(true);
   });
+
+  it("handles ReDoS-shaped patterns and repeated-* globs in linear time", () => {
+    const nested = compileIgnorePatterns(["(a+)+$"]);
+    const repeatedStar = compileIgnorePatterns([
+      "a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b",
+    ]);
+    const ambiguousAlt = compileIgnorePatterns(["(a|aa)+$"]);
+
+    const start = performance.now();
+    expect(nested("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!")).toBe(false);
+    expect(nested("aaaa")).toBe(true);
+    expect(repeatedStar("a".repeat(30) + "c")).toBe(false);
+    expect(repeatedStar("a".repeat(20) + "b")).toBe(true);
+    expect(ambiguousAlt("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!")).toBe(false);
+    expect(ambiguousAlt("aaaa")).toBe(true);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 const config = (overrides: Partial<PlanningConfig>): PlanningConfig => ({

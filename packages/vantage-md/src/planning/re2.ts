@@ -184,9 +184,23 @@ const SCRIPTS = new Set(
 /** Thrown inside the parse for any expression Go would refuse. */
 class Refused extends Error {}
 
+type CharPred =
+  | { kind: "anyNotNewline" }
+  | { kind: "literal"; cp: number }
+  | { kind: "class"; items: ClassItems; negated: boolean };
+
+type AstNode =
+  | { kind: "empty" }
+  | { kind: "char"; pred: CharPred }
+  | { kind: "assert"; type: "^" | "$" | "\\b" | "\\B" }
+  | { kind: "concat"; items: AstNode[] }
+  | { kind: "alt"; branches: AstNode[] }
+  | { kind: "repeat"; node: AstNode; min: number; max: number };
+
 /** One emitted piece of the expression, as Go's parse stack would hold it. */
 interface Part {
   text: string;
+  ast: AstNode;
   /**
    * `open` and `bar` are Go's pseudo-operators `(` and `|`: nothing may be
    * repeated right after them. An `assertion` (`^`, `$`, `\b`) may be repeated
@@ -316,6 +330,21 @@ export function translateRe2(expr: string): string | null {
   }
 }
 
+/**
+ * Compile one RE2 expression into a linear-time Thompson NFA matcher, or
+ * `null` when Go's `regexp.Compile` (or this JS engine's Unicode tables) would
+ * refuse it.
+ */
+export function compileRe2(expr: string): ((input: string) => boolean) | null {
+  try {
+    const { ast } = new Translator(expr).runWithAst();
+    return compileAst(ast);
+  } catch (error) {
+    if (error instanceof Refused) return null;
+    throw error;
+  }
+}
+
 class Translator {
   private readonly cps: number[];
   private at = 0;
@@ -335,11 +364,15 @@ class Translator {
     return c === undefined ? "" : String.fromCodePoint(c);
   }
 
-  private push(text: string, kind: Part["kind"] = "atom"): void {
-    this.parts.push({ text, kind, product: 1 });
+  private push(text: string, ast: AstNode, kind: Part["kind"] = "atom"): void {
+    this.parts.push({ text, ast, kind, product: 1 });
   }
 
   run(): string {
+    return this.runWithAst().text;
+  }
+
+  runWithAst(): { text: string; ast: AstNode } {
     let lastWasRepeat = false;
     while (this.at < this.cps.length) {
       const c = this.ch();
@@ -350,12 +383,22 @@ class Translator {
           // escapes every `?` — but Go reads it as flags or a named group, and
           // nothing below models either, so refusing is the honest answer.
           if (this.ch(1) === "?") throw new Refused();
-          this.parts.push({ text: "(", kind: "open", product: 1 });
+          this.parts.push({
+            text: "(",
+            ast: { kind: "empty" },
+            kind: "open",
+            product: 1,
+          });
           this.depth++;
           this.at++;
           break;
         case "|":
-          this.parts.push({ text: "|", kind: "bar", product: 1 });
+          this.parts.push({
+            text: "|",
+            ast: { kind: "empty" },
+            kind: "bar",
+            product: 1,
+          });
           this.at++;
           break;
         case ")":
@@ -363,20 +406,25 @@ class Translator {
           this.at++;
           break;
         case "^":
-          this.push("^", "assertion");
+          this.push("^", { kind: "assert", type: "^" }, "assertion");
           this.at++;
           break;
         case "$":
-          this.push("$", "assertion");
+          this.push("$", { kind: "assert", type: "$" }, "assertion");
           this.at++;
           break;
         case ".":
-          this.push("[^\\n]");
+          this.push("[^\\n]", {
+            kind: "char",
+            pred: { kind: "anyNotNewline" },
+          });
           this.at++;
           break;
-        case "[":
-          this.push(this.parseClass());
+        case "[": {
+          const parsed = this.parseClass();
+          this.push(parsed.text, parsed.ast);
           break;
+        }
         case "*":
         case "+":
         case "?":
@@ -388,7 +436,10 @@ class Translator {
           const parsed = this.parseRepeat();
           if (parsed === undefined) {
             // Not a well-formed `{n}`, `{n,}` or `{n,m}`: a literal brace.
-            this.push(literal(0x7b));
+            this.push(literal(0x7b), {
+              kind: "char",
+              pred: { kind: "literal", cp: 0x7b },
+            });
             this.at++;
             break;
           }
@@ -408,30 +459,43 @@ class Translator {
         case "\\":
           this.escapeOutsideClass();
           break;
-        default:
-          this.push(literal(this.peek() ?? 0));
+        default: {
+          const cp = this.peek() ?? 0;
+          this.push(literal(cp), {
+            kind: "char",
+            pred: { kind: "literal", cp },
+          });
           this.at++;
+        }
       }
       lastWasRepeat = repeated;
     }
     if (this.depth !== 0) throw new Refused();
-    return this.parts.map((part) => part.text).join("");
+    return {
+      text: this.parts.map((part) => part.text).join(""),
+      ast: foldParts(this.parts),
+    };
   }
 
   /** Go's `parseRightParen`: fold everything since the matching `(` into one atom. */
   private closeGroup(): void {
     if (this.depth === 0) throw new Refused();
     let product = 1;
-    const inner: string[] = [];
+    const innerParts: Part[] = [];
     for (;;) {
       const part = this.parts.pop();
       if (part === undefined) throw new Refused();
       if (part.kind === "open") break;
-      inner.unshift(part.text);
+      innerParts.unshift(part);
       product = Math.max(product, part.product);
     }
     this.depth--;
-    this.parts.push({ text: `(?:${inner.join("")})`, kind: "atom", product });
+    this.parts.push({
+      text: `(?:${innerParts.map((p) => p.text).join("")})`,
+      ast: foldParts(innerParts),
+      kind: "atom",
+      product,
+    });
   }
 
   /**
@@ -462,9 +526,14 @@ class Translator {
       product = m === 0 ? 1 : m * top.product;
       if ((min >= 2 || max >= 2) && product > 1000) throw new Refused();
     }
+    const rMin =
+      operator === "*" || operator === "?" ? 0 : operator === "+" ? 1 : min;
+    const rMax =
+      operator === "*" || operator === "+" ? -1 : operator === "?" ? 1 : max;
     const base = top.kind === "assertion" ? `(?:${top.text})` : top.text;
     this.parts[this.parts.length - 1] = {
       text: `${base}${operator}${lazy}`,
+      ast: { kind: "repeat", node: top.ast, min: rMin, max: rMax },
       kind: "atom",
       product,
     };
@@ -528,19 +597,19 @@ class Translator {
     const next = this.ch(1);
     switch (next) {
       case "A":
-        this.push("^", "assertion");
+        this.push("^", { kind: "assert", type: "^" }, "assertion");
         this.at += 2;
         return;
       case "z":
-        this.push("$", "assertion");
+        this.push("$", { kind: "assert", type: "$" }, "assertion");
         this.at += 2;
         return;
       case "b":
-        this.push("\\b", "assertion");
+        this.push("\\b", { kind: "assert", type: "\\b" }, "assertion");
         this.at += 2;
         return;
       case "B":
-        this.push("\\B", "assertion");
+        this.push("\\B", { kind: "assert", type: "\\B" }, "assertion");
         this.at += 2;
         return;
       case "C":
@@ -553,7 +622,11 @@ class Translator {
             this.at += 2;
             break;
           }
-          this.push(literal(this.peek() ?? 0));
+          const cp = this.peek() ?? 0;
+          this.push(literal(cp), {
+            kind: "char",
+            pred: { kind: "literal", cp },
+          });
           this.at++;
         }
         return;
@@ -565,15 +638,23 @@ class Translator {
         unicode.ranges.length === 0 && unicode.properties.length === 1
           ? (unicode.properties[0] ?? "")
           : classText(unicode, false),
+        {
+          kind: "char",
+          pred: { kind: "class", items: unicode, negated: false },
+        },
       );
       return;
     }
     const perl = this.parsePerlClass();
     if (perl !== undefined) {
-      this.push(classText(perl, false));
+      this.push(classText(perl, false), {
+        kind: "char",
+        pred: { kind: "class", items: perl, negated: false },
+      });
       return;
     }
-    this.push(literal(this.parseEscape()));
+    const cp = this.parseEscape();
+    this.push(literal(cp), { kind: "char", pred: { kind: "literal", cp } });
   }
 
   /** `\d`, `\D`, `\s`, `\S`, `\w`, `\W`, as ranges; `undefined` for anything else. */
@@ -689,7 +770,7 @@ class Translator {
   }
 
   /** Go's `parseClass`, from `[` through its closing `]`. */
-  private parseClass(): string {
+  private parseClass(): { text: string; ast: AstNode } {
     this.at++; // [
     let negated = false;
     if (this.ch() === "^") {
@@ -752,7 +833,10 @@ class Translator {
       items.ranges.push([lo, hi]);
     }
     this.at++; // ]
-    return classText(items, negated);
+    return {
+      text: classText(items, negated),
+      ast: { kind: "char", pred: { kind: "class", items, negated } },
+    };
   }
 
   /** Go's `parseClassChar`: an escape, or one literal code point. */
@@ -763,4 +847,216 @@ class Translator {
     this.at++;
     return c;
   }
+}
+
+function foldParts(parts: readonly Part[]): AstNode {
+  const branches: AstNode[] = [];
+  let current: AstNode[] = [];
+  const flush = (): void => {
+    branches.push(
+      current.length === 0
+        ? { kind: "empty" }
+        : current.length === 1
+          ? current[0]!
+          : { kind: "concat", items: current },
+    );
+    current = [];
+  };
+  for (const part of parts) {
+    if (part.kind === "bar") flush();
+    else current.push(part.ast);
+  }
+  flush();
+  return branches.length === 1 ? branches[0]! : { kind: "alt", branches };
+}
+
+type NfaState =
+  | { kind: "match" }
+  | { kind: "split"; out1: number; out2: number }
+  | { kind: "char"; pred: (cp: number) => boolean; out: number }
+  | { kind: "assert"; type: "^" | "$" | "\\b" | "\\B"; out: number };
+
+const MAX_NFA_STATES = 100_000;
+
+function isWordRune(cp: number | undefined): boolean {
+  return (
+    cp !== undefined &&
+    ((cp >= 0x30 && cp <= 0x39) ||
+      (cp >= 0x41 && cp <= 0x5a) ||
+      cp === 0x5f ||
+      (cp >= 0x61 && cp <= 0x7a))
+  );
+}
+
+function compilePred(pred: CharPred): (cp: number) => boolean {
+  switch (pred.kind) {
+    case "anyNotNewline":
+      return (cp) => cp !== 0x0a;
+    case "literal": {
+      const target = pred.cp;
+      return (cp) => cp === target;
+    }
+    case "class": {
+      const { ranges, properties } = pred.items;
+      const negated = pred.negated;
+      let propRegexes: RegExp[] = [];
+      if (properties.length > 0) {
+        try {
+          propRegexes = properties.map((p) => new RegExp(p, "u"));
+        } catch {
+          throw new Refused();
+        }
+      }
+      return (cp) => {
+        let matched = false;
+        for (let i = 0; i < ranges.length; i++) {
+          const r = ranges[i]!;
+          if (cp >= r[0] && cp <= r[1]) {
+            matched = true;
+            break;
+          }
+        }
+        if (!matched && propRegexes.length > 0) {
+          const ch = String.fromCodePoint(cp);
+          for (let i = 0; i < propRegexes.length; i++) {
+            if (propRegexes[i]!.test(ch)) {
+              matched = true;
+              break;
+            }
+          }
+        }
+        return negated ? !matched : matched;
+      };
+    }
+  }
+}
+
+function compileAst(ast: AstNode): (input: string) => boolean {
+  const states: NfaState[] = [];
+  const addState = (state: NfaState): number => {
+    if (states.length >= MAX_NFA_STATES) throw new Refused();
+    states.push(state);
+    return states.length - 1;
+  };
+
+  const emit = (node: AstNode, next: number): number => {
+    switch (node.kind) {
+      case "empty":
+        return next;
+      case "char":
+        return addState({
+          kind: "char",
+          pred: compilePred(node.pred),
+          out: next,
+        });
+      case "assert":
+        return addState({ kind: "assert", type: node.type, out: next });
+      case "concat": {
+        let cur = next;
+        for (let i = node.items.length - 1; i >= 0; i--) {
+          cur = emit(node.items[i]!, cur);
+        }
+        return cur;
+      }
+      case "alt": {
+        const branchStarts = node.branches.map((b) => emit(b, next));
+        let cur = branchStarts[branchStarts.length - 1]!;
+        for (let i = branchStarts.length - 2; i >= 0; i--) {
+          cur = addState({ kind: "split", out1: branchStarts[i]!, out2: cur });
+        }
+        return cur;
+      }
+      case "repeat": {
+        if (node.max === -1) {
+          const loop = addState({ kind: "split", out1: -1, out2: next });
+          const bodyStart = emit(node.node, loop);
+          (states[loop] as { kind: "split"; out1: number; out2: number }).out1 =
+            bodyStart;
+          let cur = loop;
+          for (let i = 0; i < node.min; i++) {
+            cur = emit(node.node, cur);
+          }
+          return cur;
+        }
+        let cur = next;
+        for (let i = 0; i < node.max - node.min; i++) {
+          const optStart = emit(node.node, cur);
+          cur = addState({ kind: "split", out1: optStart, out2: cur });
+        }
+        for (let i = 0; i < node.min; i++) {
+          cur = emit(node.node, cur);
+        }
+        return cur;
+      }
+    }
+  };
+
+  const matchState = addState({ kind: "match" });
+  const startState = emit(ast, matchState);
+  const visited = new Int32Array(states.length);
+  let gen = 0;
+
+  return (input: string): boolean => {
+    const cps: number[] = [];
+    for (let i = 0; i < input.length;) {
+      const cp = input.codePointAt(i)!;
+      cps.push(cp);
+      i += cp > 0xffff ? 2 : 1;
+    }
+
+    const addClosure = (list: number[], stateId: number, pos: number): void => {
+      const stack = [stateId];
+      while (stack.length > 0) {
+        const id = stack.pop()!;
+        if (visited[id] === gen) continue;
+        visited[id] = gen;
+        const s = states[id]!;
+        if (s.kind === "split") {
+          if (s.out2 !== -1) stack.push(s.out2);
+          if (s.out1 !== -1) stack.push(s.out1);
+        } else if (s.kind === "assert") {
+          let ok = false;
+          switch (s.type) {
+            case "^":
+              ok = pos === 0;
+              break;
+            case "$":
+              ok = pos === cps.length;
+              break;
+            case "\\b":
+              ok = isWordRune(cps[pos - 1]) !== isWordRune(cps[pos]);
+              break;
+            case "\\B":
+              ok = isWordRune(cps[pos - 1]) === isWordRune(cps[pos]);
+              break;
+          }
+          if (ok) stack.push(s.out);
+        } else {
+          list.push(id);
+        }
+      }
+    };
+
+    let current: number[] = [];
+    for (let pos = 0; pos <= cps.length; pos++) {
+      gen++;
+      // Re-seed startState at every position for unanchored matching.
+      addClosure(current, startState, pos);
+      for (let i = 0; i < current.length; i++) {
+        if (states[current[i]!]!.kind === "match") return true;
+      }
+      if (pos === cps.length) break;
+      const cp = cps[pos]!;
+      const next: number[] = [];
+      gen++;
+      for (let i = 0; i < current.length; i++) {
+        const s = states[current[i]!]!;
+        if (s.kind === "char" && s.pred(cp)) {
+          addClosure(next, s.out, pos + 1);
+        }
+      }
+      current = next;
+    }
+    return false;
+  };
 }

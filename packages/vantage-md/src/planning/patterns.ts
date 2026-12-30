@@ -22,13 +22,13 @@
  * gives for a set of lines and paths, and both readers' suites are held to it.
  */
 
-import { translateRe2 } from "./re2.js";
+import { compileRe2 } from "./re2.js";
 
 /** The library's placeholder for a `*` that must survive the `*` rewrite. */
 const MAGIC_STAR = "#$~";
 
 interface CompiledLine {
-  regex: RegExp;
+  match: (path: string) => boolean;
   negate: boolean;
 }
 
@@ -81,16 +81,9 @@ function compileLine(raw: string): CompiledLine | null {
   let expr = line.endsWith("/") ? `${line}(|.*)$` : `${line}(|/.*)$`;
   expr = expr.startsWith("/") ? `^(|/)${expr.slice(1)}` : `^(|.*/)${expr}`;
 
-  const translated = translateRe2(expr);
-  if (translated === null) return null;
-  try {
-    return { regex: new RegExp(translated, "u"), negate };
-  } catch {
-    // A class this engine's Unicode tables do not know. Go knew it, so this is
-    // a disagreement, but dropping the line is the one answer that cannot
-    // match something Go would not.
-    return null;
-  }
+  const match = compileRe2(expr);
+  if (match === null) return null;
+  return { match, negate };
 }
 
 /**
@@ -110,8 +103,8 @@ export function compileIgnorePatterns(
   }
   return (path) => {
     let matched = false;
-    for (const { regex, negate } of compiled) {
-      if (!regex.test(path)) continue;
+    for (const { match, negate } of compiled) {
+      if (!match(path)) continue;
       if (!negate) matched = true;
       else if (matched) matched = false;
     }

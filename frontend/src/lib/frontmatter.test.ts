@@ -139,6 +139,69 @@ No closing delimiter here`;
       expect(result.frontmatter).toEqual({});
       expect(result.body).toBe("# Content");
     });
+
+    it("treats non-mapping YAML frontmatter as body text with not-a-mapping problem", () => {
+      for (const content of [
+        "---\njust a string\n---\n# Body",
+        "---\n- item one\n- item two\n---\n# Body",
+      ]) {
+        const result = parseFrontmatter(content);
+        expect(result.frontmatter).toEqual({});
+        expect(result.body).toBe(content);
+        expect(result.format).toBe("none");
+        expect(result.bodyLineOffset).toBe(0);
+        expect(result.problem).toEqual({
+          kind: "not-a-mapping",
+          delimiter: "---",
+        });
+      }
+    });
+
+    it("does not misparse ---- thematic breaks or non-line delimiters as YAML", () => {
+      const rule = "----\ntitle: Not frontmatter\n----\n# Body";
+      expect(parseFrontmatter(rule)).toEqual({
+        frontmatter: {},
+        body: rule,
+        format: "none",
+        bodyLineOffset: 0,
+      });
+
+      const unclosedByRule = "---\ntitle: Unclosed\n----\n# Body";
+      expect(parseFrontmatter(unclosedByRule)).toEqual({
+        frontmatter: {},
+        body: unclosedByRule,
+        format: "none",
+        bodyLineOffset: 0,
+        problem: { kind: "unterminated", delimiter: "---" },
+      });
+
+      const unclosedByText = "---\ntitle: Unclosed\n---extra\n# Body";
+      expect(parseFrontmatter(unclosedByText)).toEqual({
+        frontmatter: {},
+        body: unclosedByText,
+        format: "none",
+        bodyLineOffset: 0,
+        problem: { kind: "unterminated", delimiter: "---" },
+      });
+    });
+
+    it("handles CRLF line endings without stripping a blank line after closing delimiter", () => {
+      const withBlank = "---\r\ntitle: CRLF\r\n---\r\n\r\n# Body\r\n";
+      expect(parseFrontmatter(withBlank)).toEqual({
+        frontmatter: { title: "CRLF" },
+        body: "\r\n# Body\r\n",
+        format: "yaml",
+        bodyLineOffset: 3,
+      });
+
+      const withoutBlank = "---\r\ntitle: CRLF\r\n---\r\n# Body\r\n";
+      expect(parseFrontmatter(withoutBlank)).toEqual({
+        frontmatter: { title: "CRLF" },
+        body: "# Body\r\n",
+        format: "yaml",
+        bodyLineOffset: 3,
+      });
+    });
   });
 
   describe("TOML frontmatter (+++)", () => {

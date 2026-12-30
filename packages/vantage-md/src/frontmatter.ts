@@ -59,10 +59,10 @@ export interface ParsedFrontmatter {
  * Supports YAML (delimited by ---) and TOML (delimited by +++).
  */
 export function parseFrontmatter(content: string): ParsedFrontmatter {
-  if (content.startsWith("+++")) {
+  if (/^\+\+\+[ \t]*(?:\r?\n|$)/.test(content)) {
     return parseFrontmatterWithDelimiter(content, "+++", "toml");
   }
-  if (content.startsWith("---")) {
+  if (/^---[ \t]*(?:\r?\n|$)/.test(content)) {
     return parseFrontmatterWithDelimiter(content, "---", "yaml");
   }
   return withOffset(content, {
@@ -94,9 +94,9 @@ function parseFrontmatterWithDelimiter(
   delimiter: string,
   format: "yaml" | "toml",
 ): ParsedFrontmatter {
-  const searchStart = delimiter.length;
-  const endIndex = content.indexOf(`\n${delimiter}`, searchStart);
-  if (endIndex === -1) {
+  const escaped = delimiter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const openMatch = new RegExp(`^${escaped}[ \\t]*\\r?\\n`).exec(content);
+  if (!openMatch) {
     return withOffset(content, {
       frontmatter: {},
       body: content,
@@ -105,20 +105,38 @@ function parseFrontmatterWithDelimiter(
     });
   }
 
-  const raw = content.slice(searchStart + 1, endIndex).trim();
-  const bodyStart = endIndex + 1 + delimiter.length;
-  const body = content.slice(bodyStart).replace(/^\n/, "");
+  const rawStart = openMatch[0].length;
+  const closeRe = new RegExp(`^${escaped}[ \\t]*(?=\\r?\\n|$)`, "gm");
+  closeRe.lastIndex = rawStart;
+  const closeMatch = closeRe.exec(content);
+  if (!closeMatch) {
+    return withOffset(content, {
+      frontmatter: {},
+      body: content,
+      format: "none",
+      problem: { kind: "unterminated", delimiter },
+    });
+  }
+
+  const raw = content.slice(rawStart, closeMatch.index).trim();
+  const bodyStart = closeMatch.index + closeMatch[0].length;
+  const body = content.slice(bodyStart).replace(/^\r?\n/, "");
 
   try {
     const parsed: unknown =
       format === "toml" ? parseTOML(raw) : YAML.parse(raw);
+    if (!isMapping(parsed)) {
+      return withOffset(content, {
+        frontmatter: {},
+        body: content,
+        format: "none",
+        problem: { kind: "not-a-mapping", delimiter },
+      });
+    }
     return withOffset(content, {
       frontmatter: (parsed as Record<string, unknown>) || {},
       body,
       format,
-      ...(isMapping(parsed)
-        ? {}
-        : { problem: { kind: "not-a-mapping" as const, delimiter } }),
     });
   } catch (error) {
     return withOffset(content, {
