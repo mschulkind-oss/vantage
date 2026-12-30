@@ -8,6 +8,7 @@ import {
   EXIT_USAGE,
 } from "../src/exit.js";
 import { exitCodeFor } from "../src/commands/check.js";
+import { renderFindings } from "../src/report/text.js";
 import { makeTree } from "./helpers.js";
 
 describe("check command", () => {
@@ -179,5 +180,19 @@ describe("exit codes", () => {
     expect(exitCodeFor(report, { strict: true, exitCode: EXIT_FINDINGS })).toBe(
       EXIT_FINDINGS,
     );
+  });
+
+  it("does not print green nothing-to-fix when environment failures occurred", () => {
+    const output = renderFindings(
+      {
+        filesChecked: 2,
+        findings: [],
+        failures: [{ rule: "mermaid/parse", file: "a.md", message: "boom" }],
+      },
+      { color: true, quiet: false },
+    );
+
+    expect(output).not.toContain("nothing to fix");
+    expect(output).not.toContain("✓");
   });
 });

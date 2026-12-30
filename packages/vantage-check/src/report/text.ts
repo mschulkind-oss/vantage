@@ -83,6 +83,10 @@ function summary(report: RunReport, color: boolean): string {
   const files = `${report.filesChecked} file${report.filesChecked === 1 ? "" : "s"}`;
 
   if (errors === 0 && warnings === 0) {
+    if (report.failures.length > 0) {
+      const failed = `${report.failures.length} check${report.failures.length === 1 ? "" : "s"} could not run`;
+      return `${paint("✖", "red", color)} ${failed} in ${files} checked`;
+    }
     return paint(`✓ ${files} checked, nothing to fix`, "green", color);
   }
 

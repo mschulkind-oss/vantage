@@ -392,6 +392,21 @@ describe("planning/stage-disagrees", () => {
 
     expect(await planning(root, "a.md")).toEqual([]);
   });
+
+  it("counts questions reconciled to open from a settled blocked-on referent", async () => {
+    const root = repo({
+      ".vantage.toml": `${STAGES_TOML}\n[check.rules]\n"planning/blocked-on-disagrees" = "off"\n`,
+      "a.md": doc(
+        "status: accepted\nstage: DECIDED",
+        questions("A", { marker: BLOCKED, blockedOn: "b.md#OQ-B1" }),
+      ),
+      "b.md": doc("status: accepted\nstage: DECIDED", questions("B", ANSWERED)),
+    });
+
+    expect(await messages(root, "a.md")).toEqual([
+      "Stage `DECIDED` says this document is decided, but 1 question is still open (OQ-A1). Have it ruled, or set a stage that is still open.",
+    ]);
+  });
 });
 
 describe("planning/blocked-on-disagrees", () => {
@@ -974,7 +989,7 @@ describe("the listing walk check makes for roadmaps", () => {
           ".vantage.toml": `${STAGES_TOML}\n${UNROUTED_ON}`,
           "roadmap.md": "# Roadmap\n",
           "a.md": doc("status: draft\nstage: DESIGN"),
-          "b.md": doc("status: draft", questions("B", BLOCKED, ANSWERED)),
+          "b.md": doc("status: draft", questions("B", ANSWERED)),
           "c.md": doc("stage: RETIRED", questions("C", OPEN)),
         },
         "a.md",
@@ -1617,6 +1632,52 @@ describe("planning/orphaned-decided", () => {
     );
     expect(hits).toHaveLength(1);
     expect(hits[0]?.severity).toBe("error");
+  });
+
+  it("fires when it is the only planning rule enabled and reads blocked-on referents", async () => {
+    const onlyOrphan = [
+      STAGES_TOML,
+      "[check.rules]",
+      '"planning/*" = "off"',
+      '"planning/orphaned-decided" = "warning"',
+    ].join("\n");
+
+    const root = repo({
+      ".vantage.toml": onlyOrphan,
+      "roadmap.md": "# Roadmap\n\n## Active\n\n1. [Other](other.md)\n",
+      "other.md": doc("stage: DESIGN", "# Other\n"),
+      "orphan.md": doc("stage: DECIDED", "# Orphan\n"),
+      "reconciled.md": doc(
+        "stage: DECIDED",
+        questions("A", { marker: BLOCKED, blockedOn: "b.md#OQ-B1" }),
+      ),
+      "b.md": doc("stage: DECIDED", questions("B", ANSWERED)),
+    });
+
+    const hits = (await check(root, "orphan.md", "reconciled.md")).payload
+      .findings;
+
+    expect(hits.map((f) => `${f.file} ${f.rule}`)).toEqual([
+      "orphan.md planning/orphaned-decided",
+    ]);
+  });
+
+  it("routes a blocked question reconciled to open through mayBeUnrouted", async () => {
+    const root = repo({
+      ".vantage.toml": `${STAGES_TOML}\n${UNROUTED_ON}"planning/blocked-on-disagrees" = "off"\n`,
+      "roadmap.md": "# Roadmap\n\n## Active\n\n1. [Other](other.md)\n",
+      "other.md": doc("stage: DESIGN", "# Other\n"),
+      "a.md": doc(
+        "stage: DESIGN",
+        questions("A", { marker: BLOCKED, blockedOn: "b.md#OQ-B1" }),
+      ),
+      "b.md": doc("stage: DECIDED", questions("B", ANSWERED)),
+    });
+
+    const hits = (await check(root, "a.md")).payload.findings;
+    expect(hits.map((f) => `${f.file} ${f.rule}`)).toEqual([
+      "a.md planning/unrouted",
+    ]);
   });
 });
 

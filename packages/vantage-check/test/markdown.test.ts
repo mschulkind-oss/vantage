@@ -101,4 +101,20 @@ describe("markdown hygiene", () => {
 
     expect(report.findings[0]?.line).toBe(7);
   });
+
+  it("runs an individually enabled markdown/<rule> without markdown/hygiene", async () => {
+    const root = makeTree({
+      "index.md": ["# Title", "", "See https://example.com for more.", ""].join(
+        "\n",
+      ),
+    });
+    const singleRule = settingsFor(
+      '[check.rules]\n"markdown/no-literal-urls" = "warning"\n',
+    );
+
+    const report = await checkTree(root, ["."], singleRule);
+
+    expect(ruleIds(report)).toEqual(["markdown/no-literal-urls"]);
+    expect(report.findings[0]?.severity).toBe("warning");
+  });
 });

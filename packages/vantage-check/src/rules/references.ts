@@ -441,7 +441,19 @@ export function checkFileReferences(collector: Collector): void {
         continue;
       }
 
-      const linked = resolve(documentDir, cleanPath(pathOf(link.url)));
+      const linkPath = cleanPath(pathOf(link.url));
+      // A `#fragment` link points inside this document, and an external URL
+      // (`https://...`, `mailto:...`, `//...`) points outside the workspace —
+      // neither is a mismatched relative file link.
+      if (
+        linkPath === "" ||
+        /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(linkPath) ||
+        linkPath.startsWith("//")
+      ) {
+        continue;
+      }
+
+      const linked = resolve(documentDir, linkPath);
       if (linked === target) continue;
 
       collector.report(

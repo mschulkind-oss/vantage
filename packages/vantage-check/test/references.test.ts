@@ -609,4 +609,20 @@ describe("ref/unlinked-file", () => {
       "ref/unlinked-file",
     ]);
   });
+
+  it("skips external URLs and #fragment links whose label looks like a file", async () => {
+    const root = makeTree({
+      "docs/index.md": [
+        "# Index",
+        "",
+        "See [f.md](https://example.com/f.md) and [f.md](#index).",
+        "",
+      ].join("\n"),
+      "docs/f.md": "# F\n",
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([]);
+  });
 });

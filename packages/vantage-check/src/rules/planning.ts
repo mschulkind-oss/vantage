@@ -101,6 +101,7 @@ const REFERENT_RULES = [
   "planning/stage-disagrees",
   "planning/blocked-on-disagrees",
   "planning/unrouted",
+  "planning/orphaned-decided",
 ] as const satisfies readonly PlanningRule[];
 
 export interface PlanningReport {
@@ -316,7 +317,7 @@ class PlanningPass {
       this.stageVocabulary(doc, report);
       this.dependsOnMissing(doc, report);
       this.actionsValue(doc, report);
-      this.stageDisagrees(doc, sections, report);
+      this.stageDisagrees(index, doc, sections, report);
       this.blockedOnDisagrees(index, doc, report);
       this.openWithAnswer(doc, rel, report);
       this.orphanedDecided(doc, sections, roadmapTargets, report);
@@ -341,12 +342,14 @@ class PlanningPass {
   }
 
   /**
-   * Whether `unrouted` could report on the document: it has an open question
-   * and its stage has no `done` role, since a done document contributes to no
-   * section (Plan Q11).
+   * Whether `unrouted` could report on the document: it has an unresolved
+   * question (open, or blocked and reconciled to open) and its stage has no
+   * `done` role, since a done document contributes to no section (Plan Q11).
    */
   private mayBeUnrouted(doc: PlanningDocument): boolean {
-    return !this.isDone(doc) && doc.questions.some((q) => q.state === "open");
+    return (
+      !this.isDone(doc) && doc.questions.some((q) => q.state !== "answered")
+    );
   }
 
   /** Whether the document's stage has the `ready` role. */
@@ -411,6 +414,9 @@ class PlanningPass {
         (enabled("planning/empty-milestone") ||
           enabled("planning/done-on-roadmap") ||
           enabled("planning/roadmap-entry-unlinked"))) ||
+      (staged &&
+        !isRoadmapPath(this.config, rel) &&
+        enabled("planning/orphaned-decided")) ||
       (staged && enabled("planning/evergreen-stage-role")) ||
       (has("depends-on") && enabled("planning/depends-on-missing")) ||
       (has("planning-actions") && enabled("planning/actions-value")) ||
@@ -726,6 +732,7 @@ class PlanningPass {
 
   /** The page's Stage conflict section: ready or built, with open questions. */
   private stageDisagrees(
+    index: PlanningIndex,
     doc: PlanningDocument,
     sections: PlanningSections,
     report: Report,
@@ -733,7 +740,9 @@ class PlanningPass {
     if (!sections.disagrees?.includes(doc.path)) return;
     const role =
       doc.stage === null ? undefined : this.config.stages?.[doc.stage];
-    const open = doc.questions.filter((q) => q.state === "open");
+    const open = doc.questions.filter(
+      (q) => questionState(index, q) === "open",
+    );
     const ids = open.flatMap((q) => (q.id === null ? [] : [q.id]));
     const one = open.length === 1;
     report(

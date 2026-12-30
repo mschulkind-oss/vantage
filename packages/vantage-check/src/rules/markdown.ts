@@ -59,7 +59,10 @@ function lintProcessor() {
 export async function checkMarkdownHygiene(
   collector: Collector,
 ): Promise<void> {
-  if (!collector.enabled(HYGIENE_RULE)) return;
+  const anyIndividual = collector.settings
+    .entries()
+    .some(([id, setting]) => id.startsWith("markdown/") && setting !== "off");
+  if (!collector.enabled(HYGIENE_RULE) && !anyIndividual) return;
 
   const lint = lintProcessor();
   const file = new VFile({
