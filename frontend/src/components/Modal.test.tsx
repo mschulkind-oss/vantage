@@ -55,4 +55,17 @@ describe("Modal", () => {
     );
     expect(screen.getByText("Test Title")).toBeInTheDocument();
   });
+
+  it("does not clobber body overflow when a closed Modal mounts or unmounts", () => {
+    document.body.style.overflow = "hidden";
+    const { unmount } = render(
+      <Modal isOpen={false} onClose={() => {}}>
+        <div>Closed Modal</div>
+      </Modal>,
+    );
+    expect(document.body.style.overflow).toBe("hidden");
+    unmount();
+    expect(document.body.style.overflow).toBe("hidden");
+    document.body.style.overflow = "";
+  });
 });

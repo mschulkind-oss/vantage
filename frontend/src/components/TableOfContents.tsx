@@ -2,6 +2,7 @@
 import React, { type RefObject } from "react";
 import { cn } from "../lib/utils";
 import { scrollToAnchorElement } from "../lib/anchorScroll";
+import { shouldHandleInternalNavigation } from "../lib/navigation";
 import { fragmentHref } from "../lib/staticMode";
 import {
   entryAccessibleName,
@@ -224,6 +225,7 @@ const OutlineLink: React.FC<{
       href={href}
       aria-label={question ? entryAccessibleName(entry) : undefined}
       onClick={(e) => {
+        if (!shouldHandleInternalNavigation(e)) return;
         e.preventDefault();
         window.history.replaceState(null, "", href);
         go();

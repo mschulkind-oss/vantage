@@ -108,6 +108,8 @@ describe("KeyboardShortcutsModal", () => {
   it("calls onClose when Escape is pressed", () => {
     const onClose = vi.fn();
     render(<KeyboardShortcutsModal isOpen={true} onClose={onClose} />);
+    const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
+    expect(document.activeElement).toBe(dialog);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
   });
@@ -126,6 +128,18 @@ describe("KeyboardShortcutsModal", () => {
     render(<KeyboardShortcutsModal isOpen={true} onClose={onClose} />);
     fireEvent.click(screen.getByLabelText("Close"));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("preserves focus inside the dialog when re-rendered with a new onClose", () => {
+    const { rerender } = render(
+      <KeyboardShortcutsModal isOpen={true} onClose={() => {}} />,
+    );
+    const closeBtn = screen.getByLabelText("Close");
+    closeBtn.focus();
+    expect(document.activeElement).toBe(closeBtn);
+
+    rerender(<KeyboardShortcutsModal isOpen={true} onClose={() => {}} />);
+    expect(document.activeElement).toBe(closeBtn);
   });
 });
 

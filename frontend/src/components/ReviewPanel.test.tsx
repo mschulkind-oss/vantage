@@ -839,4 +839,27 @@ describe("ReviewPanel — ownership cue", () => {
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+
+  it("exposes dialog semantics, focuses on open, and closes on Escape", () => {
+    const onClose = vi.fn();
+    setComments([]);
+    render(<ReviewPanel isOpen onClose={onClose} />);
+    const dialog = screen.getByRole("dialog", { name: "Review Comments" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(document.activeElement).toBe(dialog);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves focus inside the panel when re-rendered with a new onClose", () => {
+    setComments([]);
+    const { rerender } = render(<ReviewPanel isOpen onClose={() => {}} />);
+    const closeBtn = screen.getByLabelText("Close review panel");
+    closeBtn.focus();
+    expect(document.activeElement).toBe(closeBtn);
+
+    rerender(<ReviewPanel isOpen onClose={() => {}} />);
+    expect(document.activeElement).toBe(closeBtn);
+  });
 });

@@ -218,8 +218,15 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
   useLayoutEffect(() => {
     if (!open) return;
     updatePosition();
-    searchRef.current?.focus();
   }, [open, updatePosition]);
+
+  // Focus search only once the portal has mounted (`coords !== null`),
+  // otherwise first open leaves `searchRef.current` null during layout.
+  const portalReady = open && coords !== null;
+  useEffect(() => {
+    if (!portalReady) return;
+    searchRef.current?.focus();
+  }, [portalReady]);
 
   useEffect(() => {
     if (!open) return;
@@ -257,6 +264,12 @@ export const RoadmapPicker: React.FC<RoadmapPickerProps> = ({
     filteredOptions.length === 0
       ? -1
       : Math.min(activeIndex, filteredOptions.length - 1);
+
+  useEffect(() => {
+    if (!portalReady || clampedIndex < 0) return;
+    const el = document.getElementById(`${listboxId}-opt-${clampedIndex}`);
+    el?.scrollIntoView?.({ block: "nearest" });
+  }, [portalReady, clampedIndex, listboxId]);
 
   const selectOption = useCallback(
     (opt: RoadmapPickerOption) => {

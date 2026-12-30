@@ -894,4 +894,25 @@ describe("the column beside review mode's buttons (Q5)", () => {
       "3 questions here — 1 open, 1 answered, 1 blocked; 1 can be answered in one click",
     );
   });
+
+  it("preserves Cmd/Ctrl+click on TOC links for opening in a new tab", async () => {
+    const { html } = await renderMarkdown("# Intro\n\nBody.");
+    function Harness() {
+      const ref = useRef<HTMLDivElement>(null);
+      return (
+        <div>
+          <TableOfContents containerRef={ref} open route="/doc.md" />
+          <div ref={ref} dangerouslySetInnerHTML={{ __html: html }} />
+        </div>
+      );
+    }
+    render(<Harness />);
+    const link = await screen.findByRole("link", { name: "Intro" });
+    const ev = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+    });
+    expect(link.dispatchEvent(ev)).toBe(true);
+  });
 });

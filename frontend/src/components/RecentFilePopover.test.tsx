@@ -304,4 +304,22 @@ describe("RecentFilePopover", () => {
 
     expect(screen.queryByTestId("recent-file-popover")).not.toBeInTheDocument();
   });
+
+  it("renders without throwing when file.date is invalid", () => {
+    render(
+      <RecentFilePopover file={{ ...trackedFile, date: "invalid-date" }}>
+        <div>Trigger</div>
+      </RecentFilePopover>,
+    );
+
+    fireEvent.mouseEnter(screen.getByText("Trigger").parentElement!);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+
+    expect(screen.getByTestId("recent-file-popover")).toBeInTheDocument();
+    expect(
+      screen.getByText("docs/design/technical_spec.md"),
+    ).toBeInTheDocument();
+  });
 });

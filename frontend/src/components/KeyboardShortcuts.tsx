@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Keyboard, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/utils";
@@ -162,6 +162,19 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
   documentKeys = true,
   filterKey = false,
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    return () => {
+      if (prevFocus && document.contains(prevFocus)) {
+        prevFocus.focus();
+      }
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -185,7 +198,9 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       }}
     >
       <div
-        className="bg-surface-chrome rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden"
+        ref={dialogRef}
+        tabIndex={-1}
+        className="bg-surface-chrome rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden outline-none"
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard shortcuts"

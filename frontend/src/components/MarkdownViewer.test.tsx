@@ -1924,3 +1924,49 @@ describe("embedded HAST cache", () => {
     );
   });
 });
+
+describe("root-relative, protocol-relative, and modified-click links", () => {
+  it("resolves root-relative /path.md from root and leaves //url external", () => {
+    const content =
+      "See [root doc](/docs/root.md#sec) and [proto](//example.com/page).";
+    render(
+      <BrowserRouter>
+        <MarkdownViewer content={content} currentPath="nested/dir/file.md" />
+      </BrowserRouter>,
+    );
+    expect(screen.getByRole("link", { name: "root doc" })).toHaveAttribute(
+      "href",
+      "/docs/root.md#sec",
+    );
+    expect(screen.getByRole("link", { name: "proto" })).toHaveAttribute(
+      "href",
+      "//example.com/page",
+    );
+  });
+
+  it("preserves Cmd/Ctrl+click on in-doc anchor links and heading anchors", () => {
+    const content = "# Heading\n\nJump to [Heading](#heading).";
+    render(
+      <BrowserRouter>
+        <MarkdownViewer content={content} currentPath="doc.md" />
+      </BrowserRouter>,
+    );
+    const bodyLink = screen.getByRole("link", { name: "Heading" });
+    const ctrlEvent = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+    });
+    expect(bodyLink.dispatchEvent(ctrlEvent)).toBe(true);
+
+    const headingAnchor = screen.getByRole("link", {
+      name: "Link to this heading",
+    });
+    const metaEvent = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+    });
+    expect(headingAnchor.dispatchEvent(metaEvent)).toBe(true);
+  });
+});

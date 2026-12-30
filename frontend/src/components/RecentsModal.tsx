@@ -291,12 +291,19 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
                           className="font-medium text-sm text-primary"
                         />
                       </div>
-                      <span
-                        className="text-[11px] text-muted shrink-0 tabular-nums"
-                        title={format(new Date(file.date), "PPpp")}
-                      >
-                        <RelativeTime date={file.date} />
-                      </span>
+                      {(() => {
+                        const parsed = file.date ? new Date(file.date) : null;
+                        const valid =
+                          parsed !== null && !Number.isNaN(parsed.getTime());
+                        return (
+                          <span
+                            className="text-[11px] text-muted shrink-0 tabular-nums"
+                            title={valid ? format(parsed, "PPpp") : undefined}
+                          >
+                            {valid ? <RelativeTime date={file.date} /> : "—"}
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     {/* Row 2: Project (all-projects scope) + directory path */}

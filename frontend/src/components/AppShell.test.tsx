@@ -89,4 +89,29 @@ describe("AppShell sidebar inert state", () => {
 
     expect(screen.getByTestId("sidebar")).toHaveAttribute("inert");
   });
+
+  it("labels the GitHub icon link and cleans up sidebar resize body styles on unmount", () => {
+    vi.stubGlobal("innerWidth", 1200);
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/docs/a.md"]}>
+        <AppShell>
+          <div>content</div>
+        </AppShell>
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "View on GitHub" }),
+    ).toBeInTheDocument();
+
+    const handle = screen.getByTestId("sidebar-resize-handle");
+    fireEvent.pointerDown(handle, { clientX: 250 });
+    expect(document.body.style.cursor).toBe("col-resize");
+    expect(document.body.style.userSelect).toBe("none");
+
+    unmount();
+    expect(document.body.style.cursor).toBe("");
+    expect(document.body.style.userSelect).toBe("");
+  });
 });

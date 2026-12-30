@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { X, GitCommit as GitCommitIcon, User, Calendar } from "lucide-react";
 import { RelativeTime } from "./RelativeTime";
 import { FileDiff, DiffLine } from "../types";
@@ -84,10 +84,44 @@ const DiffLineComponent: React.FC<{ line: DiffLine }> = ({ line }) => {
 
 export const DiffViewer: React.FC<DiffViewerProps> = ({ diff, onClose }) => {
   const isWorkingDiff = diff.commit_hexsha === "working";
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const prevFocus = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    return () => {
+      if (prevFocus && document.contains(prevFocus)) {
+        prevFocus.focus();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-scrim backdrop-blur-sm">
-      <div className="bg-surface rounded-xl shadow-2xl w-full max-w-4xl max-h-[85vh] flex flex-col mx-4 overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-surface-scrim backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={isWorkingDiff ? "Uncommitted Changes" : "Commit Diff"}
+        tabIndex={-1}
+        className="bg-surface rounded-xl shadow-2xl w-full max-w-4xl max-h-[85vh] flex flex-col mx-4 overflow-hidden outline-none"
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-default bg-slate-50 dark:bg-slate-800">
           <div className="flex flex-col space-y-2">

@@ -147,4 +147,12 @@ describe("FilePicker Enter", () => {
       "noopener",
     );
   });
+
+  it("selects the top match for the live query on fast Enter before the 100ms debounce settles", () => {
+    const { onSelect, onClose } = renderPicker();
+    fireEvent.change(input(), { target: { value: "b.md" } });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith("b.md", undefined);
+    expect(onClose).toHaveBeenCalled();
+  });
 });

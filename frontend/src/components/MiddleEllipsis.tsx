@@ -32,7 +32,7 @@ export const MiddleEllipsis: React.FC<MiddleEllipsisProps> = ({
     const containerWidth = container.clientWidth;
     const textWidth = measure.scrollWidth;
 
-    if (textWidth <= containerWidth) {
+    if (containerWidth <= 0 || textWidth <= containerWidth) {
       display.textContent = text;
       container.removeAttribute("title");
       measure.textContent = "";
@@ -42,16 +42,22 @@ export const MiddleEllipsis: React.FC<MiddleEllipsisProps> = ({
     // Text needs truncation — set title for hover
     container.title = text;
 
-    // Binary search for the right amount of chars to keep
-    const ellipsis = "…";
-    let lo = 4;
-    let hi = text.length;
+    // Short strings cannot be meaningfully middle-truncated
+    if (text.length <= 5) {
+      display.textContent = text;
+      measure.textContent = "";
+      return;
+    }
 
-    // Keep at least 4 chars from the end (e.g. ".md" + one char)
-    const tailLen = Math.min(
-      Math.max(text.length - text.lastIndexOf("."), 4),
-      12,
-    );
+    // Keep at least 4 chars from the end (e.g. ".md" + one char), or 4 chars
+    // for dotless strings; never exceed what leaves room for head + ellipsis.
+    const ellipsis = "…";
+    const lastDot = text.lastIndexOf(".");
+    const rawTail = lastDot > 0 ? Math.max(text.length - lastDot, 4) : 4;
+    const tailLen = Math.min(rawTail, 12, text.length - 2);
+
+    let lo = 1;
+    let hi = Math.max(1, text.length - tailLen - 1);
 
     while (lo < hi) {
       const mid = Math.floor((lo + hi + 1) / 2);

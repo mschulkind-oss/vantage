@@ -600,5 +600,27 @@ describe("RecentsModal", () => {
       addSpy.mockRestore();
       removeSpy.mockRestore();
     });
+
+    it("renders safely when file.date is invalid", () => {
+      mockUseGitStore.mockReturnValue({
+        ...defaultStoreState,
+        recentFiles: [
+          {
+            path: "bad-date.md",
+            date: "not-a-valid-date",
+            message: "commit",
+            author_name: "Test",
+            hexsha: "abc123",
+          },
+        ],
+      });
+      render(
+        <MemoryRouter initialEntries={["/start"]}>
+          <RecentsModal isOpen={true} onClose={mockOnClose} />
+        </MemoryRouter>,
+      );
+      expect(screen.getByText("bad-date.md")).toBeInTheDocument();
+      expect(screen.getByText("—")).toBeInTheDocument();
+    });
   });
 });

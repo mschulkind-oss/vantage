@@ -114,12 +114,30 @@ export const ProjectPicker: React.FC<ProjectPickerProps> = ({
   }, [results]);
 
   useEffect(() => {
-    if (isOpen) {
-      setQuery(""); // eslint-disable-line react-hooks/set-state-in-effect
-      setSelectedIndex(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
+    if (!isOpen) return;
+    setQuery(""); // eslint-disable-line react-hooks/set-state-in-effect
+    setSelectedIndex(0);
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const rafId = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (prevFocus && document.contains(prevFocus)) {
+        prevFocus.focus();
+      }
+    };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleDocKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", handleDocKeyDown);
+    return () => document.removeEventListener("keydown", handleDocKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!listRef.current) return;
@@ -169,7 +187,12 @@ export const ProjectPicker: React.FC<ProjectPickerProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-surface-chrome rounded-xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden border border-default">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Switch project"
+        className="bg-surface-chrome rounded-xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden border border-default"
+      >
         {/* Search input */}
         <div className="flex items-center px-4 border-b border-default">
           <Search size={16} className="text-muted shrink-0" />

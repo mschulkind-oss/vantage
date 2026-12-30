@@ -124,6 +124,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [confirmDismiss, setConfirmDismiss] = useState(false);
@@ -205,6 +206,28 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   } else if (armedUnderFilter !== filter) {
     setArmedUnderFilter(filter);
   }
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    return () => {
+      if (prevFocus && document.contains(prevFocus)) {
+        prevFocus.focus();
+      }
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(
     () => () => {
@@ -303,7 +326,14 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
   return createPortal(
     <>
       <div className="fixed inset-0 z-[90] bg-black/20" onClick={onClose} />
-      <div className="fixed right-0 top-0 bottom-0 z-[91] w-96 max-w-[90vw] bg-surface-chrome border-l border-default shadow-2xl flex flex-col">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Review Comments"
+        tabIndex={-1}
+        className="fixed right-0 top-0 bottom-0 z-[91] w-96 max-w-[90vw] bg-surface-chrome border-l border-default shadow-2xl flex flex-col outline-none"
+      >
         <div className="px-4 py-3 border-b border-default flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <MessageSquare size={16} className="text-muted" />
@@ -353,6 +383,7 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
             </div>
             <button
               onClick={onClose}
+              aria-label="Close review panel"
               className="p-1 rounded-md hover:bg-surface-hover text-muted"
             >
               <X size={18} />

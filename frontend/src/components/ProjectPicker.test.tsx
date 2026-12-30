@@ -114,4 +114,52 @@ describe("ProjectPicker Enter", () => {
       expect(onClose).toHaveBeenCalled();
     },
   );
+
+  it("exposes dialog semantics and closes on Escape", () => {
+    const { onClose } = renderPicker();
+    const dialog = screen.getByRole("dialog", { name: "Switch project" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onClose once when Escape is pressed inside the search input", () => {
+    const { onClose } = renderPicker();
+    fireEvent.keyDown(input(), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves typed query and input focus when re-rendered with a new onClose", () => {
+    const onSelect = vi.fn();
+    const { rerender } = render(
+      <MemoryRouter>
+        <ProjectPicker
+          isOpen
+          onClose={() => {}}
+          onSelect={onSelect}
+          hrefFor={hrefFor}
+          repos={[{ name: "alpha" }, { name: "beta" }]}
+        />
+      </MemoryRouter>,
+    );
+    const box = input() as HTMLInputElement;
+    box.focus();
+    fireEvent.change(box, { target: { value: "bet" } });
+    expect(box.value).toBe("bet");
+
+    rerender(
+      <MemoryRouter>
+        <ProjectPicker
+          isOpen
+          onClose={() => {}}
+          onSelect={onSelect}
+          hrefFor={hrefFor}
+          repos={[{ name: "alpha" }, { name: "beta" }]}
+        />
+      </MemoryRouter>,
+    );
+    expect((input() as HTMLInputElement).value).toBe("bet");
+    expect(document.activeElement).toBe(input());
+  });
 });

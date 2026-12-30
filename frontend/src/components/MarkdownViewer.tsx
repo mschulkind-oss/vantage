@@ -212,21 +212,41 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
     };
   }, [bodyLineOffset, sourceLineOffset]);
 
+  const resolveDocPath = useCallback(
+    (pathPart: string): string => {
+      if (pathPart.startsWith("/")) {
+        return pathPart.replace(/^\/+/, "");
+      }
+      const parts = currentPath.split("/");
+      parts.pop();
+      const dir = parts.join("/");
+      const cleanHref = pathPart.replace(/^\.\//, "");
+      return dir ? `${dir}/${cleanHref}` : cleanHref;
+    },
+    [currentPath],
+  );
+
   const handleLinkClick = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+      if (
+        href.startsWith("http") ||
+        href.startsWith("mailto:") ||
+        href.startsWith("//")
+      ) {
+        return;
+      }
+
+      // Allow browser default for Ctrl+click, Cmd+click, middle-click, etc.
+      if (!shouldHandleInternalNavigation(e)) {
+        return;
+      }
+
       // Anchor links within the same doc: scroll inside the content container.
       // `scrollToAnchor` opens any collapsed section around the target first —
       // measuring a `display: none` box scrolls the reader nowhere useful.
       if (href.startsWith("#") && !embedded) {
         e.preventDefault();
         scrollToAnchor(href.slice(1));
-        return;
-      }
-
-      if (href.startsWith("http") || href.startsWith("mailto:")) return;
-
-      // Allow browser default for Ctrl+click, Cmd+click, middle-click, etc.
-      if (!shouldHandleInternalNavigation(e)) {
         return;
       }
 
@@ -248,21 +268,13 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
 
       // Handle cross-doc anchor links (e.g. other-doc.md#section)
       const [pathPart, hashPart] = href.split("#");
-
-      // Resolve relative path
-      const parts = currentPath.split("/");
-      parts.pop();
-      const dir = parts.join("/");
-
-      // Clean up href
-      const cleanHref = pathPart.replace(/^\.\//, "");
-      const resolvedPath = dir ? `${dir}/${cleanHref}` : cleanHref;
+      const resolvedPath = resolveDocPath(pathPart);
 
       const targetUrl =
         buildPath(resolvedPath) + (hashPart ? `#${hashPart}` : "");
       navigate(targetUrl);
     },
-    [currentPath, navigate, buildPath, embedded],
+    [currentPath, navigate, buildPath, embedded, resolveDocPath],
   );
 
   const transformImageUri = useCallback(
@@ -304,25 +316,22 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
       if (
         href.startsWith("http") ||
         href.startsWith("mailto:") ||
-        href.startsWith("/")
+        href.startsWith("//")
       ) {
         return href;
       }
+      if (isPlanningRouteHref(href)) {
+        return routeHref(href);
+      }
 
-      // Handle cross-doc anchors (e.g. other.md#section)
+      // Handle cross-doc anchors (e.g. other.md#section or /docs/other.md#section)
       const [pathPart, hashPart] = href.split("#");
-
-      // Resolve relative path based on currentPath
-      const parts = currentPath.split("/");
-      parts.pop(); // remove filename
-      const dir = parts.join("/");
-      const cleanHref = pathPart.replace(/^\.\//, "");
-      const resolvedPath = dir ? `${dir}/${cleanHref}` : cleanHref;
+      const resolvedPath = resolveDocPath(pathPart);
       return routeHref(
         buildPath(resolvedPath) + (hashPart ? `#${hashPart}` : ""),
       );
     },
-    [currentPath, buildPath, embedded, documentRoute],
+    [buildPath, embedded, documentRoute, resolveDocPath],
   );
 
   // Delta flash: highlight only changed blocks on live updates
@@ -581,14 +590,22 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
     const el = containerRef.current;
     if (!el) return;
 
+    let timerId: ReturnType<typeof setTimeout> | null = null;
     const handler = () => {
+      if (timerId !== null) clearTimeout(timerId);
       // Small delay: the browser sometimes hasn't committed the selection
       // at the instant mouseup fires (especially on fast clicks).
-      setTimeout(() => captureCurrentSelection(), 10);
+      timerId = setTimeout(() => {
+        timerId = null;
+        captureCurrentSelection();
+      }, 10);
     };
 
-    el.addEventListener("mouseup", handler);
-    return () => el.removeEventListener("mouseup", handler);
+    document.addEventListener("mouseup", handler);
+    return () => {
+      document.removeEventListener("mouseup", handler);
+      if (timerId !== null) clearTimeout(timerId);
+    };
   }, [isReviewMode, captureCurrentSelection]);
 
   // When review mode is turned on while text is already selected, treat
@@ -720,6 +737,7 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
               className="heading-anchor"
               aria-label="Link to this heading"
               onClick={(e) => {
+                if (!shouldHandleInternalNavigation(e)) return;
                 e.preventDefault();
                 // Update URL hash without scrolling. The address bar is what
                 // a reader copies, so it gets the same URL as the href.
@@ -979,7 +997,7 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
   // question in a collapsed section opens first.
   const handleUnhandledHashClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || !shouldHandleInternalNavigation(e)) return;
       const link = (e.target as Element).closest?.("a[href^='#']");
       if (!link || !e.currentTarget.contains(link)) return;
       e.preventDefault();
@@ -1156,7 +1174,8 @@ export const MarkdownViewer = memo(
       prevProps.currentPath === nextProps.currentPath &&
       prevProps.isReviewMode === nextProps.isReviewMode &&
       prevProps.sourceLineOffset === nextProps.sourceLineOffset &&
-      prevProps.embedded === nextProps.embedded
+      prevProps.embedded === nextProps.embedded &&
+      prevProps.offerReviewEntry === nextProps.offerReviewEntry
     );
   },
 );

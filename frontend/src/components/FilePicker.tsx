@@ -146,6 +146,69 @@ interface MatchedFile {
   repo?: string;
 }
 
+function filterFileResults(
+  searchQuery: string,
+  files: string[],
+  isGlobal: boolean,
+  globalFiles?: GlobalFile[],
+): MatchedFile[] {
+  if (isGlobal) {
+    if (!searchQuery.trim()) {
+      return (globalFiles || [])
+        .slice(0, 100)
+        .map((f) => ({ path: f.path, repo: f.repo, score: 0, indices: [] }));
+    }
+    const matched: MatchedFile[] = [];
+    for (const f of globalFiles || []) {
+      // Match against path first (most relevant)
+      const {
+        match: pathMatch,
+        score: pathScore,
+        indices: pathIndices,
+      } = fuzzyMatch(searchQuery, f.path);
+      if (pathMatch) {
+        matched.push({
+          path: f.path,
+          repo: f.repo,
+          score: pathScore,
+          indices: pathIndices,
+        });
+        continue;
+      }
+      // Fall back to matching against "repo/path" for repo-name searches
+      const display = `${f.repo}/${f.path}`;
+      const { match, score, indices } = fuzzyMatch(searchQuery, display);
+      if (match) {
+        const repoOffset = f.repo.length + 1;
+        matched.push({
+          path: f.path,
+          repo: f.repo,
+          score: score - 100,
+          // Convert indices to be relative to path only
+          indices: indices
+            .filter((i) => i >= repoOffset)
+            .map((i) => i - repoOffset),
+        });
+      }
+    }
+    matched.sort((a, b) => b.score - a.score);
+    return matched.slice(0, 100);
+  }
+
+  if (!searchQuery.trim()) {
+    return files.slice(0, 100).map((f) => ({ path: f, score: 0, indices: [] }));
+  }
+  const matched: MatchedFile[] = [];
+  for (const path of files) {
+    const { match, score, indices } = fuzzyMatch(searchQuery, path);
+    if (match) {
+      matched.push({ path, score, indices });
+    }
+  }
+  matched.sort((a, b) => b.score - a.score);
+  return matched.slice(0, 100);
+}
+
 function HighlightedPath({
   path,
   indices,
@@ -196,7 +259,7 @@ export const FilePicker: React.FC<FilePickerProps> = ({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const isGlobal = mode === "global" && globalFiles;
+  const isGlobal = Boolean(mode === "global" && globalFiles);
 
   // Debounce the search query (100ms)
   useEffect(() => {
@@ -205,67 +268,10 @@ export const FilePicker: React.FC<FilePickerProps> = ({
   }, [query]);
 
   // Filter + rank
-  const results: MatchedFile[] = useMemo(() => {
-    if (isGlobal) {
-      // Global mode: search across all repos
-      if (!debouncedQuery.trim()) {
-        return (globalFiles || [])
-          .slice(0, 100)
-          .map((f) => ({ path: f.path, repo: f.repo, score: 0, indices: [] }));
-      }
-      const matched: MatchedFile[] = [];
-      for (const f of globalFiles || []) {
-        // Match against path first (most relevant)
-        const {
-          match: pathMatch,
-          score: pathScore,
-          indices: pathIndices,
-        } = fuzzyMatch(debouncedQuery, f.path);
-        if (pathMatch) {
-          matched.push({
-            path: f.path,
-            repo: f.repo,
-            score: pathScore,
-            indices: pathIndices,
-          });
-          continue;
-        }
-        // Fall back to matching against "repo/path" for repo-name searches
-        const display = `${f.repo}/${f.path}`;
-        const { match, score, indices } = fuzzyMatch(debouncedQuery, display);
-        if (match) {
-          const repoOffset = f.repo.length + 1;
-          matched.push({
-            path: f.path,
-            repo: f.repo,
-            score: score - 100,
-            // Convert indices to be relative to path only
-            indices: indices
-              .filter((i) => i >= repoOffset)
-              .map((i) => i - repoOffset),
-          });
-        }
-      }
-      matched.sort((a, b) => b.score - a.score);
-      return matched.slice(0, 100);
-    }
-
-    // Local mode: existing behavior
-    if (!debouncedQuery.trim()) {
-      return files
-        .slice(0, 100)
-        .map((f) => ({ path: f, score: 0, indices: [] }));
-    }
-    const matched: MatchedFile[] = [];
-    for (const path of files) {
-      const { match, score, indices } = fuzzyMatch(debouncedQuery, path);
-      if (match) {
-        matched.push({ path, score, indices });
-      }
-    }
-    matched.sort((a, b) => b.score - a.score);
-    return matched.slice(0, 100);
-  }, [debouncedQuery, files, isGlobal, globalFiles]);
+  const results: MatchedFile[] = useMemo(
+    () => filterFileResults(debouncedQuery, files, isGlobal, globalFiles),
+    [debouncedQuery, files, isGlobal, globalFiles],
+  );
 
   // Reset selection to the top whenever the query changes — but deliberately
   // not when the list changes under it. The watcher refreshes an open picker, so
@@ -321,7 +327,15 @@ export const FilePicker: React.FC<FilePickerProps> = ({
           break;
         case "Enter": {
           e.preventDefault();
-          const row = results[selected];
+          // If the user pressed Enter before the 100ms debounce settled,
+          // compute matches for the live query so fast Enter picks the top
+          // match for what they typed rather than the stale debounced list.
+          const activeResults =
+            query !== debouncedQuery
+              ? filterFileResults(query, files, isGlobal, globalFiles)
+              : results;
+          const activeIndex = query !== debouncedQuery ? 0 : selected;
+          const row = activeResults[activeIndex];
           if (!row) break;
           // Alt+Enter or Ctrl/Cmd+Enter opens the row in a new tab instead
           if (isNewTabEnter(e)) {
@@ -338,7 +352,19 @@ export const FilePicker: React.FC<FilePickerProps> = ({
           break;
       }
     },
-    [results, selected, lastIndex, onSelect, hrefFor, onClose],
+    [
+      query,
+      debouncedQuery,
+      files,
+      isGlobal,
+      globalFiles,
+      results,
+      selected,
+      lastIndex,
+      onSelect,
+      hrefFor,
+      onClose,
+    ],
   );
 
   if (!isOpen) return null;

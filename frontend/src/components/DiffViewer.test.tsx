@@ -69,4 +69,27 @@ describe("DiffViewer", () => {
     const ones = screen.getAllByText("1");
     expect(ones.length).toBeGreaterThan(0);
   });
+
+  it("exposes dialog semantics, focuses on mount, and closes on Escape", () => {
+    const onClose = vi.fn();
+    render(<DiffViewer diff={mockDiff} onClose={onClose} />);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(document.activeElement).toBe(dialog);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves focus inside the dialog when re-rendered with a new onClose", () => {
+    const { rerender } = render(
+      <DiffViewer diff={mockDiff} onClose={() => {}} />,
+    );
+    const closeBtn = screen.getByLabelText("Close diff viewer");
+    closeBtn.focus();
+    expect(document.activeElement).toBe(closeBtn);
+
+    rerender(<DiffViewer diff={mockDiff} onClose={() => {}} />);
+    expect(document.activeElement).toBe(closeBtn);
+  });
 });

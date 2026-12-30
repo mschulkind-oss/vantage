@@ -147,4 +147,48 @@ describe("RoadmapPicker", () => {
     expect(titleEl).toHaveClass("[overflow-wrap:anywhere]");
     expect(pathEl).toHaveClass("[overflow-wrap:anywhere]");
   });
+
+  it("focuses the search input on first open and scrolls highlighted option into view", () => {
+    const scrollIntoView = vi.fn();
+    const origScroll = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(
+        <RoadmapPicker
+          roadmaps={[
+            {
+              path: "docs/a/roadmap.md",
+              state: "routes",
+              needsYouCount: 2,
+              questionCount: 2,
+              routedPaths: [],
+            },
+            {
+              path: "docs/b/roadmap.md",
+              state: "routes",
+              needsYouCount: 1,
+              questionCount: 1,
+              routedPaths: [],
+            },
+          ]}
+          titles={new Map()}
+          value="__all__"
+          othersLeft={0}
+          unroutedLeft={0}
+          allLeft={3}
+          busy={false}
+          onPick={vi.fn()}
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId("roadmap-picker-trigger"));
+      const searchInput = screen.getByLabelText("Search roadmaps");
+      expect(document.activeElement).toBe(searchInput);
+
+      fireEvent.keyDown(searchInput, { key: "ArrowDown" });
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origScroll;
+    }
+  });
 });

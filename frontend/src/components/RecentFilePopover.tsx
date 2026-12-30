@@ -180,12 +180,17 @@ const PopoverCard: React.FC<PopoverCardProps> = ({
                 <span>{file.author_name}</span>
               </div>
             )}
-            <div className="flex items-center gap-1">
-              <Clock size={12} className="shrink-0" />
-              <span>
-                {format(new Date(file.date), "MMM d, yyyy 'at' h:mm a")}
-              </span>
-            </div>
+            {(() => {
+              const parsed = file.date ? new Date(file.date) : null;
+              const valid = parsed !== null && !Number.isNaN(parsed.getTime());
+              if (!valid) return null;
+              return (
+                <div className="flex items-center gap-1">
+                  <Clock size={12} className="shrink-0" />
+                  <span>{format(parsed, "MMM d, yyyy 'at' h:mm a")}</span>
+                </div>
+              );
+            })()}
           </div>
 
           {/* SHA */}
