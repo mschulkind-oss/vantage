@@ -98,6 +98,7 @@ function asNewComment(
   target: ReviewTarget,
   from: Pick<ReviewComment, "anchor" | "fallback_text">,
   onSaved?: OnSaved,
+  retired?: () => boolean,
 ): BoxOps["asNew"] {
   return () => {
     const anchor =
@@ -110,9 +111,11 @@ function asNewComment(
       comment: "",
       created_at: Date.now() / 1000,
     };
-    return { draft, ops: newCommentOps(target, draft, onSaved) };
+    return { draft, ops: newCommentOps(target, draft, onSaved, retired) };
   };
 }
+
+const onSavedUpdaters = new WeakMap<CommentBox, (next?: OnSaved) => void>();
 
 /**
  * The box for a new comment, `draft` without its text: its first save creates
@@ -141,7 +144,7 @@ export function newCommentBox(
         () => box.isRetired,
         () => box.editingSession,
       ),
-      asNew: asNewComment(target, draft, onSaved),
+      asNew: asNewComment(target, draft, onSaved, () => box.isRetired),
     },
   );
   attachEditingSession(box, target, onSaved, known, () => ({
@@ -164,14 +167,24 @@ export function editCommentBox(
   options: { onSaved?: OnSaved } = {},
 ): CommentBox {
   const live = liveBoxFor(target, comment.id, ["edit", "comment"]);
-  if (live && !live.isOpen && live.subject.kind === "edit") return live;
+  if (live && !live.isOpen && live.subject.kind === "edit") {
+    if (options.onSaved !== undefined) {
+      onSavedUpdaters.get(live)?.(options.onSaved);
+    }
+    return live;
+  }
   const text = live ? live.getState().text : comment.comment;
-  if (live && !live.isOpen) live.retire();
+  if (live) live.retire();
   const known: Known = {
     version: comment.root_text_version ?? "",
     replies: comment.reactions?.length ?? 0,
   };
-  const onSaved = watching(options.onSaved, known, comment.id);
+  let currentOnSaved = options.onSaved;
+  const onSaved = watching(
+    (t, data) => currentOnSaved?.(t, data),
+    known,
+    comment.id,
+  );
   const tell = told(target, onSaved, () => box.isRetired);
   const box: CommentBox = new CommentBox(
     { kind: "edit", target, commentId: comment.id, label: "Edited comment" },
@@ -183,10 +196,13 @@ export function editCommentBox(
             )
           : saveCommentText(target, comment.id, t)
         ).then(tell),
-      asNew: asNewComment(target, comment, onSaved),
+      asNew: asNewComment(target, comment, onSaved, () => box.isRetired),
     },
     { text, created: true, saved: comment.comment },
   );
+  onSavedUpdaters.set(box, (next) => {
+    if (next !== undefined) currentOnSaved = next;
+  });
   attachEditingSession(box, target, onSaved, known, () => ({
     isNew: false,
     openingText: box.savedText ?? comment.comment,

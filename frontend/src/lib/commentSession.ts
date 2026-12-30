@@ -119,6 +119,7 @@ export class CommentSession {
   private phaseValue: SessionPhase = "idle";
   private ack: SessionAck | null = null;
   private beginTimer: ReturnType<typeof setTimeout> | null = null;
+  private beginInFlight = false;
   private restoreTimer: ReturnType<typeof setTimeout> | null = null;
   private failures = 0;
   private retryAt: number | null = null;
@@ -223,11 +224,17 @@ export class CommentSession {
   /** Open the session on the server. Safe to call again: the same id is replayed. */
   begin(): void {
     if (this.phaseValue !== "idle" && this.phaseValue !== "beginning") return;
+    if (this.beginInFlight) return;
+    if (this.beginTimer !== null) {
+      clearTimeout(this.beginTimer);
+      this.beginTimer = null;
+    }
     this.set("beginning");
     void this.attemptBegin();
   }
 
   private async attemptBegin(): Promise<void> {
+    this.beginInFlight = true;
     try {
       const reply = await this.api.begin(this.id, this.init.shownVersion);
       if (this.phaseValue !== "beginning") return;
@@ -261,6 +268,8 @@ export class CommentSession {
         void this.attemptBegin();
       }, delay);
       this.changed();
+    } finally {
+      this.beginInFlight = false;
     }
   }
 
@@ -280,6 +289,7 @@ export class CommentSession {
     if (this.restoreTimer !== null) clearTimeout(this.restoreTimer);
     this.beginTimer = null;
     this.restoreTimer = null;
+    this.beginInFlight = false;
     if (this.phaseValue === "beginning") this.phaseValue = "closed";
   }
 

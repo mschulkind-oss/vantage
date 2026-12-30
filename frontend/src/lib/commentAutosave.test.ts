@@ -474,3 +474,95 @@ describe("the text Copy answers copies", () => {
     expect(box.subject.target.path).toBe("b.md");
   });
 });
+
+describe("session and buffer lifecycle", () => {
+  it("copyBuffer clears stashed text after copying", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const prev = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    try {
+      const box = newBox();
+      box.input("my draft");
+      box.adoptServerText("server text");
+      expect(box.getState().buffer).toBe("my draft");
+      await expect(box.copyBuffer()).resolves.toBe(true);
+      expect(writeText).toHaveBeenCalledWith("my draft");
+      expect(box.getState().buffer).toBeNull();
+    } finally {
+      Object.defineProperty(navigator, "clipboard", {
+        value: prev,
+        configurable: true,
+      });
+    }
+  });
+
+  it("retire unsubscribes from the attached session", () => {
+    let listener: (() => void) | null = null;
+    const unsub = vi.fn(() => {
+      listener = null;
+    });
+    const fakeSession = {
+      note: null,
+      subscribe: vi.fn((l: () => void) => {
+        listener = l;
+        return unsub;
+      }),
+      begin: vi.fn(),
+      noteTyped: vi.fn(),
+      finish: vi.fn(),
+      phase: "open",
+    };
+    const box = newBox();
+    box.attachSession(fakeSession as never);
+    const onBoxChange = vi.fn();
+    box.subscribe(onBoxChange);
+    box.retire();
+    expect(unsub).toHaveBeenCalledTimes(1);
+    onBoxChange.mockClear();
+    listener?.();
+    expect(onBoxChange).not.toHaveBeenCalled();
+  });
+
+  it("postAsNew detaches the old deleted comment's session", async () => {
+    const unsub = vi.fn();
+    const fakeSession = {
+      note: "Not saving yet — retrying",
+      subscribe: vi.fn(() => unsub),
+      begin: vi.fn(),
+      noteTyped: vi.fn(),
+      finish: vi.fn(),
+      phase: "gone",
+    };
+    const box = new CommentBox(
+      {
+        kind: "edit",
+        target: { base: "/api", path: "a.md" },
+        commentId: "c1",
+        label: "Edited comment",
+      },
+      {
+        update: () => req("update"),
+        asNew: () => ({
+          draft: { ...draft, id: "c2" },
+          ops: ops(),
+        }),
+      },
+      { text: "old", created: true, saved: "old" },
+    );
+    box.attachSession(fakeSession as never);
+    box.open();
+    box.input("updated");
+    box.flush();
+    rejectWith(sent[0], { response: { status: 404 } });
+    await settle();
+    expect(box.getState().status).toBe("gone");
+
+    box.postAsNew();
+    expect(unsub).toHaveBeenCalledTimes(1);
+    expect(box.editingSession).toBeNull();
+    expect(box.getState().sessionNote).toBeNull();
+  });
+});

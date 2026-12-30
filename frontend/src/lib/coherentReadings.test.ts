@@ -134,4 +134,25 @@ describe("LastCoherent", () => {
     const out = held.take(first, { "a.md": [] }, {}, { "a.md": "h1" });
     expect(out.stale.size).toBe(0);
   });
+
+  it("does not retain deleted review state across take calls", () => {
+    const held = new LastCoherent();
+    held.take(
+      first,
+      { "a.md": [answer] },
+      { "a.md": reading("h1") },
+      { "a.md": "h1" },
+    );
+    // Review file deleted: no evidence and no comments.
+    held.take(first, { "a.md": [] }, {}, { "a.md": "h1" });
+    // Later incoherent read must not resurrect the deleted review state.
+    const out = held.take(
+      edited,
+      { "a.md": [] },
+      { "a.md": reading("h1") },
+      { "a.md": "h2" },
+    );
+    expect(out.stale).toEqual(new Set(["a.md"]));
+    expect(out.byPath["a.md"]).toEqual([]);
+  });
 });

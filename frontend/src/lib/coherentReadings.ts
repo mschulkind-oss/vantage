@@ -74,10 +74,16 @@ export class LastCoherent {
       index === null ? null : new Map(index.documents.map((d) => [d.path, d]));
     const stale = new Set<string>();
     const substitute = new Map<string, Held>();
+    for (const path of this.held.keys()) {
+      if (!Object.hasOwn(byPath, path)) this.held.delete(path);
+    }
     for (const [path, comments] of Object.entries(byPath)) {
       const read = evidence[path];
       // No comments and no evidence: there is no review file to pair.
-      if (read === undefined && comments.length === 0) continue;
+      if (read === undefined && comments.length === 0) {
+        this.held.delete(path);
+        continue;
+      }
       if (readingIncoherence(read, hashes[path]) === undefined) {
         if (read !== undefined) {
           this.held.set(path, {

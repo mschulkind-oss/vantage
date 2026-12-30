@@ -132,4 +132,31 @@ describe("deleteAnswer", () => {
     expect(d.getState().phase).toBe("done");
     expect(hasUnsavedText()).toBe(false);
   });
+
+  it("coordinates retryNow while retireBoxesFor is still settling", async () => {
+    let finishSave!: () => void;
+    const box = new CommentBox(
+      { kind: "edit", target, commentId: "c1", label: "x" },
+      {
+        update: () => {
+          log.push("update");
+          return new Promise<void>((r) => (finishSave = r));
+        },
+      },
+      { text: "old", created: true, saved: "old" },
+    );
+    box.open();
+    box.input("new");
+    box.flush();
+
+    const d = deleteAnswer(target, "c1", { remove, onDone: vi.fn() });
+    d.retryNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toEqual(["update"]);
+
+    finishSave();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(log).toEqual(["update", "delete"]);
+    expect(removes).toHaveLength(1);
+  });
 });

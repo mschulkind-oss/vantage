@@ -245,7 +245,12 @@ export class CommentBox {
   /** Copy the stashed text, then forget it. */
   async copyBuffer(): Promise<boolean> {
     if (this.stashed === null) return false;
-    return copyText(this.stashed);
+    const ok = await copyText(this.stashed);
+    if (ok) {
+      this.stashed = null;
+      this.changed();
+    }
+    return ok;
   }
 
   dismissBuffer(): void {
@@ -324,6 +329,10 @@ export class CommentBox {
   postAsNew(): void {
     if (this.status !== "gone" || !this.ops.asNew || this.typed === "") return;
     const { draft, ops } = this.ops.asNew();
+    this.unsubscribeSession?.();
+    this.unsubscribeSession = null;
+    this.session = null;
+    this.renewSession = null;
     this.ops = ops;
     this.subject.kind = "comment";
     this.subject.commentId = draft.id;
@@ -352,6 +361,8 @@ export class CommentBox {
     this.timer = null;
     this.retryTimer = null;
     this.opened = false;
+    this.unsubscribeSession?.();
+    this.unsubscribeSession = null;
     unregister(this);
     this.changed();
   }

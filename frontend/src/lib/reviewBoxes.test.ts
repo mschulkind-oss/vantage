@@ -128,4 +128,49 @@ describe("one box writes a comment at a time", () => {
     expect(again).toBe(first);
     expect(again.getState().text).toBe("a follow-up");
   });
+
+  it("retires an already-open edit box when editCommentBox is called again", () => {
+    const comment: ReviewComment = {
+      ...newReviewComment(anchor, "before", "the block"),
+      id: "c1",
+    };
+    const first = editCommentBox(target, comment);
+    first.open();
+    first.input("unsaved edit");
+    const second = editCommentBox(target, comment);
+    expect(second).not.toBe(first);
+    expect(first.isRetired).toBe(true);
+    expect(second.getState().text).toBe("unsaved edit");
+  });
+
+  it("preserves and updates onSaved when reusing a closed edit box", async () => {
+    const comment: ReviewComment = {
+      ...newReviewComment(anchor, "before", "the block"),
+      id: "c1",
+    };
+    server.comments = [structuredClone(comment)];
+    const firstOnSaved = vi.fn();
+    const secondOnSaved = vi.fn();
+
+    const first = editCommentBox(target, comment, { onSaved: firstOnSaved });
+    first.open();
+    server.down = true;
+    first.input("v2");
+    first.close();
+    await settle();
+
+    // Reusing without passing onSaved keeps firstOnSaved.
+    const reusedSame = editCommentBox(target, comment);
+    expect(reusedSame).toBe(first);
+
+    // Reusing with a new onSaved updates it so the new callback receives saves.
+    const reusedUpdated = editCommentBox(target, comment, {
+      onSaved: secondOnSaved,
+    });
+    expect(reusedUpdated).toBe(first);
+
+    server.down = false;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(secondOnSaved).toHaveBeenCalled();
+  });
 });

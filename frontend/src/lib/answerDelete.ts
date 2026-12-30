@@ -53,6 +53,7 @@ export class AnswerDeletion {
   private failures = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private sending = false;
+  private retired = false;
   private readonly listeners = new Set<() => void>();
 
   private readonly target: ReviewTarget;
@@ -64,7 +65,10 @@ export class AnswerDeletion {
     this.id = id;
     this.options = options;
     pendingDeletions.add(this);
-    void retireBoxesFor(target, id).then(() => this.send());
+    void retireBoxesFor(target, id).then(() => {
+      this.retired = true;
+      this.send();
+    });
   }
 
   getState(): DeletionState {
@@ -80,7 +84,7 @@ export class AnswerDeletion {
 
   /** Send now: after a refusal, or without waiting out a retry delay. */
   retryNow(): void {
-    if (this.state.phase === "done" || this.sending) return;
+    if (!this.retired || this.state.phase === "done" || this.sending) return;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     pendingDeletions.add(this);

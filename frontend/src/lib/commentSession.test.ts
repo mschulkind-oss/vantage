@@ -401,4 +401,42 @@ describe("CommentSession", () => {
     s.noteTyped("opened");
     expect(s.unchanged).toBe(false);
   });
+
+  it("does not send duplicate concurrent begin requests when begin is called while in flight", async () => {
+    const { api, calls, script } = fakeApi();
+    let release!: () => void;
+    script.begin.push(
+      () =>
+        new Promise((r) => {
+          release = () => r(ack());
+        }),
+    );
+    const s = make(api);
+    s.begin();
+    s.begin();
+    expect(calls).toEqual(["begin s1 v1"]);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.phase).toBe("open");
+    expect(calls).toEqual(["begin s1 v1"]);
+  });
+
+  it("clears the pending begin retry timer when begin is called again", async () => {
+    const { api, calls, script } = fakeApi();
+    script.begin.push(() => Promise.reject(new Error("Network Error")));
+    const s = make(api);
+    s.begin();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.phase).toBe("beginning");
+    expect(calls).toEqual(["begin s1 v1"]);
+
+    // Calling begin() while a retry timer is scheduled sends once now and
+    // cancels the old timer so it does not fire again at 1000ms.
+    s.begin();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.phase).toBe("open");
+    expect(calls).toEqual(["begin s1 v1", "begin s1 v1"]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls).toEqual(["begin s1 v1", "begin s1 v1"]);
+  });
 });
