@@ -174,7 +174,48 @@ describe("useFilePickerStore", () => {
 
     expect(useFilePickerStore.getState().files).toEqual(["docs/a.md"]);
     expect(useFilePickerStore.getState().loading).toBe(false);
+    expect(useFilePickerStore.getState().error).toBe("network");
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it("discards an in-flight response if close() is called before it settles", async () => {
+    let resolvePending: (value: { data: string[] }) => void = () => {};
+    mockedAxios.get.mockReturnValueOnce(
+      new Promise((r) => {
+        resolvePending = r;
+      }),
+    );
+
+    const opening = useFilePickerStore.getState().openLocal();
+    useFilePickerStore.getState().close();
+    expect(useFilePickerStore.getState().loading).toBe(false);
+
+    resolvePending({ data: ["stale.md"] });
+    await opening;
+
+    expect(useFilePickerStore.getState().open).toBeNull();
+    expect(useFilePickerStore.getState().files).toEqual([]);
+  });
+
+  it("discards an in-flight local response if the repo changed", async () => {
+    let resolveNotes: (value: { data: string[] }) => void = () => {};
+    inRepo("notes");
+    mockedAxios.get.mockReturnValueOnce(
+      new Promise((r) => {
+        resolveNotes = r;
+      }),
+    );
+    const notesLoad = useFilePickerStore.getState().openLocal();
+
+    inRepo("code");
+    mockedAxios.get.mockResolvedValueOnce({ data: ["code.md"] });
+    await useFilePickerStore.getState().openLocal();
+
+    resolveNotes({ data: ["notes.md"] });
+    await notesLoad;
+
+    expect(useFilePickerStore.getState().filesRepo).toBe("code");
+    expect(useFilePickerStore.getState().files).toEqual(["code.md"]);
   });
 });

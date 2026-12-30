@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { describe, it, expect, vi } from "vitest";
 import App from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { MemoryRouter, Outlet, useNavigate } from "react-router-dom";
 
 // The shell, as a frame that counts how often it is mounted: the real one
@@ -83,5 +84,35 @@ describe("the app shell", () => {
     expect(screen.getByTestId("viewer-page")).toBeInTheDocument();
     expect(screen.getAllByTestId("shell")).toHaveLength(1);
     expect(shellMounts.count).toBe(1);
+  });
+});
+
+describe("ErrorBoundary", () => {
+  it("catches a render error in a route and recovers on Try again", () => {
+    let shouldThrow = true;
+    const Boom = () => {
+      if (shouldThrow) throw new Error("boom");
+      return <div data-testid="recovered">ok</div>;
+    };
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    render(
+      <ErrorBoundary>
+        <Boom />
+      </ErrorBoundary>,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("alert")).toHaveTextContent("boom");
+
+    shouldThrow = false;
+    act(() => {
+      screen.getByRole("button", { name: "Try again" }).click();
+    });
+
+    expect(screen.getByTestId("recovered")).toBeInTheDocument();
+    consoleError.mockRestore();
   });
 });

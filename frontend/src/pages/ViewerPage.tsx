@@ -43,7 +43,7 @@ import {
 // History icon retained for the file-history link in the breadcrumb area.
 import { RelativeTime } from "../components/RelativeTime";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
-import { cn } from "../lib/utils";
+import { buildRepoPath, cn } from "../lib/utils";
 import { scrollToAnchor } from "../lib/anchorScroll";
 import { isStaticMode } from "../lib/staticMode";
 import { bookmarkTargetFromRoute } from "../lib/bookmarkTarget";
@@ -219,7 +219,11 @@ export const ViewerPage: React.FC = () => {
   const { "*": pathParam } = useParams();
   const contentRef = useRef<HTMLDivElement>(null);
   useLineAnchor(contentRef, fileContent);
-  const prevPathRef = useRef<string | null>(null);
+  const prevPathRef = useRef<{
+    repo: string | null;
+    path: string;
+    hash: string;
+  } | null>(null);
   const [showRaw, setShowRaw] = useState(false);
   // Remembered across documents, reloads and tabs: a reader who wants a table
   // of contents wants it for the next document too, and a second tab of the
@@ -333,6 +337,44 @@ export const ViewerPage: React.FC = () => {
           } here can be answered in one click`
         : "Enter review mode";
 
+  const reviewExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reviewDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const reviewCopiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  const [confirmScope, setConfirmScope] = useState({
+    path: currentPath,
+    repo: currentRepo,
+  });
+  if (confirmScope.path !== currentPath || confirmScope.repo !== currentRepo) {
+    setConfirmScope({ path: currentPath, repo: currentRepo });
+    setReviewExitConfirm(false);
+    setReviewDismissConfirm(false);
+    setReviewCopied(false);
+  }
+
+  useEffect(() => {
+    const clearConfirmTimers = () => {
+      if (reviewExitTimerRef.current !== null) {
+        clearTimeout(reviewExitTimerRef.current);
+        reviewExitTimerRef.current = null;
+      }
+      if (reviewDismissTimerRef.current !== null) {
+        clearTimeout(reviewDismissTimerRef.current);
+        reviewDismissTimerRef.current = null;
+      }
+      if (reviewCopiedTimerRef.current !== null) {
+        clearTimeout(reviewCopiedTimerRef.current);
+        reviewCopiedTimerRef.current = null;
+      }
+    };
+    clearConfirmTimers();
+    return clearConfirmTimers;
+  }, [currentPath, currentRepo]);
+
   const handleReviewToggle = useCallback(() => {
     if (!isReviewMode) {
       toggleReviewMode();
@@ -343,12 +385,22 @@ export const ViewerPage: React.FC = () => {
     // a confirm would be protecting. Copy is inline either way, so a reviewer
     // can save what they mean to keep and then leave.
     if (activeReviewCount === 0 || reviewExitConfirm) {
+      if (reviewExitTimerRef.current !== null) {
+        clearTimeout(reviewExitTimerRef.current);
+        reviewExitTimerRef.current = null;
+      }
       endReview();
       setReviewExitConfirm(false);
       return;
     }
     setReviewExitConfirm(true);
-    setTimeout(() => setReviewExitConfirm(false), 3000);
+    if (reviewExitTimerRef.current !== null) {
+      clearTimeout(reviewExitTimerRef.current);
+    }
+    reviewExitTimerRef.current = setTimeout(() => {
+      reviewExitTimerRef.current = null;
+      setReviewExitConfirm(false);
+    }, 3000);
   }, [
     isReviewMode,
     activeReviewCount,
@@ -359,13 +411,23 @@ export const ViewerPage: React.FC = () => {
 
   const handleReviewDismiss = useCallback(() => {
     if (reviewDismissConfirm) {
+      if (reviewDismissTimerRef.current !== null) {
+        clearTimeout(reviewDismissTimerRef.current);
+        reviewDismissTimerRef.current = null;
+      }
       dismissAllReview();
       setReviewDismissConfirm(false);
     } else if (answeredReviewCount > 0) {
       dismissAnsweredReview();
     } else {
       setReviewDismissConfirm(true);
-      setTimeout(() => setReviewDismissConfirm(false), 3000);
+      if (reviewDismissTimerRef.current !== null) {
+        clearTimeout(reviewDismissTimerRef.current);
+      }
+      reviewDismissTimerRef.current = setTimeout(() => {
+        reviewDismissTimerRef.current = null;
+        setReviewDismissConfirm(false);
+      }, 3000);
     }
   }, [
     reviewDismissConfirm,
@@ -378,7 +440,13 @@ export const ViewerPage: React.FC = () => {
     const ok = await copyAllReviewComments();
     if (ok) {
       setReviewCopied(true);
-      setTimeout(() => setReviewCopied(false), 2000);
+      if (reviewCopiedTimerRef.current !== null) {
+        clearTimeout(reviewCopiedTimerRef.current);
+      }
+      reviewCopiedTimerRef.current = setTimeout(() => {
+        reviewCopiedTimerRef.current = null;
+        setReviewCopied(false);
+      }, 2000);
     }
   }, [copyAllReviewComments]);
 
@@ -400,12 +468,8 @@ export const ViewerPage: React.FC = () => {
 
   // Build the proper URL path considering multi-repo mode
   const buildPath = useCallback(
-    (filePath: string): string => {
-      if (isMultiRepo && currentRepo) {
-        return `/${currentRepo}/${filePath}`;
-      }
-      return `/${filePath}`;
-    },
+    (filePath: string): string =>
+      buildRepoPath(isMultiRepo, currentRepo, filePath),
     [isMultiRepo, currentRepo],
   );
 
@@ -617,31 +681,45 @@ export const ViewerPage: React.FC = () => {
 
     // A document followed to where its renamed directory put it is the same
     // document under a new path, so it keeps the reader's place too.
+    const repoKey = currentRepo ?? null;
+    const prev = prevPathRef.current;
     const followed = followedRef.current;
     if (followed && fileContent.path !== followed.from) {
       followedRef.current = null;
     }
     const isFollow =
       followed !== null &&
-      prevPathRef.current === followed.from &&
+      prev !== null &&
+      prev.repo === repoKey &&
+      prev.path === followed.from &&
       fileContent.path === followed.to;
-    const isSameFile = prevPathRef.current === fileContent.path;
-    prevPathRef.current = fileContent.path;
+    const isSameFile =
+      prev !== null && prev.repo === repoKey && prev.path === fileContent.path;
+    const hashChanged = prev !== null && prev.hash !== location.hash;
+    prevPathRef.current = {
+      repo: repoKey,
+      path: fileContent.path,
+      hash: location.hash,
+    };
 
     // Where the reader was is where the page still is: the document stayed in
     // its container, and whatever else moved under it the browser's scroll
     // anchoring has already answered for. The restore below would undo that.
     if (isFollow) return;
 
-    if (isSameFile) {
-      // Same file updated – keep current scroll position.
+    // Use React Router's location.hash (works with both BrowserRouter and HashRouter).
+    // window.location.hash includes the route path in HashRouter, which is always truthy.
+    const anchor = location.hash ? location.hash.slice(1) : "";
+
+    if (isSameFile && !(anchor && hashChanged)) {
+      // Same file updated (or hash cleared without a new anchor) – keep current scroll position.
       // The DOM will re-render in place; the browser preserves scrollTop
       // automatically for the container, but we capture/restore to be safe
       // against layout shifts from content-length changes.
       const container = contentRef.current;
       const savedTop = container.scrollTop;
       const savedHeight = container.scrollHeight;
-      requestAnimationFrame(() => {
+      const rafId = requestAnimationFrame(() => {
         if (!container) return;
         const newHeight = container.scrollHeight;
         if (newHeight !== savedHeight) {
@@ -651,25 +729,23 @@ export const ViewerPage: React.FC = () => {
         }
         // If height didn't change, scrollTop is already correct
       });
-      return;
+      return () => cancelAnimationFrame(rafId);
     }
 
-    // Navigated to a different file
-    // Use React Router's location.hash (works with both BrowserRouter and HashRouter).
-    // window.location.hash includes the route path in HashRouter, which is always truthy.
-    const anchor = location.hash ? location.hash.slice(1) : "";
+    // Navigated to a different file, or to a new #heading within the same file
     if (anchor) {
       // One frame, so the markdown for the new file has rendered. Then
       // `scrollToAnchor` — an `other.md#slug` arrival lands on a section the
       // author collapsed just as often as an in-document link does, and it has
       // to open before anything measures the target's box.
-      requestAnimationFrame(() => {
+      const rafId = requestAnimationFrame(() => {
         scrollToAnchor(anchor, contentRef.current);
       });
+      return () => cancelAnimationFrame(rafId);
     } else if (contentRef.current.scrollTo) {
       contentRef.current.scrollTo(0, 0);
     }
-  }, [fileContent, location.hash]);
+  }, [fileContent, location.hash, currentRepo]);
 
   // Fetch repo info when repo is set (or on mount for single-repo). The shell
   // asks for the recent files at the same moment.

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { RelativeTime } from "../components/RelativeTime";
-import { cn } from "../lib/utils";
+import { buildRepoPath, cn, parseValidDate } from "../lib/utils";
 
 export const RecentsPage: React.FC = () => {
   const { "*": pathParam } = useParams();
@@ -37,14 +37,14 @@ export const RecentsPage: React.FC = () => {
     : "";
 
   const buildPath = useCallback(
-    (filePath: string): string => {
-      if (isMultiRepo && currentRepo) {
-        return `/${currentRepo}/${filePath}`;
-      }
-      return `/${filePath}`;
-    },
+    (filePath: string): string =>
+      buildRepoPath(isMultiRepo, currentRepo, filePath),
     [isMultiRepo, currentRepo],
   );
+
+  const repoExists =
+    !isMultiRepo || (repoName !== "" && repos.some((r) => r.name === repoName));
+  const repoMissing = reposLoaded && isMultiRepo && !repoExists;
 
   // Load repos on mount
   useEffect(() => {
@@ -53,22 +53,22 @@ export const RecentsPage: React.FC = () => {
 
   // Set current repo for multi-repo mode
   useEffect(() => {
-    if (isMultiRepo && repoName && repoName !== currentRepo) {
-      const repoExists = repos.some((r) => r.name === repoName);
-      if (repoExists) {
-        setCurrentRepo(repoName);
-      }
+    if (isMultiRepo && repoName && repoName !== currentRepo && repoExists) {
+      setCurrentRepo(repoName);
     }
-  }, [isMultiRepo, repoName, currentRepo, repos, setCurrentRepo]);
+  }, [isMultiRepo, repoName, currentRepo, repoExists, setCurrentRepo]);
 
   // Fetch recent files with a higher limit for the full page
   useEffect(() => {
     if (!reposLoaded) return;
-    if (isMultiRepo && !currentRepo) return;
+    if (isMultiRepo && (!repoName || currentRepo !== repoName)) return;
     fetchRecentFiles();
-  }, [fetchRecentFiles, reposLoaded, isMultiRepo, currentRepo]);
+  }, [fetchRecentFiles, reposLoaded, isMultiRepo, repoName, currentRepo]);
 
-  const backLink = isMultiRepo && currentRepo ? `/${currentRepo}` : "/";
+  const backLink =
+    isMultiRepo && currentRepo && !repoMissing
+      ? buildRepoPath(true, currentRepo, "")
+      : "/";
 
   return (
     <div className="min-h-screen bg-surface-backdrop text-primary">
@@ -122,7 +122,22 @@ export const RecentsPage: React.FC = () => {
           </div>
         )}
 
-        {isRecentLoading && recentFiles.length === 0 ? (
+        {repoMissing ? (
+          <div className="text-center py-20 text-muted">
+            <File size={48} className="mx-auto mb-4" />
+            <p className="text-lg font-medium text-muted">
+              {repoName
+                ? `Repository not found: ${repoName}`
+                : "No repository specified"}
+            </p>
+            <AppLink
+              to="/"
+              className="inline-block mt-4 text-sm text-accent hover:underline"
+            >
+              Back to repositories
+            </AppLink>
+          </div>
+        ) : isRecentLoading && recentFiles.length === 0 ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 size={32} className="animate-spin text-accent" />
           </div>
@@ -206,9 +221,16 @@ export const RecentsPage: React.FC = () => {
                   <div className="text-right shrink-0">
                     <div className="flex items-center gap-1.5 text-xs text-muted mb-1">
                       <Clock size={12} />
-                      <span title={format(new Date(file.date), "PPpp")}>
-                        <RelativeTime date={file.date} />
-                      </span>
+                      {(() => {
+                        const parsedDate = parseValidDate(file.date);
+                        return parsedDate ? (
+                          <span title={format(parsedDate, "PPpp")}>
+                            <RelativeTime date={parsedDate} />
+                          </span>
+                        ) : (
+                          <span>—</span>
+                        );
+                      })()}
                     </div>
                     {file.hexsha && (
                       <span className="font-mono text-[10px] text-muted bg-surface-backdrop px-1.5 py-0.5 rounded border border-subtle">

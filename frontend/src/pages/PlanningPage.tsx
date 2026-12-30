@@ -217,7 +217,7 @@ import {
   type OutlineDocument,
   type OutlineLine,
 } from "../lib/planningOutline";
-import { cn } from "../lib/utils";
+import { buildRepoPath, cn } from "../lib/utils";
 import {
   blockKey as pageBlockKey,
   predrawDiagrams,
@@ -1311,8 +1311,7 @@ export const PlanningPage: React.FC = () => {
   const load = onThisRepo ? planning : ({ status: "idle" } as const);
 
   const buildPath = useCallback(
-    (path: string): string =>
-      isMultiRepo && currentRepo ? `/${currentRepo}/${path}` : `/${path}`,
+    (path: string): string => buildRepoPath(isMultiRepo, currentRepo, path),
     [isMultiRepo, currentRepo],
   );
 

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { RelativeTime } from "../components/RelativeTime";
-import { cn } from "../lib/utils";
+import { buildRepoPath, cn, parseValidDate } from "../lib/utils";
 
 export const HistoryPage: React.FC = () => {
   const { "*": pathParam } = useParams();
@@ -52,14 +52,13 @@ export const HistoryPage: React.FC = () => {
 
   // Build path with repo prefix
   const buildPath = useCallback(
-    (path: string): string => {
-      if (isMultiRepo && currentRepo) {
-        return `/${currentRepo}/${path}`;
-      }
-      return `/${path}`;
-    },
+    (path: string): string => buildRepoPath(isMultiRepo, currentRepo, path),
     [isMultiRepo, currentRepo],
   );
+
+  const repoExists =
+    !isMultiRepo || (repoName !== "" && repos.some((r) => r.name === repoName));
+  const repoMissing = reposLoaded && isMultiRepo && !repoExists;
 
   // Load repos on mount
   useEffect(() => {
@@ -68,20 +67,26 @@ export const HistoryPage: React.FC = () => {
 
   // Set current repo for multi-repo mode
   useEffect(() => {
-    if (isMultiRepo && repoName && repoName !== currentRepo) {
-      const repoExists = repos.some((r) => r.name === repoName);
-      if (repoExists) {
-        setCurrentRepo(repoName);
-      }
+    if (isMultiRepo && repoName && repoName !== currentRepo && repoExists) {
+      setCurrentRepo(repoName);
     }
-  }, [isMultiRepo, repoName, currentRepo, repos, setCurrentRepo]);
+  }, [isMultiRepo, repoName, currentRepo, repoExists, setCurrentRepo]);
 
-  // Fetch history when we have a path
+  // Fetch history when we have a path and matching repo
   useEffect(() => {
+    if (!reposLoaded) return;
+    if (isMultiRepo && (!repoName || currentRepo !== repoName)) return;
     if (filePath) {
       fetchHistory(filePath);
     }
-  }, [filePath, fetchHistory, currentRepo]);
+  }, [filePath, fetchHistory, reposLoaded, isMultiRepo, repoName, currentRepo]);
+
+  // Close any open diff modal when leaving the history page
+  useEffect(() => {
+    return () => {
+      closeDiff();
+    };
+  }, [closeDiff]);
 
   const handleCommitClick = (hexsha: string) => {
     if (filePath) {
@@ -113,10 +118,10 @@ export const HistoryPage: React.FC = () => {
                   File History
                 </h1>
                 <nav className="flex items-center text-xs text-muted space-x-1 mt-0.5">
-                  {isMultiRepo && currentRepo && (
+                  {isMultiRepo && currentRepo && !repoMissing && (
                     <>
                       <AppLink
-                        to={`/${currentRepo}`}
+                        to={`/${encodeURIComponent(currentRepo)}`}
                         className="hover:text-accent no-underline text-inherit"
                       >
                         {currentRepo}
@@ -129,15 +134,16 @@ export const HistoryPage: React.FC = () => {
                       {i > 0 && (
                         <ChevronRight size={10} className="text-muted" />
                       )}
-                      <span
-                        className={cn(
-                          i === breadcrumbs.length - 1
-                            ? "font-medium text-body"
-                            : "hover:text-accent cursor-pointer",
-                        )}
-                      >
-                        {part}
-                      </span>
+                      {i === breadcrumbs.length - 1 ? (
+                        <span className="font-medium text-body">{part}</span>
+                      ) : (
+                        <AppLink
+                          to={buildPath(breadcrumbs.slice(0, i + 1).join("/"))}
+                          className="hover:text-accent no-underline text-inherit"
+                        >
+                          {part}
+                        </AppLink>
+                      )}
                     </React.Fragment>
                   ))}
                 </nav>
@@ -149,7 +155,22 @@ export const HistoryPage: React.FC = () => {
 
       {/* History List */}
       <div className="max-w-4xl mx-auto px-6 py-8">
-        {isLoading ? (
+        {repoMissing ? (
+          <div className="text-center py-20 text-muted">
+            <GitBranch size={48} className="mx-auto mb-4" />
+            <p className="text-lg font-medium text-muted">
+              {repoName
+                ? `Repository not found: ${repoName}`
+                : "No repository specified"}
+            </p>
+            <AppLink
+              to="/"
+              className="inline-block mt-4 text-sm text-accent hover:underline"
+            >
+              Back to repositories
+            </AppLink>
+          </div>
+        ) : isLoading ? (
           <div className="flex items-center justify-center py-20">
             <div className="w-8 h-8 border-4 border-default border-t-accent-strong rounded-full animate-spin" />
           </div>
@@ -211,9 +232,16 @@ export const HistoryPage: React.FC = () => {
                           </div>
                           <div className="flex items-center space-x-1.5">
                             <Clock size={12} />
-                            <span title={format(new Date(commit.date), "PPpp")}>
-                              <RelativeTime date={commit.date} />
-                            </span>
+                            {(() => {
+                              const parsedDate = parseValidDate(commit.date);
+                              return parsedDate ? (
+                                <span title={format(parsedDate, "PPpp")}>
+                                  <RelativeTime date={parsedDate} />
+                                </span>
+                              ) : (
+                                <span>—</span>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

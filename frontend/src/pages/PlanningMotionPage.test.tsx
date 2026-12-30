@@ -589,4 +589,37 @@ describe("PlanningMotionPage", () => {
     }
     expect(readout()).toMatch(/Frame 0/);
   });
+
+  it("stops the rAF loop when playback reaches swap with zero animations", () => {
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const rafSpy = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((cb) => {
+        rafCallbacks.push(cb);
+        return rafCallbacks.length;
+      });
+
+    open();
+    // Simulate reduced-motion / zero animations by returning [] from getAnimations
+    proto.getAnimations = () => [];
+    press("Play from start");
+
+    // First rAF: advance past FRAME_MS to mount the swap
+    act(() => {
+      const cb = rafCallbacks.shift();
+      cb?.(0);
+    });
+    act(() => {
+      const cb = rafCallbacks.shift();
+      cb?.(FRAME_MS + 10);
+    });
+    // Next rAF after swap is mounted: animations.current is empty, so playback stops
+    const countBefore = rafCallbacks.length;
+    act(() => {
+      const cb = rafCallbacks.shift();
+      cb?.(FRAME_MS + 20);
+    });
+    expect(rafCallbacks.length).toBe(countBefore - 1);
+    rafSpy.mockRestore();
+  });
 });

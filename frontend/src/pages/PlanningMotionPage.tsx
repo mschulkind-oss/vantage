@@ -329,6 +329,10 @@ export default function PlanningMotionPage() {
           setPlaying(false);
           return;
         }
+      } else {
+        playingRef.current = false;
+        setPlaying(false);
+        return;
       }
       frame = requestAnimationFrame(tick);
     };

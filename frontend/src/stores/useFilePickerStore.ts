@@ -40,6 +40,7 @@ interface FilePickerState {
   globalFiles: GlobalFile[];
   globalSource: GlobalFileSource | null;
   loading: boolean;
+  error: string | null;
 
   openLocal: () => Promise<void>;
   openGlobal: (source: GlobalFileSource) => Promise<void>;
@@ -63,17 +64,35 @@ interface FilePickerState {
 export const useFilePickerStore = create<FilePickerState>((set, get) => {
   const loadLocal = async () => {
     const apiBase = getApiBase();
-    if (!apiBase) return;
+    if (!apiBase) {
+      set({ loading: false });
+      return;
+    }
+    const expectedRepo = useRepoStore.getState().currentRepo;
     const seq = ++localSeq;
-    set({ loading: true });
+    set({ loading: true, error: null });
     try {
       const res = await axios.get<string[]>(`${apiBase}/files`);
-      if (seq !== localSeq) return;
-      set({ files: res.data });
+      if (
+        seq !== localSeq ||
+        get().filesRepo !== expectedRepo ||
+        useRepoStore.getState().currentRepo !== expectedRepo
+      ) {
+        return;
+      }
+      set({ files: res.data, filesRepo: expectedRepo, error: null });
     } catch (error) {
       // Keep whatever is on screen rather than blanking the picker on a
       // transient failure — the same choice useStarredStore makes for bookmarks.
       console.error("Failed to load the file list:", error);
+      if (seq === localSeq) {
+        set({
+          error:
+            error instanceof Error
+              ? error.message
+              : "Failed to load the file list",
+        });
+      }
     } finally {
       if (seq === localSeq) set({ loading: false });
     }
@@ -81,13 +100,21 @@ export const useFilePickerStore = create<FilePickerState>((set, get) => {
 
   const loadGlobal = async (source: GlobalFileSource) => {
     const seq = ++globalSeq;
-    set({ loading: true });
+    set({ loading: true, error: null });
     try {
       const res = await axios.get<GlobalFile[]>(GLOBAL_ENDPOINTS[source]);
       if (seq !== globalSeq) return;
-      set({ globalFiles: res.data });
+      set({ globalFiles: res.data, error: null });
     } catch (error) {
       console.error("Failed to load the file list:", error);
+      if (seq === globalSeq) {
+        set({
+          error:
+            error instanceof Error
+              ? error.message
+              : "Failed to load the file list",
+        });
+      }
     } finally {
       if (seq === globalSeq) set({ loading: false });
     }
@@ -100,27 +127,34 @@ export const useFilePickerStore = create<FilePickerState>((set, get) => {
     globalFiles: [],
     globalSource: null,
     loading: false,
+    error: null,
 
     openLocal: async () => {
+      ++globalSeq;
       const repo = useRepoStore.getState().currentRepo;
       // A list belonging to another repository is not stale data worth showing
       // while the refetch is in flight — it is the wrong list.
       if (get().filesRepo !== repo) set({ files: [], filesRepo: repo });
-      set({ open: "local" });
+      set({ open: "local", error: null });
       await loadLocal();
     },
 
     openGlobal: async (source) => {
+      ++localSeq;
       // Same for another source's answer: it is not a stale version of this
       // one.
       if (get().globalSource !== source) {
         set({ globalFiles: [], globalSource: source });
       }
-      set({ open: "global" });
+      set({ open: "global", error: null });
       await loadGlobal(source);
     },
 
-    close: () => set({ open: null, loading: false }),
+    close: () => {
+      ++localSeq;
+      ++globalSeq;
+      set({ open: null, loading: false, error: null });
+    },
 
     refresh: async () => {
       const { open, globalSource } = get();

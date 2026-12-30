@@ -1344,6 +1344,7 @@ export const WorkPage: React.FC = () => {
                 )}
                 {roadmaps.length >= 2 && chosenRoadmap !== null && (
                   <label className="flex min-w-0 max-w-full items-center gap-1">
+                    <span className="sr-only">Roadmap</span>
                     <select
                       value={chosenRoadmap}
                       onChange={(event) =>

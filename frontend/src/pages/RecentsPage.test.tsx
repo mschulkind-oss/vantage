@@ -116,4 +116,64 @@ describe("RecentsPage", () => {
     const backLink = screen.getByTitle("Back");
     expect(backLink).toHaveAttribute("href", "/");
   });
+
+  it("guards invalid timestamps without throwing", () => {
+    (useGitStore as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      recentFiles: [
+        {
+          path: "docs/bad.md",
+          date: "invalid-date",
+          author_name: "Alice",
+          message: "Bad date",
+          hexsha: "abc12345",
+          untracked: false,
+        },
+      ],
+      isRecentLoading: false,
+      fetchRecentFiles: mockFetchRecentFiles,
+    });
+
+    renderPage();
+    expect(screen.getByText("bad.md")).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
+
+  it("gates fetchRecentFiles on matching currentRepo and shows not found for unknown repo", () => {
+    mockUseParams.mockReturnValue({ "*": "unknown" });
+    (useRepoStore as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      isMultiRepo: true,
+      currentRepo: "alpha",
+      repos: [{ name: "alpha" }],
+      reposLoaded: true,
+      loadRepos: mockLoadRepos,
+      setCurrentRepo: mockSetCurrentRepo,
+    });
+
+    renderPage();
+    expect(
+      screen.getByText("Repository not found: unknown"),
+    ).toBeInTheDocument();
+    expect(mockFetchRecentFiles).not.toHaveBeenCalled();
+  });
+
+  it("encodes path segments in file links", () => {
+    (useGitStore as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      recentFiles: [
+        {
+          path: "docs/a#b?c.md",
+          date: new Date().toISOString(),
+          author_name: "Alice",
+          message: "Special chars",
+          hexsha: "abc12345",
+          untracked: false,
+        },
+      ],
+      isRecentLoading: false,
+      fetchRecentFiles: mockFetchRecentFiles,
+    });
+
+    renderPage();
+    const link = screen.getByRole("link", { name: /a#b\?c\.md/ });
+    expect(link).toHaveAttribute("href", "/docs/a%23b%3Fc.md");
+  });
 });
