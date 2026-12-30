@@ -24,36 +24,75 @@ const (
 	maxUntrackedDiffBytes   = 4 << 20
 )
 
-// IsWorktree reports whether dir is a linked git worktree (where .git is a file
-// pointing to a gitdir, as created by "git worktree add").
-func IsWorktree(dir string) bool {
+// readGitDirFile reads dir/.git when it is a bounded regular non-symlink file
+// starting with "gitdir:", returning the trimmed target path.
+func readGitDirFile(dir string) (string, bool) {
 	gitPath := filepath.Join(dir, ".git")
 	info, err := os.Lstat(gitPath)
 	if err != nil || !info.Mode().IsRegular() || info.Size() > maxWorktreeGitFileBytes {
-		return false
+		return "", false
 	}
 	f, err := openRegularNoFollow(gitPath)
 	if err != nil {
-		return false
+		return "", false
 	}
 	defer f.Close()
 
 	openedInfo, err := f.Stat()
 	if err != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) || openedInfo.Size() > maxWorktreeGitFileBytes {
-		return false
+		return "", false
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxWorktreeGitFileBytes+1))
 	if err != nil || len(data) > maxWorktreeGitFileBytes {
+		return "", false
+	}
+	line := strings.TrimSpace(string(data))
+	target, ok := strings.CutPrefix(line, "gitdir:")
+	if !ok {
+		return "", false
+	}
+	return strings.TrimSpace(target), true
+}
+
+func isSubmoduleGitDir(baseDir, target string) bool {
+	slashed := filepath.ToSlash(target)
+	if strings.Contains(slashed, "/.git/modules/") || strings.HasPrefix(slashed, ".git/modules/") {
+		return true
+	}
+	gitDir := target
+	if !filepath.IsAbs(gitDir) {
+		gitDir = filepath.Join(baseDir, gitDir)
+	}
+	if info, err := os.Stat(gitDir); err == nil && info.IsDir() {
+		// Linked worktrees always carry a commondir file; submodules and
+		// --separate-git-dir repositories do not.
+		_, err := os.Stat(filepath.Join(gitDir, "commondir"))
+		return err != nil
+	}
+	return false
+}
+
+// IsWorktree reports whether dir is a linked git worktree (where .git is a file
+// pointing to a worktree gitdir, as created by "git worktree add"). Submodules
+// and --separate-git-dir checkouts return false.
+func IsWorktree(dir string) bool {
+	target, ok := readGitDirFile(dir)
+	if !ok {
 		return false
 	}
-	return strings.HasPrefix(strings.TrimSpace(string(data)), "gitdir:")
+	return !isSubmoduleGitDir(dir, target)
 }
 
 // IsRepoBoundary reports whether dir is the root of a repository other than the
-// one being served: it holds a .git directory, or it is a linked worktree. A
-// walk that stops at repositories never enters one.
+// one being served: it holds a .git directory, or a .git gitdir file (linked
+// worktree, submodule, or --separate-git-dir). A walk that stops at
+// repositories never enters one.
 func IsRepoBoundary(dir string) bool {
-	return dirHasGit(dir) || IsWorktree(dir)
+	if dirHasGit(dir) {
+		return true
+	}
+	_, ok := readGitDirFile(dir)
+	return ok
 }
 
 // isFile reports whether path exists and is a regular file.
@@ -248,10 +287,10 @@ func (s *GitService) walkSubdir(root string, extLower []string, add func(rel str
 			}
 			// Checked for root too: looseMarkdown hands each top-level
 			// directory in as a root of its own, and a clone, a linked
-			// worktree or a checkout whose .git is a file can be one of them.
-			// Every mode skips a linked worktree; with StopAtRepos every
-			// repository is a boundary.
-			if IsWorktree(p) || (s.opts.StopAtRepos && IsRepoBoundary(p)) {
+			// worktree, a submodule, or a checkout whose .git is a file can be
+			// one of them. Non-git subdirectories must never walk into any
+			// repository boundary.
+			if IsRepoBoundary(p) {
 				return fs.SkipDir
 			}
 			return nil

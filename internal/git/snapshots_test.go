@@ -2,6 +2,7 @@ package git
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"os/exec"
@@ -431,4 +432,67 @@ func TestPlanningSnapshotsKeepsSideBranchMergeTransition(t *testing.T) {
 		shas = append(shas, pair.CommitHexsha)
 	}
 	require.Contains(t, shas, sideMerge)
+}
+
+func TestPlanningSnapshotsSubdirectoryScoping(t *testing.T) {
+	repo := initRepo(t)
+	now := time.Now().UTC()
+	planningNow = func() time.Time { return now }
+	t.Cleanup(func() { planningNow = time.Now })
+
+	writeFile(t, repo, "other/outside.md", "outside\n")
+	commitSnapshotAt(t, repo, "outside commit", now.Add(-2*time.Hour))
+	writeFile(t, repo, "sub/inside.md", "---\nstage: DRAFTED\n---\n")
+	commitSnapshotAt(t, repo, "inside commit", now.Add(-1*time.Hour))
+
+	subdir := filepath.Join(repo, "sub")
+	result := NewService(subdir, Options{}).PlanningSnapshots()
+	require.Equal(t, "complete", result.Status)
+	require.Equal(t, 1, result.CommitsExamined, "must only examine commits touching the served subdirectory")
+	require.Len(t, result.Snapshots, 1)
+	require.Equal(t, "inside.md", result.Snapshots[0].Path)
+}
+
+func TestPlanningSnapshotsContextCancellation(t *testing.T) {
+	repo := initRepo(t)
+	now := time.Now().UTC()
+	planningNow = func() time.Time { return now }
+	t.Cleanup(func() { planningNow = time.Now })
+
+	writeFile(t, repo, "a.md", "a\n")
+	commitSnapshotAt(t, repo, "commit", now.Add(-1*time.Hour))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	result := NewService(repo, Options{}).PlanningSnapshotsContext(ctx)
+	require.Equal(t, "unavailable", result.Status)
+}
+
+func TestPlanningSnapshotsSkipsSymlinkBlob(t *testing.T) {
+	repo := initRepo(t)
+	now := time.Now().UTC()
+	planningNow = func() time.Time { return now }
+	t.Cleanup(func() { planningNow = time.Now })
+
+	writeFile(t, repo, "real.md", "---\nstage: DRAFTED\n---\n")
+	require.NoError(t, os.Symlink("real.md", filepath.Join(repo, "link.md")))
+	commitSnapshotAt(t, repo, "commit with symlink", now.Add(-1*time.Hour))
+
+	result := NewService(repo, Options{}).PlanningSnapshots()
+	require.Equal(t, "complete", result.Status)
+	require.False(t, result.Truncated)
+	for _, snap := range result.Snapshots {
+		if snap.Path == "link.md" {
+			require.False(t, snap.AfterExists, "symlink mode 120000 must be skipped by snapshotBlob")
+			require.Empty(t, snap.After)
+		}
+	}
+}
+
+func TestIsObjectHashSupportsSHA1AndSHA256(t *testing.T) {
+	require.True(t, isObjectHash(strings.Repeat("a", 40)))
+	require.True(t, isObjectHash(strings.Repeat("b", 64)))
+	require.False(t, isObjectHash(strings.Repeat("c", 39)))
+	require.False(t, isObjectHash(strings.Repeat("d", 63)))
+	require.False(t, isObjectHash(strings.Repeat("z", 40)))
 }

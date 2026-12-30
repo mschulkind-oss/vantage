@@ -85,6 +85,7 @@ func DefaultUserIgnorePath() string {
 // source file is currently absent.
 type loadedSpec struct {
 	mtime    time.Time
+	size     int64
 	compiled *compiledLines
 }
 
@@ -276,7 +277,8 @@ func (m *Matcher) reloadOne(path string, dst **loadedSpec, force bool) bool {
 		return true
 	}
 	mtime := info.ModTime()
-	if !force && *dst != nil && (*dst).mtime.Equal(mtime) {
+	size := info.Size()
+	if !force && *dst != nil && (*dst).mtime.Equal(mtime) && (*dst).size == size {
 		return false
 	}
 	data, err := readRegularIgnoreFile(path, info)
@@ -289,7 +291,7 @@ func (m *Matcher) reloadOne(path string, dst **loadedSpec, force bool) bool {
 		return true
 	}
 	compiled := compileLines(strings.Split(string(data), "\n"))
-	*dst = &loadedSpec{mtime: mtime, compiled: compiled}
+	*dst = &loadedSpec{mtime: mtime, size: size, compiled: compiled}
 	slog.Info("ignore: loaded source", "path", path, "lines", len(compiled.raw))
 	return true
 }
@@ -326,41 +328,35 @@ func specLines(s *loadedSpec) *compiledLines {
 }
 
 // matchPath reports whether rel matches gi, appending "/" for directory
-// entries so directory-only patterns (ending in "/") match.
+// entries so directory-only patterns (ending in "/") and directory negations
+// (e.g. "build" followed by "!build/") match consistently.
 func matchPath(gi *gitignore.GitIgnore, rel string, isDir bool) bool {
 	if gi == nil {
 		return false
 	}
 	rel = normalizeRel(rel)
-	if gi.MatchesPath(rel) {
-		return true
-	}
-	// A trailing-slash (directory-only) pattern only matches "path/", so for a
-	// directory entry try that form too. We can't just always append "/"
-	// because a negation like "!path" must still un-ignore the bare form.
 	if isDir && !strings.HasSuffix(rel, "/") {
 		return gi.MatchesPath(rel + "/")
 	}
-	return false
+	return gi.MatchesPath(rel)
 }
 
 // matchPattern is matchPath for a single compiled pattern.
 func matchPattern(gi *gitignore.GitIgnore, rel string, isDir bool) bool {
 	rel = normalizeRel(rel)
-	if gi.MatchesPath(rel) {
-		return true
-	}
 	if isDir && !strings.HasSuffix(rel, "/") {
 		return gi.MatchesPath(rel + "/")
 	}
-	return false
+	return gi.MatchesPath(rel)
 }
 
-// normalizeRel converts OS separators to "/" and strips a leading "./" so
-// patterns anchored at the repo root match consistently.
+// normalizeRel converts OS separators to "/" and strips leading "./" prefixes
+// so patterns anchored at the repo root match consistently.
 func normalizeRel(rel string) string {
 	rel = filepath.ToSlash(rel)
-	rel = strings.TrimPrefix(rel, "./")
+	for strings.HasPrefix(rel, "./") {
+		rel = strings.TrimPrefix(rel, "./")
+	}
 	return rel
 }
 

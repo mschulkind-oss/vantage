@@ -280,3 +280,41 @@ func TestRejectsSymlinkedAndOversizedIgnoreFiles(t *testing.T) {
 	m2 := GetMatcherWithDefaults(root, true, nil)
 	require.False(t, m2.IsIgnored("secret.md", false), "oversized .vantageignore must be refused")
 }
+
+func TestDirNegationAfterBareRule(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, workspaceIgnoreName), []byte("build\n!build/\n"), 0o644))
+
+	m := NewMatcher(root, true, "")
+	require.False(t, m.IsIgnored("build", true), "!build/ must un-ignore directory build even after bare build rule")
+	require.True(t, m.IsIgnored("build", false), "!build/ must not un-ignore a regular file named build")
+}
+
+func TestReloadNoticesSameMtimeDifferentSize(t *testing.T) {
+	root := t.TempDir()
+	igPath := filepath.Join(root, workspaceIgnoreName)
+	require.NoError(t, os.WriteFile(igPath, []byte("a.md\n"), 0o644))
+	info, err := os.Stat(igPath)
+	require.NoError(t, err)
+
+	m := NewMatcher(root, true, "")
+	require.True(t, m.IsIgnored("a.md", false))
+	require.False(t, m.IsIgnored("b.md", false))
+
+	require.NoError(t, os.WriteFile(igPath, []byte("a.md\nb.md\n"), 0o644))
+	require.NoError(t, os.Chtimes(igPath, info.ModTime(), info.ModTime()))
+
+	m.mu.Lock()
+	m.lastCheck = time.Time{}
+	m.mu.Unlock()
+
+	require.True(t, m.IsIgnored("b.md", false), "reload must notice size change even when mtime is unchanged")
+}
+
+func TestNormalizeRelStripsRepeatedDotSlash(t *testing.T) {
+	require.True(t, IsAlwaysIgnored("././.vantage/inbox"))
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, workspaceIgnoreName), []byte("secret.md\n"), 0o644))
+	m := NewMatcher(root, true, "")
+	require.True(t, m.IsIgnored("././secret.md", false))
+}

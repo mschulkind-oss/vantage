@@ -3,6 +3,7 @@ package repoconfig
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -875,4 +876,55 @@ func TestSettingsNowSeesAnEditInsideTheThrottleWindow(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"second.md"}, s.Planning.Resolved().Roadmaps,
 		"and what it read is what Settings serves from then on")
+}
+
+func TestMaybeReloadDoesNotPermanentlyCacheTransientReadError(t *testing.T) {
+	root := write(t, "[planning]\nroadmap = \"ok.md\"\n")
+	c := New(root)
+
+	// First load succeeds and populates lastMod/lastSize.
+	s, err := c.SettingsNow()
+	require.NoError(t, err)
+	require.Equal(t, []string{"ok.md"}, s.Planning.Resolved().Roadmaps)
+
+	// Transient Lstat error must not permanently poison the cache once Lstat recovers.
+	lstatErr := true
+	c.lstat = func(p string) (os.FileInfo, error) {
+		if lstatErr {
+			return nil, os.ErrPermission
+		}
+		return os.Lstat(p)
+	}
+	_, err = c.SettingsNow()
+	require.Error(t, err)
+	lstatErr = false
+	s, err = c.SettingsNow()
+	require.NoError(t, err, "transient Lstat error must not be permanently cached")
+	require.Equal(t, []string{"ok.md"}, s.Planning.Resolved().Roadmaps)
+
+	// Transient readGuarded error must not permanently cache the mtime/size as loaded.
+	readErr := true
+	c.readFile = func(p string, info os.FileInfo) ([]byte, error) {
+		if readErr {
+			return nil, os.ErrPermission
+		}
+		return readGuarded(p, info)
+	}
+	// Force a reload by clearing loaded state via a transient Lstat miss or new Config.
+	c2 := New(root)
+	c2.readFile = c.readFile
+	_, err = c2.SettingsNow()
+	require.Error(t, err)
+	readErr = false
+	s, err = c2.SettingsNow()
+	require.NoError(t, err, "transient readGuarded error must not be permanently cached")
+	require.Equal(t, []string{"ok.md"}, s.Planning.Resolved().Roadmaps)
+}
+
+func TestPlanningLimitsUpperBounds(t *testing.T) {
+	_, _, err := Parse([]byte(fmt.Sprintf("[planning]\nmax-file-bytes = %d\n", MaxMaxFileBytes+1)))
+	require.Error(t, err)
+
+	_, _, err = Parse([]byte(fmt.Sprintf("[planning]\nmax-candidates = %d\n", MaxMaxCandidates+1)))
+	require.Error(t, err)
 }

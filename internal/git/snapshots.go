@@ -26,7 +26,8 @@ const (
 	planningTextLimit   = 2 * 1024 * 1024
 	planningPathLimit   = 2 * 1024 * 1024
 	// planningHistoryWindow is the stage-transition evidence window.
-	planningHistoryWindow = 168 * time.Hour
+	planningHistoryWindow   = 168 * time.Hour
+	planningSnapshotTimeout = 30 * time.Second
 )
 
 // planningLogLimit bounds the commit list git may emit. Git is told the exact
@@ -58,7 +59,11 @@ func (b *boundedOutput) Write(p []byte) (int, error) {
 }
 
 func (s *GitService) runBounded(cwd string, timeout time.Duration, limit int, args ...string) ([]byte, bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	return s.runBoundedCtx(context.Background(), cwd, timeout, limit, args...)
+}
+
+func (s *GitService) runBoundedCtx(parent context.Context, cwd string, timeout time.Duration, limit int, args ...string) ([]byte, bool, error) {
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append(append([]string{}, readOnlyArgs...), args...)...)
 	cmd.Dir = cwd
@@ -82,14 +87,47 @@ func unavailableSnapshots(reason string) model.PlanningSnapshots {
 	}
 }
 
+func (s *GitService) snapshotSubdirPrefix() (string, bool) {
+	repoInTree, err := filepath.Rel(s.workingDir, s.repoPath)
+	if err != nil || repoInTree == ".." || strings.HasPrefix(repoInTree, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	if repoInTree == "." {
+		return "", true
+	}
+	return filepath.ToSlash(repoInTree), true
+}
+
+func isObjectHash(s string) bool {
+	if len(s) != 40 && len(s) != 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
 // planningLog lists the in-window Markdown commits git reports for the given
 // log options. A non-empty reason means the output could not be used.
-func (s *GitService) planningLog(windowStart time.Time, mode ...string) ([]snapshotCommit, bool, string) {
+func (s *GitService) planningLog(ctx context.Context, windowStart time.Time, mode ...string) ([]snapshotCommit, bool, string) {
+	prefix, ok := s.snapshotSubdirPrefix()
+	if !ok {
+		return nil, false, "Local Git history could not be scoped to the served directory."
+	}
 	args := append([]string{"log"}, mode...)
 	args = append(args, "--max-count="+strconv.Itoa(planningCommitLimit+1),
 		"--since-as-filter="+windowStart.Format(time.RFC3339), "--format=%H%x00%ct",
-		"--", ":(icase)*.md", ":(icase)*.markdown")
-	out, cut, err := s.runBounded(s.workingDir, timeoutDefault, planningLogLimit, args...)
+		"--")
+	if prefix == "" {
+		args = append(args, ":(icase)*.md", ":(icase)*.markdown")
+	} else {
+		args = append(args, ":(icase)"+prefix+"/*.md", ":(icase)"+prefix+"/*.markdown")
+	}
+	out, cut, err := s.runBoundedCtx(ctx, s.workingDir, timeoutDefault, planningLogLimit, args...)
 	if err != nil {
 		return nil, false, "Local Git history could not be read."
 	}
@@ -108,7 +146,7 @@ func (s *GitService) planningLog(windowStart time.Time, mode ...string) ([]snaps
 			continue
 		}
 		fields := strings.SplitN(line, "\x00", 2)
-		if len(fields) != 2 || len(fields[0]) != 40 || !ValidateSHA(fields[0]) {
+		if len(fields) != 2 || !isObjectHash(fields[0]) {
 			return nil, false, "Git returned an unreadable commit list."
 		}
 		seconds, parseErr := strconv.ParseInt(fields[1], 10, 64)
@@ -127,8 +165,25 @@ func (s *GitService) planningLog(windowStart time.Time, mode ...string) ([]snaps
 // PlanningSnapshots returns bounded historical Markdown source pairs. Markdown
 // is deliberately interpreted by the shared TypeScript scanner, not GitService.
 func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
+	ctx, cancel := context.WithTimeout(context.Background(), planningSnapshotTimeout)
+	defer cancel()
+	return s.PlanningSnapshotsContext(ctx)
+}
+
+// PlanningSnapshotsContext is [GitService.PlanningSnapshots] bounded by ctx.
+func (s *GitService) PlanningSnapshotsContext(ctx context.Context) model.PlanningSnapshots {
 	if s.workingDir == "" {
 		return unavailableSnapshots("This repository has no local Git history.")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if ctx.Err() != nil {
+		return unavailableSnapshots("Local Git history inspection timed out.")
+	}
+	prefix, prefixOK := s.snapshotSubdirPrefix()
+	if !prefixOK {
+		return unavailableSnapshots("Local Git history could not be scoped to the served directory.")
 	}
 
 	// Only Markdown commits in the window are listed, so code commits and older
@@ -150,11 +205,11 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 		windowStart = windowStart.Truncate(time.Second).Add(time.Second)
 	}
 	windowStart = windowStart.UTC()
-	nonMerge, nonMergeCut, reason := s.planningLog(windowStart, "--full-history", "--no-merges")
+	nonMerge, nonMergeCut, reason := s.planningLog(ctx, windowStart, "--full-history", "--no-merges")
 	if reason != "" {
 		return unavailableSnapshots(reason)
 	}
-	merges, mergeCut, reason := s.planningLog(windowStart, "--full-history", "--merges", "--diff-merges=first-parent", "--diff-filter=ACDMRT", "-s")
+	merges, mergeCut, reason := s.planningLog(ctx, windowStart, "--full-history", "--merges", "--diff-merges=first-parent", "--diff-filter=ACDMRT", "-s")
 	if reason != "" {
 		return unavailableSnapshots(reason)
 	}
@@ -174,7 +229,7 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 	if len(commits) > planningCommitLimit {
 		commits = commits[:planningCommitLimit]
 	}
-	shallow, shallowErr := s.run(s.workingDir, timeoutDefault, "rev-parse", "--is-shallow-repository")
+	shallow, _, shallowErr := s.runBoundedCtx(ctx, s.workingDir, timeoutDefault, 64, "rev-parse", "--is-shallow-repository")
 	shallowCommits := map[string]struct{}{}
 	boundaryKnown := shallowErr == nil
 	if shallowErr != nil {
@@ -184,7 +239,7 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 		partial = true
 		addSnapshotReason(&reason, "The local repository is shallow; older history may be unavailable.")
 		var shallowListErr error
-		shallowCommits, shallowListErr = s.readShallowCommits()
+		shallowCommits, shallowListErr = s.readShallowCommitsCtx(ctx)
 		if shallowListErr != nil {
 			boundaryKnown = false
 			addSnapshotReason(&reason, "The shallow boundary list was unavailable.")
@@ -202,13 +257,18 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 		if stop {
 			break
 		}
+		if ctx.Err() != nil {
+			partial, stop = true, true
+			addSnapshotReason(&reason, "Local Git history inspection timed out.")
+			break
+		}
 		if !boundaryKnown {
 			partial, stop = true, true
 			addSnapshotReason(&reason, "Git could not verify whether the first commit is a root or shallow boundary.")
 			break
 		}
 		result.CommitsExamined++
-		commitObject, objectCut, objectErr := s.runBounded(s.workingDir, timeoutDefault, 64*1024, "cat-file", "commit", commit.sha)
+		commitObject, objectCut, objectErr := s.runBoundedCtx(ctx, s.workingDir, timeoutDefault, 64*1024, "cat-file", "commit", commit.sha)
 		if objectErr != nil || objectCut {
 			partial, stop = true, true
 			addSnapshotReason(&reason, "A commit's parent information was unavailable.")
@@ -218,7 +278,7 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 		root := len(parents) == 0
 		_, atShallowBoundary := shallowCommits[commit.sha]
 		if !root {
-			if len(parents[0]) != 40 || !ValidateSHA(parents[0]) {
+			if !isObjectHash(parents[0]) {
 				partial, stop = true, true
 				addSnapshotReason(&reason, "A commit's first-parent identifier was malformed.")
 				break
@@ -228,7 +288,7 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 				addSnapshotReason(&reason, "A first parent is unavailable at a shallow boundary.")
 				break
 			}
-			if _, _, parentErr := s.runBounded(s.workingDir, timeoutDefault, 1024,
+			if _, _, parentErr := s.runBoundedCtx(ctx, s.workingDir, timeoutDefault, 1024,
 				"cat-file", "-e", parents[0]+"^{commit}"); parentErr != nil {
 				partial, stop = true, true
 				addSnapshotReason(&reason, "A first parent is unavailable, including at a shallow boundary.")
@@ -238,13 +298,16 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 		var changed []byte
 		var changedCut bool
 		var err error
+		diffArgs := []string{"diff-tree"}
 		if root {
-			changed, changedCut, err = s.runBounded(s.workingDir, timeoutDefault, planningPathLimit,
-				"diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", commit.sha)
+			diffArgs = append(diffArgs, "--root", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", commit.sha)
 		} else {
-			changed, changedCut, err = s.runBounded(s.workingDir, timeoutDefault, planningPathLimit,
-				"diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", parents[0], commit.sha)
+			diffArgs = append(diffArgs, "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", parents[0], commit.sha)
 		}
+		if prefix != "" {
+			diffArgs = append(diffArgs, "--", ":(literal)"+prefix)
+		}
+		changed, changedCut, err = s.runBoundedCtx(ctx, s.workingDir, timeoutDefault, planningPathLimit, diffArgs...)
 		if err != nil {
 			partial, stop = true, true
 			addSnapshotReason(&reason, "Git could not enumerate a commit's changed paths.")
@@ -271,6 +334,12 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 		}
 		sort.Slice(filtered, func(i, j int) bool { return codeUnitLess(filtered[i], filtered[j]) })
 		for _, localPath := range filtered {
+			if ctx.Err() != nil {
+				partial = true
+				addSnapshotReason(&reason, "Local Git history inspection timed out.")
+				stop = true
+				break
+			}
 			if consideredPairs == planningPairLimit {
 				partial = true
 				addSnapshotReason(&reason, "The history exceeded the "+strconv.Itoa(planningPairLimit)+" source-pair inspection limit.")
@@ -282,10 +351,15 @@ func (s *GitService) PlanningSnapshots() model.PlanningSnapshots {
 			if !root {
 				beforeRev = parents[0]
 			}
-			before, beforeExists, beforeErr := s.snapshotBlob(beforeRev, localPath, root)
-			after, afterExists, afterErr := s.snapshotBlob(commit.sha, localPath, false)
+			before, beforeExists, beforeErr := s.snapshotBlob(ctx, beforeRev, localPath, root)
+			after, afterExists, afterErr := s.snapshotBlob(ctx, commit.sha, localPath, false)
 			if beforeErr != nil || afterErr != nil {
 				partial = true
+				if ctx.Err() != nil {
+					addSnapshotReason(&reason, "Local Git history inspection timed out.")
+					stop = true
+					break
+				}
 				addSnapshotReason(&reason, "A changed source blob was unavailable.")
 				continue
 			}
@@ -326,8 +400,8 @@ func rawCommitParents(commit []byte) []string {
 	return parents
 }
 
-func (s *GitService) readShallowCommits() (map[string]struct{}, error) {
-	pathOut, pathCut, err := s.runBounded(s.workingDir, timeoutDefault, 4096, "rev-parse", "--git-path", "shallow")
+func (s *GitService) readShallowCommitsCtx(ctx context.Context) (map[string]struct{}, error) {
+	pathOut, pathCut, err := s.runBoundedCtx(ctx, s.workingDir, timeoutDefault, 4096, "rev-parse", "--git-path", "shallow")
 	if err != nil {
 		return nil, err
 	}
@@ -408,11 +482,11 @@ func (s *GitService) snapshotLocalPath(gitPath string) (string, bool) {
 	return strings.TrimPrefix(gitPath, prefix), true
 }
 
-func (s *GitService) snapshotBlob(revision, path string, empty bool) ([]byte, bool, error) {
+func (s *GitService) snapshotBlob(ctx context.Context, revision, path string, empty bool) ([]byte, bool, error) {
 	if empty {
 		return []byte{}, false, nil
 	}
-	entries, cut, err := s.runBounded(s.workingDir, timeoutDefault, 4096,
+	entries, cut, err := s.runBoundedCtx(ctx, s.workingDir, timeoutDefault, 4096,
 		"ls-tree", "-z", revision, "--", ":(literal)"+s.repoRelativePath(path))
 	if err != nil || cut {
 		return nil, false, errUnavailableBlob
@@ -422,10 +496,13 @@ func (s *GitService) snapshotBlob(revision, path string, empty bool) ([]byte, bo
 	}
 	entry := strings.SplitN(strings.TrimSuffix(string(entries), "\x00"), "\t", 2)[0]
 	fields := strings.Fields(entry)
-	if len(fields) != 3 || fields[1] != "blob" || len(fields[2]) != 40 || !ValidateSHA(fields[2]) {
+	if len(fields) != 3 || fields[1] != "blob" || !isObjectHash(fields[2]) {
 		return nil, false, errUnavailableBlob
 	}
-	sizeOut, _, err := s.runBounded(s.workingDir, timeoutDefault, 64,
+	if fields[0] == "120000" {
+		return []byte{}, false, nil
+	}
+	sizeOut, _, err := s.runBoundedCtx(ctx, s.workingDir, timeoutDefault, 64,
 		"cat-file", "-s", fields[2])
 	if err != nil {
 		return nil, false, errUnavailableBlob
@@ -437,7 +514,7 @@ func (s *GitService) snapshotBlob(revision, path string, empty bool) ([]byte, bo
 	if size > planningBlobLimit {
 		// An oversized document contributes only its leading frontmatter, which
 		// stage detection reads. Git is stopped once that prefix has arrived.
-		prefix, err := s.readBlobPrefix(fields[2], planningBlobLimit)
+		prefix, err := s.readBlobPrefix(ctx, fields[2], planningBlobLimit)
 		if err != nil {
 			return nil, false, errUnavailableBlob
 		}
@@ -447,7 +524,7 @@ func (s *GitService) snapshotBlob(revision, path string, empty bool) ([]byte, bo
 		}
 		return leading, true, nil
 	}
-	blob, cut, err := s.runBounded(s.workingDir, timeoutDefault, planningBlobLimit,
+	blob, cut, err := s.runBoundedCtx(ctx, s.workingDir, timeoutDefault, planningBlobLimit,
 		"cat-file", "blob", fields[2])
 	if err != nil || cut || !utf8.Valid(blob) {
 		return nil, false, errUnavailableBlob
@@ -458,8 +535,8 @@ func (s *GitService) snapshotBlob(revision, path string, empty bool) ([]byte, bo
 // readBlobPrefix returns the first limit bytes of a blob. Git is killed once
 // they are read, so the rest of the blob is never streamed. A kill after a
 // full prefix is an intentional stop, not a read failure.
-func (s *GitService) readBlobPrefix(blob string, limit int) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeoutDefault)
+func (s *GitService) readBlobPrefix(parentCtx context.Context, blob string, limit int) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(parentCtx, timeoutDefault)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append(append([]string{}, readOnlyArgs...), "cat-file", "blob", blob)...)
 	cmd.Dir = s.workingDir

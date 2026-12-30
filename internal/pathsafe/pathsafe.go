@@ -61,7 +61,7 @@ func Resolve(root, path string) (string, error) {
 	if path == "" || strings.ContainsRune(path, '\x00') {
 		return "", newError("Invalid path")
 	}
-	if strings.HasPrefix(path, "/") {
+	if strings.HasPrefix(path, "/") || strings.HasPrefix(path, "\\") {
 		return "", newError("Absolute paths not allowed")
 	}
 

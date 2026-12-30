@@ -145,6 +145,12 @@ func TestResolveRejectsBrokenSymlink(t *testing.T) {
 	require.ErrorIs(t, err, ErrInvalid)
 }
 
+func TestResolveRejectsLeadingBackslash(t *testing.T) {
+	root, _ := newRoot(t)
+	_, err := Resolve(root, `\etc\passwd`)
+	require.ErrorIs(t, err, ErrInvalid)
+}
+
 // The root itself is a legitimate target (a listing of ".").
 func TestResolveAllowsRootItself(t *testing.T) {
 	root, _ := newRoot(t)

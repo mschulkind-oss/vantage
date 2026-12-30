@@ -19,6 +19,7 @@ package fs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -32,6 +33,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mschulkind-oss/vantage/internal/fsname"
 	"github.com/mschulkind-oss/vantage/internal/git"
 	"github.com/mschulkind-oss/vantage/internal/gitenv"
 	"github.com/mschulkind-oss/vantage/internal/ignore"
@@ -129,8 +131,10 @@ func (c *mdDirCache) clear() {
 func (c *mdDirCache) clearUnder(root string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	sep := string(filepath.Separator)
 	for key := range c.m {
-		if key == root || strings.HasPrefix(key, root+string(filepath.Separator)) {
+		keyDir, _, _ := strings.Cut(key, "\x00")
+		if keyDir == root || strings.HasPrefix(keyDir, root+sep) {
 			delete(c.m, key)
 		}
 	}
@@ -393,13 +397,20 @@ func (s *FileSystemService) buildNode(
 			if !opts.ShowHidden && strings.HasPrefix(name, ".") {
 				return node, false, false
 			}
+			if _, excluded := s.excludeDirs[name]; excluded {
+				return node, false, false
+			}
 			if _, ig := gitignored[name]; ig {
 				return node, false, false
 			}
 			isMD := isMarkdown(name)
+			rel := s.relPath(full)
+			if matcher != nil && matcher.IsIgnored(rel, !isMD) {
+				return node, false, false
+			}
 			return model.FileNode{
 				Name:          name,
-				Path:          s.relPath(full),
+				Path:          rel,
 				IsDir:         !isMD,
 				HasMarkdown:   isMD,
 				IsSymlink:     true,
@@ -570,6 +581,9 @@ func (s *FileSystemService) relTo(full string) (string, bool) {
 // considers ignored, via "git check-ignore". Any failure yields an empty set,
 // so the listing simply shows everything.
 func (s *FileSystemService) gitignoredNames(dir string) map[string]struct{} {
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = resolved
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) == 0 {
 		return nil
@@ -603,6 +617,20 @@ func (s *FileSystemService) gitignoredNames(dir string) map[string]struct{} {
 	return ignored
 }
 
+func (s *FileSystemService) mdDirCacheKey(dir string) string {
+	excl := make([]string, 0, len(s.excludeDirs))
+	for d := range s.excludeDirs {
+		excl = append(excl, d)
+	}
+	sort.Strings(excl)
+	depth := -1
+	if s.gitOpts.WalkMaxDepth != nil {
+		depth = *s.gitOpts.WalkMaxDepth
+	}
+	return fmt.Sprintf("%s\x00%t\x00%t\x00%d\x00%s",
+		dir, s.useIgnore, s.stopAtRepos, depth, strings.Join(excl, "\x01"))
+}
+
 // dirHasMarkdown reports whether dir (recursively) contains any .md file,
 // memoizing the answer for mdDirCacheTTL. It stops at the first match.
 func (s *FileSystemService) dirHasMarkdown(dir string) bool {
@@ -611,13 +639,14 @@ func (s *FileSystemService) dirHasMarkdown(dir string) bool {
 			return false
 		}
 	}
-	if has, ok := markdownDirCache.get(dir); ok {
+	key := s.mdDirCacheKey(dir)
+	if has, ok := markdownDirCache.get(key); ok {
 		perf.Default.Count("markdown_dir_cache_hit")
 		return has
 	}
 	perf.Default.Count("markdown_dir_cache_miss")
 	has := s.walkForMarkdown(dir)
-	markdownDirCache.set(dir, has)
+	markdownDirCache.set(key, has)
 	return has
 }
 
@@ -625,7 +654,24 @@ func (s *FileSystemService) dirHasMarkdown(dir string) bool {
 // WalkMaxDepth and degrading to false on any walk error (e.g. permission).
 // Excluded, .git, .vantage, and ignored subtrees are pruned so unnavigable
 // directories are never walked.
+func hasGitOrVantageSegment(rel string) bool {
+	if ignore.IsAlwaysIgnored(rel) {
+		return true
+	}
+	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
+		if fsname.Same(part, ".git") {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *FileSystemService) walkForMarkdown(dir string) bool {
+	if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+		if tRel, ok := s.relTo(resolved); !ok || (tRel != "." && hasGitOrVantageSegment(tRel)) {
+			return false
+		}
+	}
 	maxDepth := s.gitOpts.WalkMaxDepth
 	rootDepth := strings.Count(dir, string(os.PathSeparator))
 	matcher := s.matcher()
@@ -645,7 +691,7 @@ func (s *FileSystemService) walkForMarkdown(dir string) bool {
 				if _, excluded := s.excludeDirs[name]; excluded {
 					return fs.SkipDir
 				}
-				if name == ".git" || name == ".vantage" {
+				if fsname.Same(name, ".git") || fsname.Same(name, ".vantage") {
 					return fs.SkipDir
 				}
 				if git.IsWorktree(p) || s.isBoundary(p) {
@@ -660,6 +706,18 @@ func (s *FileSystemService) walkForMarkdown(dir string) bool {
 				return fs.SkipDir
 			}
 			return nil
+		}
+		if d.Type()&os.ModeSymlink != 0 {
+			resolved, rerr := filepath.EvalSymlinks(p)
+			if rerr != nil {
+				return nil
+			}
+			if tRel, ok := s.relTo(resolved); !ok || (tRel != "." && hasGitOrVantageSegment(tRel)) {
+				return nil
+			}
+			if info, serr := os.Stat(p); serr != nil || info.IsDir() {
+				return nil
+			}
 		}
 		if isMarkdown(d.Name()) {
 			found = true
@@ -746,7 +804,7 @@ func (s *FileSystemService) ListAllFiles() []string {
 // cannot, so this reports them unlisted. Nothing under such a directory can be
 // read anyway.
 func (s *FileSystemService) IsListed(rel string) bool {
-	if rel == "" || strings.HasPrefix(rel, "/") || path.Clean(rel) != rel || rel == "." {
+	if rel == "" || strings.HasPrefix(rel, "/") || strings.Contains(rel, "\\") || path.Clean(rel) != rel || rel == "." {
 		return false
 	}
 	parts := strings.Split(rel, "/")

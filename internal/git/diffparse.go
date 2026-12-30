@@ -37,7 +37,8 @@ func parseDiff(rawDiff string) []model.DiffHunk {
 	oldLineNo := 0
 	newLineNo := 0
 
-	for _, line := range strings.Split(rawDiff, "\n") {
+	trimmed := strings.TrimSuffix(rawDiff, "\n")
+	for _, line := range strings.Split(trimmed, "\n") {
 		switch {
 		case strings.HasPrefix(line, "@@"):
 			if len(currentLines) > 0 {

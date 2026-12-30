@@ -572,3 +572,17 @@ func findScanDirectory(directories []ScanAnalysisDirectory, path string) (ScanAn
 	}
 	return ScanAnalysisDirectory{}, false
 }
+
+func TestScanAnalysisSkipsCaseInsensitiveGitDir(t *testing.T) {
+	repo := initRepo(t)
+	writeFile(t, repo, ".GIT/secret.md", "secret\n")
+	writeFile(t, repo, "visible.md", "visible\n")
+
+	got := NewService(repo, Options{ExcludeDirs: []string{}}).ScanAnalysis(context.Background())
+	for _, d := range got.Directories {
+		require.NotContains(t, strings.ToLower(d.Path), ".git")
+		for _, ex := range d.Examples {
+			require.NotContains(t, strings.ToLower(ex), ".git")
+		}
+	}
+}

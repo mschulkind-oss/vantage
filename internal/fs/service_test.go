@@ -745,3 +745,79 @@ func TestGitignoredNamesPreservesLeadingAndTrailingSpaces(t *testing.T) {
 	}
 	require.Equal(t, []string{"visible.md"}, names)
 }
+
+func TestDirHasMarkdownCacheSeparatesOptions(t *testing.T) {
+	t.Cleanup(ClearMarkdownDirCache)
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "sub", "skip"), 0o755))
+	writeFile(t, dir, "sub/skip/doc.md", "# doc\n")
+
+	svcNoExclude := New(Config{RootPath: dir, ExcludeDirs: []string{}})
+	svcExcluded := New(Config{RootPath: dir, ExcludeDirs: []string{"skip"}})
+
+	require.True(t, svcNoExclude.dirHasMarkdown(filepath.Join(dir, "sub")))
+	require.False(t, svcExcluded.dirHasMarkdown(filepath.Join(dir, "sub")),
+		"mdDirCache must not return cached result from different ExcludeDirs/options")
+}
+
+func TestBrokenSymlinksHonorIgnoreAndExclude(t *testing.T) {
+	t.Cleanup(ClearMarkdownDirCache)
+	dir := t.TempDir()
+	writeFile(t, dir, ".vantageignore", "ignored-link.md\n")
+	require.NoError(t, os.Symlink(filepath.Join(dir, "missing1.md"), filepath.Join(dir, "ignored-link.md")))
+	require.NoError(t, os.Symlink(filepath.Join(dir, "missing2"), filepath.Join(dir, "excluded-link")))
+	require.NoError(t, os.Symlink(filepath.Join(dir, "missing3.md"), filepath.Join(dir, "kept-broken.md")))
+
+	svc := New(Config{
+		RootPath:       dir,
+		UseIgnoreFiles: true,
+		ExcludeDirs:    []string{"excluded-link"},
+	})
+	nodes, err := svc.ListDirectory(".", Options{ShowHidden: false, ShowGitignored: false})
+	require.NoError(t, err)
+	names := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		names = append(names, n.Name)
+	}
+	require.Equal(t, []string{"kept-broken.md"}, names)
+}
+
+func TestDirHasMarkdownSkipsSymlinkToGit(t *testing.T) {
+	t.Cleanup(ClearMarkdownDirCache)
+	dir := initRepo(t)
+	// A symlink named like a markdown file pointing at .git must not count as markdown.
+	require.NoError(t, os.Symlink(filepath.Join(dir, ".git"), filepath.Join(dir, "fake.md")))
+	// A symlinked directory pointing at .git (even with a .md inside .git) must be skipped.
+	writeFile(t, dir, ".git/internal.md", "# internal\n")
+	require.NoError(t, os.Symlink(filepath.Join(dir, ".git"), filepath.Join(dir, "gitlink")))
+
+	svc := New(Config{RootPath: dir})
+	require.False(t, svc.HasMarkdown(), "symlink to .git must be skipped in dirHasMarkdown")
+	require.False(t, svc.dirHasMarkdown(filepath.Join(dir, "gitlink")))
+}
+
+func TestGitignoredNamesInSymlinkedDir(t *testing.T) {
+	t.Cleanup(ClearMarkdownDirCache)
+	dir := initRepo(t)
+	writeFile(t, dir, ".gitignore", "sub/secret.md\n")
+	writeFile(t, dir, "sub/secret.md", "# secret\n")
+	writeFile(t, dir, "sub/public.md", "# public\n")
+	require.NoError(t, os.Symlink(filepath.Join(dir, "sub"), filepath.Join(dir, "linkdir")))
+
+	svc := New(Config{RootPath: dir})
+	nodes, err := svc.ListDirectory("linkdir", Options{ShowGitignored: false})
+	require.NoError(t, err)
+	names := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		names = append(names, n.Name)
+	}
+	require.Equal(t, []string{"public.md"}, names, "gitignored files in symlinked dirs must still be hidden")
+}
+
+func TestIsListedRejectsBackslashTraversal(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "a.md", "# a\n")
+	svc := New(Config{RootPath: dir})
+	require.False(t, svc.IsListed(`..\..\etc\passwd.md`))
+	require.False(t, svc.IsListed(`sub\..\a.md`))
+}

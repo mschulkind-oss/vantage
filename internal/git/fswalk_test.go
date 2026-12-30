@@ -54,6 +54,22 @@ func TestIsWorktree(t *testing.T) {
 	oversized := "gitdir: " + strings.Repeat("a", maxWorktreeGitFileBytes) + "\n"
 	require.NoError(t, os.WriteFile(filepath.Join(oversizedWT, ".git"), []byte(oversized), 0o644))
 	require.False(t, IsWorktree(oversizedWT))
+
+	// Submodule (.git file pointing to .git/modules/...) is a repo boundary, not a linked worktree.
+	sub := filepath.Join(dir, "sub")
+	require.NoError(t, os.MkdirAll(sub, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(sub, ".git"), []byte("gitdir: ../.git/modules/sub\n"), 0o644))
+	require.False(t, IsWorktree(sub))
+	require.True(t, IsRepoBoundary(sub))
+
+	// Real gitdir on disk without commondir (e.g. --separate-git-dir or moved submodule) is not a linked worktree.
+	sepGitDir := filepath.Join(dir, "sep-gitdir")
+	require.NoError(t, os.MkdirAll(sepGitDir, 0o755))
+	sepRepo := filepath.Join(dir, "sep-repo")
+	require.NoError(t, os.MkdirAll(sepRepo, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(sepRepo, ".git"), []byte("gitdir: "+sepGitDir+"\n"), 0o644))
+	require.False(t, IsWorktree(sepRepo))
+	require.True(t, IsRepoBoundary(sepRepo))
 }
 
 func TestDirHasGitRequiresDirectory(t *testing.T) {

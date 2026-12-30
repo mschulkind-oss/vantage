@@ -240,7 +240,7 @@ func (s *GitService) ScanAnalysis(ctx context.Context) ScanAnalysisResult {
 					stop = true
 					break
 				}
-				if name == ".git" || s.isExcludedDir(name) || linkedWorktree {
+				if strings.EqualFold(name, ".git") || s.isExcludedDir(name) || linkedWorktree {
 					continue
 				}
 				if s.opts.StopAtRepos && scanRepoBoundary(root, childRel) {
@@ -522,20 +522,47 @@ func (s *GitService) compareGitignored(parent context.Context, directories []Sca
 	return out, samples
 }
 
-func scanLinkedWorktree(root *os.Root, rel string) bool {
+func scanGitDirTarget(root *os.Root, rel string) (string, bool) {
 	gitPath := filepath.Join(filepath.FromSlash(rel), ".git")
 	info, err := root.Lstat(gitPath)
 	if err != nil || info.Mode()&os.ModeSymlink != 0 || info.IsDir() || !info.Mode().IsRegular() {
-		return false
+		return "", false
 	}
 	f, err := root.Open(gitPath)
 	if err != nil {
-		return false
+		return "", false
 	}
 	defer f.Close()
-	buf := make([]byte, 64)
+	buf := make([]byte, 512)
 	n, _ := f.Read(buf)
-	return strings.HasPrefix(strings.TrimSpace(string(buf[:n])), "gitdir:")
+	line := strings.TrimSpace(string(buf[:n]))
+	target, ok := strings.CutPrefix(line, "gitdir:")
+	if !ok {
+		return "", false
+	}
+	return strings.TrimSpace(target), true
+}
+
+func scanLinkedWorktree(root *os.Root, rel string) bool {
+	target, ok := scanGitDirTarget(root, rel)
+	if !ok {
+		return false
+	}
+	slashed := filepath.ToSlash(target)
+	if strings.Contains(slashed, "/.git/modules/") || strings.HasPrefix(slashed, ".git/modules/") {
+		return false
+	}
+	if !filepath.IsAbs(target) {
+		relGitDir := filepath.Clean(filepath.Join(filepath.FromSlash(rel), target))
+		if info, err := root.Stat(relGitDir); err == nil && info.IsDir() {
+			_, err := root.Stat(filepath.Join(relGitDir, "commondir"))
+			return err == nil
+		}
+	} else if info, err := os.Stat(target); err == nil && info.IsDir() {
+		_, err := os.Stat(filepath.Join(target, "commondir"))
+		return err == nil
+	}
+	return true
 }
 
 func scanRepoBoundary(root *os.Root, rel string) bool {
@@ -547,11 +574,15 @@ func scanRepoBoundary(root *os.Root, rel string) bool {
 	if info.IsDir() {
 		return true
 	}
-	return scanLinkedWorktree(root, rel)
+	_, ok := scanGitDirTarget(root, rel)
+	return ok
 }
 
 func (s *GitService) shouldSkipDiagnostic(rel string, matcher *ignore.DiagnosticMatcher) bool {
 	for _, part := range strings.Split(rel, "/") {
+		if strings.EqualFold(part, ".git") {
+			return true
+		}
 		if _, ok := s.excludeDirs[part]; ok {
 			return true
 		}

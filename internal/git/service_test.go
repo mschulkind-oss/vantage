@@ -910,3 +910,146 @@ func TestDiffIgnoresUserDiffConfig(t *testing.T) {
 	require.NotContains(t, wd.RawDiff, "\x1b[", "WorkingDiff must disable color.diff=always")
 	require.NotEmpty(t, wd.Hunks)
 }
+
+func TestHistoryFileDiffWorkingDiffLiteralPathspec(t *testing.T) {
+	dir := initRepo(t)
+	// Path containing git pathspec magic characters (glob range [1-2] that doesn't match "[1-2]").
+	special := "docs/[1-2].md"
+	writeFile(t, dir, special, "# v1\n")
+	runGit(t, dir, "add", "--", special)
+	runGit(t, dir, "commit", "-m", "add bracketed doc")
+
+	writeFile(t, dir, special, "# v2\n")
+
+	svc := NewService(dir, Options{})
+	hist := svc.History(special, 10)
+	require.Len(t, hist, 1, "History must treat pathspec magic characters literally")
+
+	diff, err := svc.FileDiff(special, hist[0].Hexsha)
+	require.NoError(t, err)
+	require.NotNil(t, diff, "FileDiff must treat pathspec magic characters literally")
+
+	wd, err := svc.WorkingDiff(special)
+	require.NoError(t, err)
+	require.NotNil(t, wd, "WorkingDiff must treat pathspec magic characters literally")
+}
+
+func TestRecentsSkipsVantageWhenIgnoreFilesDisabled(t *testing.T) {
+	ClearRecentFilesCache()
+	dir := initRepo(t)
+	writeFile(t, dir, "readme.md", "# hi\n")
+	writeFile(t, dir, ".vantage/inbox/msg.md", "secret\n")
+
+	svc := NewService(dir, Options{UseIgnoreFiles: false})
+	recents := svc.Recents(10, []string{".md"}, true, false)
+	for _, rf := range recents {
+		require.NotContains(t, rf.Path, ".vantage", ".vantage/ must stay out of Recents even with UseIgnoreFiles: false")
+	}
+}
+
+func TestRecentsNoRepoAppliesShouldSkipWithChildRepos(t *testing.T) {
+	ClearRecentFilesCache()
+	parent := t.TempDir()
+	child := filepath.Join(parent, "child")
+	require.NoError(t, os.MkdirAll(child, 0o755))
+	runGit(t, child, "init")
+	runGit(t, child, "config", "user.email", "t@example.com")
+	runGit(t, child, "config", "user.name", "T")
+	writeFile(t, child, "a.md", "# a\n")
+	runGit(t, child, "add", "a.md")
+	runGit(t, child, "commit", "-m", "init")
+
+	writeFile(t, parent, "loose.md", "# loose\n")
+	writeFile(t, parent, ".vantage/inbox.md", "# hidden\n")
+	writeFile(t, parent, "excluded/skip.md", "# skip\n")
+
+	svc := NewService(parent, Options{
+		UseIgnoreFiles: false,
+		ExcludeDirs:    []string{"excluded"},
+	})
+	recents := svc.Recents(10, []string{".md"}, true, false)
+	var paths []string
+	for _, rf := range recents {
+		paths = append(paths, rf.Path)
+	}
+	require.Contains(t, paths, "loose.md")
+	require.NotContains(t, paths, ".vantage/inbox.md")
+	require.NotContains(t, paths, "excluded/skip.md")
+}
+
+func TestWorkingDiffStagedOnUnbornBranch(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "t@example.com")
+	runGit(t, dir, "config", "user.name", "T")
+	writeFile(t, dir, "staged.md", "# staged\n")
+	runGit(t, dir, "add", "staged.md")
+
+	svc := NewService(dir, Options{})
+	wd, err := svc.WorkingDiff("staged.md")
+	require.NoError(t, err)
+	require.NotNil(t, wd, "WorkingDiff must return diff for staged file on unborn branch")
+	require.NotEmpty(t, wd.Hunks)
+}
+
+func TestRecentsCaseInsensitiveMarkdownExtension(t *testing.T) {
+	ClearRecentFilesCache()
+	dir := initRepo(t)
+	writeFile(t, dir, "README.MD", "# upper\n")
+
+	svc := NewService(dir, Options{})
+	recents := svc.Recents(10, []string{".md"}, false, false)
+	var paths []string
+	for _, rf := range recents {
+		paths = append(paths, rf.Path)
+	}
+	require.Contains(t, paths, "README.MD")
+}
+
+func TestRecentsCacheKeySeparatesOptionsAndInvalidatesHierarchy(t *testing.T) {
+	ClearRecentFilesCache()
+	parent := t.TempDir()
+	child := filepath.Join(parent, "child")
+	require.NoError(t, os.MkdirAll(child, 0o755))
+	runGit(t, child, "init")
+	runGit(t, child, "config", "user.email", "t@example.com")
+	runGit(t, child, "config", "user.name", "T")
+	writeFile(t, child, "a.md", "# a\n")
+	runGit(t, child, "add", "a.md")
+	runGit(t, child, "commit", "-m", "init")
+	writeFile(t, child, "skip/b.md", "# b\n")
+	writeFile(t, child, ".vantageignore", "ignored.md\n")
+	writeFile(t, child, "ignored.md", "# ig\n")
+
+	svcNoExclude := NewService(child, Options{UseIgnoreFiles: false, ExcludeDirs: []string{}})
+	r1 := svcNoExclude.Recents(10, []string{".md"}, false, false)
+	svcExcluded := NewService(child, Options{UseIgnoreFiles: true, ExcludeDirs: []string{"skip"}})
+	r2 := svcExcluded.Recents(10, []string{".md"}, false, false)
+	require.NotEqual(t, len(r1), len(r2), "recentsCache must not collide across UseIgnoreFiles/ExcludeDirs")
+
+	// Parent query caches under parent; clearing child must invalidate parent too.
+	svcParent := NewService(parent, Options{})
+	_ = svcParent.Recents(10, []string{".md"}, false, false)
+	ClearRecentFilesCacheOf(child)
+	recentFilesCache.mu.Lock()
+	_, parentCached := recentFilesCache.m[svcParent.makeRecentsKey(10, []string{".md"}, false, false)]
+	recentFilesCache.mu.Unlock()
+	require.False(t, parentCached, "clearing child repo must invalidate parent recents cache")
+}
+
+func TestRecentsNegativeLimitAndResolveChildRepoDotDot(t *testing.T) {
+	ClearRecentFilesCache()
+	parent := t.TempDir()
+	sibling := filepath.Join(parent, "sibling")
+	require.NoError(t, os.MkdirAll(sibling, 0o755))
+	runGit(t, sibling, "init")
+
+	root := filepath.Join(parent, "root")
+	require.NoError(t, os.MkdirAll(root, 0o755))
+	svc := NewService(root, Options{})
+
+	require.Empty(t, svc.Recents(-1, []string{".md"}, false, false))
+	child, rel := svc.resolveChildRepo("../sibling/doc.md")
+	require.Nil(t, child, "resolveChildRepo must reject .. traversal")
+	require.Empty(t, rel)
+}

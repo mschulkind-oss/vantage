@@ -345,6 +345,14 @@ func (s *GitService) resolveChildRepo(path string) (*GitService, string) {
 		return nil, ""
 	}
 	childName := parts[0]
+	if childName == "" || childName == "." || childName == ".." {
+		return nil, ""
+	}
+	for _, part := range parts[1:] {
+		if part == ".." {
+			return nil, ""
+		}
+	}
 	childPath := filepath.Join(s.repoPath, childName)
 	if _, err := exec.LookPath("git"); err != nil {
 		// Without git the child service can do nothing useful; treat as absent.
@@ -375,7 +383,7 @@ func (s *GitService) History(path string, limit int) []model.GitCommit {
 		"--max-count="+strconv.Itoa(limit),
 		"--format=%H%x00%an%x00%ae%x00%ct%x00%s",
 		"--",
-		s.repoRelativePath(path),
+		":(literal)"+s.repoRelativePath(path),
 	)
 	if err != nil {
 		return []model.GitCommit{}
@@ -599,7 +607,7 @@ func (s *GitService) FileDiff(path, commitSHA string) (*model.FileDiff, error) {
 		return nil, nil
 	}
 
-	relPath := s.repoRelativePath(path)
+	relPath := ":(literal)" + s.repoRelativePath(path)
 
 	// Resolve commit metadata and its parent in one show.
 	meta, err := s.run(s.workingDir, timeoutDefault,
@@ -678,8 +686,12 @@ func (s *GitService) WorkingDiff(path string) (*model.FileDiff, error) {
 	if fileStatus == "untracked" {
 		rawDiff = s.diffUntrackedFile(path)
 	} else {
+		base := "HEAD"
+		if s.HeadHash() == "" {
+			base = emptyTreeSHA
+		}
 		out, err := s.run(s.workingDir, timeoutDefault,
-			"diff", "--no-ext-diff", "--no-textconv", "--no-color", "HEAD", "--", s.repoRelativePath(path))
+			"diff", "--no-ext-diff", "--no-textconv", "--no-color", base, "--", ":(literal)"+s.repoRelativePath(path))
 		if err != nil {
 			return nil, nil
 		}
@@ -865,9 +877,13 @@ const (
 type recentsKey struct {
 	repoPath       string
 	limit          int
-	extensions     string // joined, lowercased
+	extensions     string // sorted, joined, lowercased
 	showHidden     bool
 	showGitignored bool
+	useIgnoreFiles bool
+	excludeDirs    string // sorted, joined with "\x00"
+	walkMaxDepth   int    // -1 when nil
+	stopAtRepos    bool
 }
 
 type recentsEntry struct {
@@ -892,6 +908,9 @@ func (k recentsKey) covers(want recentsKey) bool {
 
 // prefix is data cut to limit files.
 func prefix(data []model.RecentFile, limit int) []model.RecentFile {
+	if limit <= 0 {
+		return []model.RecentFile{}
+	}
 	if len(data) > limit {
 		return data[:limit:limit]
 	}
@@ -949,17 +968,23 @@ func (c *recentsCache) clear() {
 }
 
 // clearRepo drops the entries of the repository at repoPath, a canonical path,
-// and keeps every other repository's.
+// plus any parent or child repository entries whose aggregated list could
+// include it, and keeps every other repository's.
 func (c *recentsCache) clearRepo(repoPath string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	sep := string(filepath.Separator)
 	for key := range c.m {
-		if key.repoPath == repoPath {
+		if key.repoPath == repoPath ||
+			strings.HasPrefix(key.repoPath, repoPath+sep) ||
+			strings.HasPrefix(repoPath, key.repoPath+sep) {
 			delete(c.m, key)
 		}
 	}
 	for key := range c.flights {
-		if key.repoPath == repoPath {
+		if key.repoPath == repoPath ||
+			strings.HasPrefix(key.repoPath, repoPath+sep) ||
+			strings.HasPrefix(repoPath, key.repoPath+sep) {
 			delete(c.flights, key)
 		}
 	}
@@ -1095,9 +1120,37 @@ func (s *GitService) RecentsUnreported(limit int, extensions []string, showHidde
 // operation names the perf bucket: a reader's recents and the daemon's activity
 // warm run the same code, and folding them into one operation hid a 30s
 // background walk inside the latency of a user-facing request.
+func (s *GitService) makeRecentsKey(limit int, extLower []string, showHidden, showGitignored bool) recentsKey {
+	exts := append([]string(nil), extLower...)
+	sort.Strings(exts)
+	excl := make([]string, 0, len(s.excludeDirs))
+	for d := range s.excludeDirs {
+		excl = append(excl, d)
+	}
+	sort.Strings(excl)
+	depth := -1
+	if s.opts.WalkMaxDepth != nil {
+		depth = *s.opts.WalkMaxDepth
+	}
+	return recentsKey{
+		repoPath:       s.repoPath,
+		limit:          limit,
+		extensions:     strings.Join(exts, ","),
+		showHidden:     showHidden,
+		showGitignored: showGitignored,
+		useIgnoreFiles: s.opts.UseIgnoreFiles,
+		excludeDirs:    strings.Join(excl, "\x00"),
+		walkMaxDepth:   depth,
+		stopAtRepos:    s.opts.StopAtRepos,
+	}
+}
+
 func (s *GitService) recents(limit int, extensions []string, showHidden, showGitignored, report bool, operation string) []model.RecentFile {
 	defer perf.Default.Track(perf.CategoryGit, operation, "dir", s.repoPath)()
 
+	if limit <= 0 {
+		return []model.RecentFile{}
+	}
 	if len(extensions) == 0 {
 		extensions = defaultExtensions
 	}
@@ -1106,13 +1159,7 @@ func (s *GitService) recents(limit int, extensions []string, showHidden, showGit
 		extLower[i] = strings.ToLower(e)
 	}
 
-	key := recentsKey{
-		repoPath:       s.repoPath,
-		limit:          limit,
-		extensions:     strings.Join(extLower, ","),
-		showHidden:     showHidden,
-		showGitignored: showGitignored,
-	}
+	key := s.makeRecentsKey(limit, extLower, showHidden, showGitignored)
 	result, source := recentFilesCache.load(key, func() []model.RecentFile {
 		return s.computeRecents(limit, extLower, showHidden, showGitignored, report)
 	})
@@ -1140,6 +1187,9 @@ func (s *GitService) matcher() *ignore.Matcher {
 // shouldSkip reports whether a repo-relative path falls under an excluded
 // directory or is ignored by the layered ignore files.
 func (s *GitService) shouldSkip(rel string, m *ignore.Matcher) bool {
+	if ignore.IsAlwaysIgnored(rel) {
+		return true
+	}
 	for _, part := range strings.Split(rel, "/") {
 		if _, ok := s.excludeDirs[part]; ok {
 			return true
@@ -1170,7 +1220,7 @@ func (s *GitService) computeRecents(limit int, extLower []string, showHidden, sh
 	m := s.matcher()
 	extGlobs := make([]string, len(extLower))
 	for i, e := range extLower {
-		extGlobs[i] = "*" + e
+		extGlobs[i] = ":(icase)*" + e
 	}
 	excludeFrom := s.walkExcludeArgs()
 
@@ -1267,6 +1317,9 @@ func (s *GitService) computeRecents(limit int, extLower []string, showHidden, sh
 	}
 
 	sortRecentsDesc(results)
+	if limit <= 0 {
+		return []model.RecentFile{}
+	}
 	if len(results) > limit {
 		results = results[:limit]
 	}
@@ -1639,7 +1692,12 @@ func (s *GitService) recentsNoRepo(limit int, extLower []string, showHidden, sho
 				seen[rf.Path] = struct{}{}
 			}
 		}
-		results = append(results, s.looseMarkdown(extLower, childNames, seen)...)
+		for _, rf := range s.looseMarkdown(extLower, childNames, seen) {
+			if s.shouldSkip(rf.Path, m) {
+				continue
+			}
+			results = append(results, rf)
+		}
 	} else {
 		// Truly no git: walk for matching files, all untracked.
 		for _, rf := range s.looseMarkdown(extLower, nil, map[string]struct{}{}) {
@@ -1651,6 +1709,9 @@ func (s *GitService) recentsNoRepo(limit int, extLower []string, showHidden, sho
 	}
 
 	sortRecentsDesc(results)
+	if limit <= 0 {
+		return []model.RecentFile{}
+	}
 	if len(results) > limit {
 		results = results[:limit]
 	}

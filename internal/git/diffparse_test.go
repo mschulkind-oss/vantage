@@ -42,10 +42,6 @@ func TestParseDiff(t *testing.T) {
 						{typ: "add", content: "added line one", old: nil, new: ptr(2)},
 						{typ: "add", content: "added line two", old: nil, new: ptr(3)},
 						{typ: "context", content: "trailing context", old: ptr(3), new: ptr(4)},
-						// Real git output ends in "\n"; Split produces a final ""
-						// element that the parser classifies as context — part of
-						// the contract (the original parser did the same).
-						{typ: "context", content: "", old: ptr(4), new: ptr(5)},
 					},
 				},
 			},
@@ -75,7 +71,6 @@ func TestParseDiff(t *testing.T) {
 						{typ: "header", content: "@@ -10,2 +10,2 @@", old: nil, new: nil},
 						{typ: "context", content: "ctx", old: ptr(10), new: ptr(10)},
 						{typ: "add", content: "addition", old: nil, new: ptr(11)},
-						{typ: "context", content: "", old: ptr(11), new: ptr(12)},
 					},
 				},
 			},
@@ -94,7 +89,6 @@ func TestParseDiff(t *testing.T) {
 						{typ: "header", content: "@@ -5 +5 @@", old: nil, new: nil},
 						{typ: "delete", content: "x", old: ptr(5), new: nil},
 						{typ: "add", content: "y", old: nil, new: ptr(5)},
-						{typ: "context", content: "", old: ptr(6), new: ptr(6)},
 					},
 				},
 			},
@@ -115,11 +109,10 @@ func TestParseDiff(t *testing.T) {
 						{typ: "context", content: "first", old: ptr(1), new: ptr(1)},
 						{typ: "context", content: "", old: ptr(2), new: ptr(2)},
 						{typ: "context", content: "third", old: ptr(3), new: ptr(3)},
-						{typ: "context", content: "", old: ptr(4), new: ptr(4)},
 					},
 				},
 			},
-			comment: "a bare empty line is context (the original parser's behavior)",
+			comment: "a bare empty line inside a hunk is context, but trailing newline is not",
 		},
 		{
 			name: "untracked file all-additions form",

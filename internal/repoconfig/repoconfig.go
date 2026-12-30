@@ -230,8 +230,10 @@ func tomlList(list []any) string {
 // still gets an index: everything Markdown is included, nothing is excluded,
 // and every candidate named [RoadmapFileName] is a roadmap.
 const (
-	DefaultMaxFileBytes  = int64(1 << 20) // 1 MiB
+	DefaultMaxFileBytes  = int64(1 << 20)  // 1 MiB
+	MaxMaxFileBytes      = int64(64 << 20) // 64 MiB
 	DefaultMaxCandidates = 5000
+	MaxMaxCandidates     = 100000
 )
 
 // RoadmapFileName is the file name that makes a candidate a roadmap when
@@ -324,11 +326,11 @@ func (p PlanningSettings) validate(meta toml.MetaData) error {
 		}
 	}
 
-	if p.MaxFileBytes != nil && *p.MaxFileBytes < 1 {
-		return fmt.Errorf("%s: planning.max-file-bytes must be at least 1", FileName)
+	if p.MaxFileBytes != nil && (*p.MaxFileBytes < 1 || *p.MaxFileBytes > MaxMaxFileBytes) {
+		return fmt.Errorf("%s: planning.max-file-bytes must be between 1 and %d", FileName, MaxMaxFileBytes)
 	}
-	if p.MaxCandidates != nil && *p.MaxCandidates < 1 {
-		return fmt.Errorf("%s: planning.max-candidates must be at least 1", FileName)
+	if p.MaxCandidates != nil && (*p.MaxCandidates < 1 || *p.MaxCandidates > MaxMaxCandidates) {
+		return fmt.Errorf("%s: planning.max-candidates must be between 1 and %d", FileName, MaxMaxCandidates)
 	}
 
 	if p.Roadmap != nil {
@@ -571,6 +573,8 @@ type Config struct {
 	lastSize  int64
 	loaded    bool
 	now       func() time.Time
+	lstat     func(string) (os.FileInfo, error)
+	readFile  func(string, os.FileInfo) ([]byte, error)
 }
 
 // New returns a Config for the repository rooted at root. The file is not read
@@ -628,7 +632,11 @@ func (c *Config) maybeReload(force bool) {
 	}
 	c.lastCheck = now
 
-	info, err := os.Lstat(c.path)
+	lstat := c.lstat
+	if lstat == nil {
+		lstat = os.Lstat
+	}
+	info, err := lstat(c.path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		c.settings, c.err = Settings{}, nil
@@ -637,7 +645,8 @@ func (c *Config) maybeReload(force bool) {
 		return
 	case err != nil:
 		c.settings, c.err = Settings{}, fmt.Errorf("%s: %w", FileName, err)
-		c.loaded = true
+		c.lastMod, c.lastSize = time.Time{}, 0
+		c.loaded = false
 		return
 	}
 
@@ -646,14 +655,20 @@ func (c *Config) maybeReload(force bool) {
 	if c.loaded && info.ModTime().Equal(c.lastMod) && info.Size() == c.lastSize {
 		return
 	}
-	c.lastMod, c.lastSize = info.ModTime(), info.Size()
-	c.loaded = true
 
-	data, err := readGuarded(c.path, info)
+	readFn := c.readFile
+	if readFn == nil {
+		readFn = readGuarded
+	}
+	data, err := readFn(c.path, info)
 	if err != nil {
 		c.settings, c.err = Settings{}, err
+		c.lastMod, c.lastSize = time.Time{}, 0
+		c.loaded = false
 		return
 	}
+	c.lastMod, c.lastSize = info.ModTime(), info.Size()
+	c.loaded = true
 	var warnings []string
 	c.settings, warnings, c.err = Parse(data)
 	logger := c.logger
