@@ -496,12 +496,13 @@ type Token = { child: number } & (
       tag: string | undefined;
       offset: number;
     }
-  | { kind: "text" }
+  | { kind: "text"; offset: number }
   | {
       kind: "comment";
       directive: ParsedDirective | undefined;
       line: number;
       key: string;
+      offset: number;
     }
 );
 
@@ -540,7 +541,7 @@ function tokensOf(children: RootContent[]): Token[] {
                 offset: segment.offset,
                 child: index,
               }
-            : { kind: "text", child: index },
+            : { kind: "text", offset: segment.offset, child: index },
         );
         continue;
       }
@@ -558,6 +559,7 @@ function tokensOf(children: RootContent[]): Token[] {
         directive: parsed?.kind === "directive" ? parsed : undefined,
         line,
         key: commentKey(child, segment.offset),
+        offset: segment.offset,
         child: index,
       });
     }
@@ -637,6 +639,11 @@ interface ScanState {
    * question and no link is read from one (`withholds`).
    */
   withheld: Set<Nodes>;
+  /**
+   * Character ranges within an `html` node that a `fallback` raw element
+   * withholds when the element only covers part of that node.
+   */
+  withheldRanges: Map<Nodes, [number, number][]>;
 }
 
 /**
@@ -673,11 +680,19 @@ function walkBlocks(context: Context, state: ScanState): void {
         // A run that lands on raw HTML withholds the element it opens, and
         // with blank lines inside it that element spans siblings.
         const end = withheldRaw(next, run, context, state);
-        if (end === next.child) {
-          // Closed in its own node, which may go on past it.
-          j++;
-        } else if (end !== undefined) {
-          while (j < tokens.length && (tokens[j]?.child ?? 0) <= end) j++;
+        if (end !== undefined) {
+          while (j < tokens.length) {
+            const t = tokens[j];
+            if (t === undefined || t.child > end.child) break;
+            if (
+              t.child === end.child &&
+              t.kind !== "element" &&
+              t.offset >= end.offset
+            ) {
+              break;
+            }
+            j++;
+          }
         }
         break;
       }
@@ -774,15 +789,29 @@ function withheldRaw(
   run: KeyedDirective[],
   context: Context,
   state: ScanState,
-): number | undefined {
+): { child: number; offset: number } | undefined {
   if (!run.some(({ directive }) => directive.name === "fallback")) return;
   if (!BLOCK_PARENTS.has(context.parent.type)) return;
   if (!isRawFallbackTarget(raw.tag) || raw.tag === undefined) return;
   const children = context.parent.children as RootContent[];
   const end = rawElementEnd(children, raw.child, raw.tag, raw.offset);
-  for (let k = raw.child; k <= end; k++) {
+  for (let k = raw.child; k <= end.child; k++) {
     const child = children[k];
-    if (child !== undefined) state.withheld.add(child);
+    if (child === undefined) continue;
+    if (k > raw.child && k < end.child) {
+      state.withheld.add(child);
+      continue;
+    }
+    const startOff = k === raw.child ? raw.offset : 0;
+    const endOff = k === end.child ? end.offset : Infinity;
+    const len = child.type === "html" ? child.value.length : Infinity;
+    if (startOff === 0 && endOff >= len) {
+      state.withheld.add(child);
+    } else {
+      const ranges = state.withheldRanges.get(child) ?? [];
+      ranges.push([startOff, endOff]);
+      state.withheldRanges.set(child, ranges);
+    }
   }
   return end;
 }
@@ -1025,13 +1054,24 @@ function markerBefore(
  * `vantage/oq-id-duplicate` counts them. Only the question read from that
  * directive keeps the id (§3.3).
  */
-function firstOqIds(root: Root): Map<string, string> {
+function firstOqIds(
+  root: Root,
+  withheld: ReadonlySet<Nodes>,
+  withheldRanges?: ReadonlyMap<Nodes, readonly [number, number][]>,
+): Map<string, string> {
   const first = new Map<string, string>();
   const walk = (node: Nodes): void => {
+    if (withheld.has(node)) return;
     if (node.type === "html") {
       if (!node.value.includes(VANTAGE_SENTINEL)) return;
+      const ranges = withheldRanges?.get(node);
       for (const segment of scanComments(node.value)) {
         if (segment.kind !== "comment" || segment.terminator === null) continue;
+        if (
+          ranges?.some(([s, e]) => segment.offset >= s && segment.offset < e)
+        ) {
+          continue;
+        }
         const parsed = parseVantageDirective(segment.value);
         if (parsed?.kind !== "directive" || !isQuestionDirective(parsed.name)) {
           continue;
@@ -1204,6 +1244,7 @@ function sectionsOf(
   root: Root,
   bodyLineOffset: number,
   links: readonly PlanningLink[],
+  withheld: ReadonlySet<Nodes>,
 ): PlanningSection[] {
   const linkedListLines = new Set<number>();
   for (const link of links) {
@@ -1214,10 +1255,12 @@ function sectionsOf(
   const sections: PlanningSection[] = [];
   const children = root.children as Nodes[];
   children.forEach((node, index) => {
+    if (withheld.has(node)) return;
     if (node.type !== "heading" || node.depth !== 2) return;
     if (node.position === undefined) return;
     const paragraphs: string[] = [];
     for (const next of children.slice(index + 1)) {
+      if (withheld.has(next)) continue;
       if (next.type !== "paragraph") break;
       const text = flatten(textOf(next));
       if (text !== "") paragraphs.push(text);
@@ -1225,6 +1268,7 @@ function sectionsOf(
     const inlineItems: PlanningInlineItem[] = [];
     let subheading: string | null = null;
     for (const next of children.slice(index + 1)) {
+      if (withheld.has(next)) continue;
       if (next.type === "heading") {
         if (next.depth <= 2) break;
         if (next.depth === 3) subheading = flatten(textOf(next));
@@ -1232,6 +1276,7 @@ function sectionsOf(
       }
       if (next.type === "list") {
         for (const item of next.children as Nodes[]) {
+          if (withheld.has(item)) continue;
           const parsed = extractInlineItem(
             item,
             bodyLineOffset,
@@ -1704,6 +1749,7 @@ export function scanPlanningDocument(
     hosts: [],
     footnotes: [],
     withheld: new Set(),
+    withheldRanges: new Map(),
   };
   walkBlocks(
     {
@@ -1765,7 +1811,7 @@ export function scanPlanningDocument(
     ]),
   );
 
-  const first = firstOqIds(root);
+  const first = firstOqIds(root, state.withheld, state.withheldRanges);
   // An id claimed by more than one distinct question run is ambiguous: no run
   // holds it, rather than the first (§3.3). Runs are told apart by their
   // comments, so a `question` and the `oq` beside it count once.
@@ -1821,13 +1867,18 @@ export function scanPlanningDocument(
       ...readHeader(path, source, parsed, isRoadmap),
       questions,
       links,
-      sections: sectionsOf(root, parsed.bodyLineOffset, links),
+      sections: sectionsOf(root, parsed.bodyLineOffset, links, state.withheld),
       ids: idsOf(source),
       directiveIds: [...first.keys()],
       ...claimCounts(claims),
-      ledgerIds: ledgerIds(root, textOf),
-      ...ledgerEntriesOf(root, parsed.bodyLineOffset, textOf),
-      blockLines: blockLines(root, parsed.bodyLineOffset, textOf),
+      ledgerIds: ledgerIds(root, textOf, state.withheld),
+      ...ledgerEntriesOf(root, parsed.bodyLineOffset, textOf, state.withheld),
+      blockLines: blockLines(
+        root,
+        parsed.bodyLineOffset,
+        textOf,
+        state.withheld,
+      ),
     },
     cards,
   };
@@ -1838,8 +1889,9 @@ function ledgerEntriesOf(
   root: Root,
   lineOffset: number,
   textOf: (n: Nodes) => string,
+  withheld: ReadonlySet<Nodes>,
 ): { ledgerEntries?: PlanningLedgerEntry[] } {
-  const entries = ledgerEntries(root, lineOffset, textOf);
+  const entries = ledgerEntries(root, lineOffset, textOf, withheld);
   return entries.length > 0 ? { ledgerEntries: entries } : {};
 }
 

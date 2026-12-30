@@ -220,8 +220,30 @@ export function rawElementEnd(
   start: number,
   tag: string,
   from = 0,
-): number {
-  if (OWN_NODE_TAGS.has(tag)) return start;
+): { child: number; offset: number } {
+  if (OWN_NODE_TAGS.has(tag)) {
+    const first = children[start];
+    if (first?.type !== "html") return { child: start, offset: Infinity };
+    if (tag === "hr") {
+      const match = /^\s*<hr(?=[\s/>])[^>]*>/i.exec(first.value.slice(from));
+      return {
+        child: start,
+        offset: match ? from + match[0].length : Infinity,
+      };
+    }
+    const closeP = /<\/p\s*>/i;
+    for (const segment of scanComments(first.value)) {
+      if (segment.kind !== "text" || segment.offset < from) continue;
+      const match = closeP.exec(segment.value);
+      if (match) {
+        return {
+          child: start,
+          offset: segment.offset + match.index + match[0].length,
+        };
+      }
+    }
+    return { child: start, offset: first.value.length };
+  }
   const open = new RegExp(`<${tag}(?=[\\s/>])[^>]*?(/?)>`, "gi");
   const close = new RegExp(`</${tag}\\s*>`, "gi");
   let depth = 0;
@@ -231,19 +253,29 @@ export function rawElementEnd(
     for (const segment of scanComments(child.value)) {
       if (segment.kind !== "text") continue;
       if (i === start && segment.offset < from) continue;
-      const events: { at: number; delta: number }[] = [];
+      const events: { at: number; end: number; delta: number }[] = [];
       for (const match of segment.value.matchAll(open)) {
-        if (match[1] !== "/") events.push({ at: match.index, delta: 1 });
+        if (match[1] !== "/") {
+          events.push({
+            at: match.index,
+            end: match.index + match[0].length,
+            delta: 1,
+          });
+        }
       }
       for (const match of segment.value.matchAll(close)) {
-        events.push({ at: match.index, delta: -1 });
+        events.push({
+          at: match.index,
+          end: match.index + match[0].length,
+          delta: -1,
+        });
       }
       events.sort((a, b) => a.at - b.at);
-      for (const { delta } of events) {
+      for (const { delta, end } of events) {
         depth += delta;
-        if (depth <= 0) return i;
+        if (depth <= 0) return { child: i, offset: segment.offset + end };
       }
     }
   }
-  return children.length - 1;
+  return { child: children.length - 1, offset: Infinity };
 }

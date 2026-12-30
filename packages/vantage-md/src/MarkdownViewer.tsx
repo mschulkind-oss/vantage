@@ -15,6 +15,38 @@ import { parseFrontmatter } from "./frontmatter.js";
 import { MermaidDiagram } from "./MermaidDiagram.js";
 import { FrontmatterDisplay } from "./FrontmatterDisplay.js";
 import { useLineAnchor } from "./useLineAnchor.js";
+import { parseLineAnchor } from "./lineAnchor.js";
+import { scrollToLineAnchor } from "./scrollToLineAnchor.js";
+
+const SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+
+function resolveRelativePath(
+  currentPath: string,
+  relativePath: string,
+): string {
+  const parts = currentPath.split("/");
+  parts.pop();
+  const combined =
+    parts.length > 0 ? `${parts.join("/")}/${relativePath}` : relativePath;
+  const out: string[] = [];
+  for (const segment of combined.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      if (out.length > 0) out.pop();
+      continue;
+    }
+    out.push(segment);
+  }
+  return out.join("/");
+}
+
+function decodeFragment(fragment: string): string {
+  try {
+    return decodeURIComponent(fragment);
+  } catch {
+    return fragment;
+  }
+}
 
 export interface MarkdownViewerProps {
   /** Markdown content to render */
@@ -77,7 +109,13 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
       // Anchor links within the same doc
       if (href.startsWith("#")) {
         e.preventDefault();
-        const id = href.slice(1);
+        if (parseLineAnchor(href)) {
+          if (containerRef.current) {
+            scrollToLineAnchor(containerRef.current, href);
+          }
+          return;
+        }
+        const id = decodeFragment(href.slice(1));
         const el = document.getElementById(id);
         if (el) {
           const scrollContainer =
@@ -97,7 +135,7 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
       }
 
       // External links — let the browser handle them
-      if (href.startsWith("http") || href.startsWith("mailto:")) return;
+      if (href.startsWith("//") || SCHEME_RE.test(href)) return;
 
       // Internal links — delegate to onNavigate if provided
       if (onNavigate) {
@@ -105,13 +143,15 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 
         e.preventDefault();
-        const [pathPart, hashPart] = href.split("#");
-        const parts = currentPath.split("/");
-        parts.pop();
-        const dir = parts.join("/");
-        const cleanHref = pathPart.replace(/^\.\//, "");
-        const resolvedPath = dir ? `${dir}/${cleanHref}` : cleanHref;
-        onNavigate(resolvedPath + (hashPart ? `#${hashPart}` : ""));
+        if (href.startsWith("/")) {
+          onNavigate(href);
+          return;
+        }
+        const hashIdx = href.indexOf("#");
+        const pathPart = hashIdx === -1 ? href : href.slice(0, hashIdx);
+        const hashPart = hashIdx === -1 ? "" : href.slice(hashIdx);
+        const resolvedPath = resolveRelativePath(currentPath, pathPart);
+        onNavigate(resolvedPath + hashPart);
       }
     },
     [currentPath, onNavigate],
@@ -121,21 +161,20 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
     (href: string | undefined): string => {
       if (!href) return "";
       if (
-        href.startsWith("http") ||
-        href.startsWith("mailto:") ||
+        href.startsWith("//") ||
+        SCHEME_RE.test(href) ||
         href.startsWith("#") ||
         href.startsWith("/")
       ) {
         return href;
       }
 
-      const [pathPart, hashPart] = href.split("#");
-      const parts = currentPath.split("/");
-      parts.pop();
-      const dir = parts.join("/");
-      const cleanHref = pathPart.replace(/^\.\//, "");
-      const resolvedPath = dir ? `${dir}/${cleanHref}` : cleanHref;
-      return `${baseUrl}${resolvedPath}${hashPart ? `#${hashPart}` : ""}`;
+      const hashIdx = href.indexOf("#");
+      const pathPart = hashIdx === -1 ? href : href.slice(0, hashIdx);
+      const hashPart = hashIdx === -1 ? "" : href.slice(hashIdx);
+      const resolvedPath = resolveRelativePath(currentPath, pathPart);
+      const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+      return `${base}${resolvedPath}${hashPart}`;
     },
     [currentPath, baseUrl],
   );
@@ -143,18 +182,22 @@ const MarkdownViewerInner: React.FC<MarkdownViewerProps> = ({
   const transformImageUri = useCallback(
     (uri: string, key?: string) => {
       if (key === "href") return uri;
-      if (uri.startsWith("http") || uri.startsWith("data:")) return uri;
+      if (uri.startsWith("//") || SCHEME_RE.test(uri)) return uri;
 
-      // Resolve relative path based on currentPath
-      const parts = currentPath.split("/");
-      parts.pop();
-      const dir = parts.join("/");
-      const resolvedPath = dir ? `${dir}/${uri}` : uri;
+      if (uri.startsWith("/")) {
+        if (imageApiBase) {
+          return `${imageApiBase.replace(/\/$/, "")}/content?path=${encodeURIComponent(uri.replace(/^\/+/, ""))}`;
+        }
+        return uri;
+      }
+
+      const resolvedPath = resolveRelativePath(currentPath, uri);
 
       if (imageApiBase) {
-        return `${imageApiBase}/content?path=${encodeURIComponent(resolvedPath)}`;
+        return `${imageApiBase.replace(/\/$/, "")}/content?path=${encodeURIComponent(resolvedPath)}`;
       }
-      return `${baseUrl}${resolvedPath}`;
+      const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+      return `${base}${resolvedPath}`;
     },
     [currentPath, baseUrl, imageApiBase],
   );

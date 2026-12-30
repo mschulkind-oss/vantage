@@ -177,8 +177,14 @@ export function textContentOf(
  * Ledger" (to the next heading of the same or a higher level): what a
  * compacted question leaves. Unique, in order.
  */
-export function ledgerIds(root: Root, textOf: (n: Nodes) => string): string[] {
-  return [...new Set(decisionLedgerRows(root, textOf).map(({ id }) => id))];
+export function ledgerIds(
+  root: Root,
+  textOf: (n: Nodes) => string,
+  withheld?: ReadonlySet<Nodes>,
+): string[] {
+  return [
+    ...new Set(decisionLedgerRows(root, textOf, withheld).map(({ id }) => id)),
+  ];
 }
 
 /**
@@ -188,10 +194,12 @@ export function ledgerIds(root: Root, textOf: (n: Nodes) => string): string[] {
 export function decisionLedgerRows(
   root: Root,
   textOf: (n: Nodes) => string,
+  withheld?: ReadonlySet<Nodes>,
 ): { id: string; row: TableRow; header: TableRow }[] {
   const rows: { id: string; row: TableRow; header: TableRow }[] = [];
   let depth: number | undefined;
   for (const node of root.children as RootContent[]) {
+    if (withheld?.has(node)) continue;
     if (node.type === "heading") {
       if (depth !== undefined && node.depth <= depth) depth = undefined;
       if (depth === undefined && LEDGER_HEADING.test(textOf(node).trim())) {
@@ -246,10 +254,15 @@ export function ledgerEntries(
   root: Root,
   lineOffset: number,
   textOf: (n: Nodes) => string,
+  withheld?: ReadonlySet<Nodes>,
 ): PlanningLedgerEntry[] {
   const seen = new Set<string>();
   const entries: PlanningLedgerEntry[] = [];
-  for (const { id, row, header } of decisionLedgerRows(root, textOf)) {
+  for (const { id, row, header } of decisionLedgerRows(
+    root,
+    textOf,
+    withheld,
+  )) {
     if (seen.has(id)) continue;
     seen.add(id);
     const line = row.position?.start.line;
@@ -283,6 +296,7 @@ export function blockLines(
   root: Root,
   lineOffset: number,
   textOf: (n: Nodes) => string,
+  withheld?: ReadonlySet<Nodes>,
 ): Record<string, number> {
   const lines: Record<string, number> = {};
   const add = (node: Nodes): void => {
@@ -292,6 +306,7 @@ export function blockLines(
     lines[hash] = Object.hasOwn(lines, hash) ? 0 : start + lineOffset;
   };
   const walk = (node: Nodes, tight: boolean): void => {
+    if (withheld?.has(node)) return;
     switch (node.type) {
       case "paragraph":
         if (!tight) add(node);

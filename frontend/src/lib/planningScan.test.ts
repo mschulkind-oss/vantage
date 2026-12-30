@@ -759,6 +759,85 @@ describe("a question (§3.3)", () => {
     expect(planning(source).questions.map((q) => q.id)).toEqual(["OQ-1"]);
   });
 
+  it("does not let a fallback raw block shadow a real question id or withhold later directives in the same node", () => {
+    const source = [
+      "# X",
+      "",
+      '<!-- vantage: fallback --><div><!-- vantage: oq id=OQ-1 leaning="Hidden." --></div><!-- vantage: oq id=OQ-2 leaning="After." -->',
+      "",
+      "\u{1F4AC} **OQ-2: After closing tag?**",
+      "",
+      '<!-- vantage: oq id=OQ-1 leaning="Real." -->',
+      "",
+      "\u{1F4AC} **OQ-1: Real question?**",
+      "",
+    ].join("\n");
+    const doc = planning(source);
+    expect(doc.questions.map((q) => q.id)).toEqual(["OQ-2", "OQ-1"]);
+    expect(doc.directiveIds).toEqual(["OQ-2", "OQ-1"]);
+  });
+
+  it("stops withholding at newline-separated <hr> within the same html node", () => {
+    const source = [
+      "# X",
+      "",
+      "<!-- vantage: fallback -->",
+      "<hr>",
+      '<!-- vantage: oq id=OQ-1 leaning="After hr." -->',
+      "",
+      "\u{1F4AC} **OQ-1: After newline-separated hr?**",
+      "",
+    ].join("\n");
+    const doc = planning(source);
+    expect(doc.questions.map((q) => q.id)).toEqual(["OQ-1"]);
+    expect(doc.directiveIds).toEqual(["OQ-1"]);
+  });
+
+  it("excludes fallback-withheld sections, ledger rows, and blocks from board/ledger scans", () => {
+    const source = [
+      "# X",
+      "",
+      '<!-- vantage: oq id=OQ-1 leaning="Real." -->',
+      "",
+      "\u{1F4AC} **OQ-1: Real?**",
+      "",
+      "<!-- vantage: fallback --><div>",
+      "",
+      "## Hidden Section",
+      "",
+      "</div>",
+      "",
+      "## Visible Section",
+      "",
+      "Visible scope paragraph.",
+      "",
+      "<!-- vantage: fallback -->",
+      "",
+      "Hidden scope paragraph.",
+      "",
+      "## Decision Ledger",
+      "",
+      "<!-- vantage: fallback -->",
+      "",
+      "| ID | Decision |",
+      "| --- | --- |",
+      "| OQ-99 | Hidden decision |",
+      "",
+      "| ID | Decision |",
+      "| --- | --- |",
+      "| OQ-100 | Visible decision |",
+      "",
+    ].join("\n");
+    const doc = planning(source);
+    expect(doc.sections.map((s) => s.heading)).toEqual([
+      "Visible Section",
+      "Decision Ledger",
+    ]);
+    expect(doc.sections[0]?.scope).toBe("Visible scope paragraph.");
+    expect(doc.ledgerIds).toEqual(["OQ-100"]);
+    expect(doc.ledgerEntries?.map((e) => e.id)).toEqual(["OQ-100"]);
+  });
+
   it("merges a run of directives onto one question, last key winning", () => {
     const source = [
       '<!-- vantage: oq id=OQ-1 leaning="First." -->',
