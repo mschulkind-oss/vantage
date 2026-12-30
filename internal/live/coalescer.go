@@ -18,6 +18,7 @@ type coalescer struct {
 	emit    func([]string)
 
 	mu      sync.Mutex
+	emitMu  sync.Mutex
 	pending map[string]struct{}
 	first   time.Time // when the current batch started accumulating
 	last    time.Time // most recent add
@@ -84,6 +85,9 @@ func (c *coalescer) nextDelay(now time.Time) time.Duration {
 // onTimer fires when a flush window may have elapsed. If the batch is ready it
 // flushes; otherwise it re-arms (a late add can push the quiet deadline out).
 func (c *coalescer) onTimer() {
+	c.emitMu.Lock()
+	defer c.emitMu.Unlock()
+
 	c.mu.Lock()
 	if c.closed || len(c.pending) == 0 {
 		c.mu.Unlock()
@@ -107,14 +111,18 @@ func (c *coalescer) onTimer() {
 }
 
 // stop halts the coalescer; pending paths are dropped and no further flushes
-// occur.
+// occur. It waits for any in-flight emit to finish before returning.
 func (c *coalescer) stop() {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.closed = true
 	if c.timer != nil {
 		c.timer.Stop()
 	}
+	clear(c.pending)
+	c.mu.Unlock()
+
+	c.emitMu.Lock()
+	c.emitMu.Unlock()
 }
 
 // debounceReady reports whether a batch that started at first and last received

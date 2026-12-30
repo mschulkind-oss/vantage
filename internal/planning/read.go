@@ -72,7 +72,7 @@ func isContentHash(s string) bool {
 // openFile is os.Open, replaceable in tests so they can prove what was never
 // opened — the refusal and the size limit both promise that — without relying
 // on permissions, which a test running as root does not have.
-var openFile = os.Open
+var openFile = openRegularNoFollow
 
 // reader reads candidates under one root, within one size limit.
 type reader struct {
@@ -144,7 +144,7 @@ func (r *reader) read(rel string) read {
 	if err != nil {
 		return failed(err)
 	}
-	if !fi.Mode().IsRegular() {
+	if !fi.Mode().IsRegular() || !os.SameFile(info, fi) {
 		return read{kind: KindUnreadable, reason: reasonNotRegular}
 	}
 	if fi.Size() > r.maxBytes {

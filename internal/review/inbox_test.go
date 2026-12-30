@@ -619,3 +619,42 @@ func TestConsumeInboxKeylessFollowUpWithDifferentRoundOrRootVersion(t *testing.T
 		deliveryNonce("", "a.md", "c1a2b3c4", "done", "", 1, "v2"),
 	)
 }
+
+func TestConsumeInboxDoesNotClobberLeftoverConsuming(t *testing.T) {
+	root := t.TempDir()
+	s := NewStore(t.TempDir())
+	seedDocWithComment(t, s, root, "a.md", "c1a2b3c4deadbeef", cmdDoc, 3)
+
+	// Simulate a leftover .consuming file AND a newly arrived .jsonl with the same base name.
+	writeInboxFile(t, root, "a.jsonl"+consumingSuffix,
+		`{"path":"a.md","id":"c1a2b3c4","summary":"from leftover","nonce":"n-leftover"}`+"\n")
+	writeInboxFile(t, root, "a.jsonl",
+		`{"path":"a.md","id":"c1a2b3c4","summary":"from new","nonce":"n-new"}`+"\n")
+
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+
+	data, err := s.Get("a.md", "")
+	require.NoError(t, err)
+	require.Len(t, data.Comments[0].Reactions, 2, "both the leftover .consuming and the new .jsonl must be applied")
+}
+
+func TestConsumeInboxCanonicalizesPathAndRejectsSymlinkEscape(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(outside, "secret.md"), []byte("secret"), 0o644))
+	require.NoError(t, os.Symlink(filepath.Join(outside, "secret.md"), filepath.Join(root, "escape.md")))
+
+	// readDocForCapture must reject symlink escapes outside root.
+	require.Equal(t, "", readDocForCapture(root, "escape.md"))
+
+	// Canonicalization of "./a.md" and "sub/../a.md".
+	s := NewStore(t.TempDir())
+	seedDocWithComment(t, s, root, "a.md", "c1a2b3c4deadbeef", cmdDoc, 3)
+	writeInboxFile(t, root, "canon.jsonl",
+		`{"path":"./sub/../a.md","id":"c1a2b3c4","summary":"canon","nonce":"n-canon"}`+"\n")
+	require.Equal(t, []string{"a.md"}, s.ConsumeInbox(root, ""))
+
+	data, err := s.Get("a.md", "")
+	require.NoError(t, err)
+	require.Len(t, data.Comments[0].Reactions, 1)
+}

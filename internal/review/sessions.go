@@ -313,6 +313,7 @@ func (s *Store) RestoreSession(filePath, repo, commentID, sessionID string) (*mo
 		c.Ownership, c.OwnershipReason = base.Ownership, base.OwnershipReason
 		c.MutationCounter++
 		closeSession(sess, model.SessionRestored)
+		markOtherSessionsExternal(data, commentID, sessionID)
 	}
 	if err := s.saveLocked(filePath, repo, data); err != nil {
 		return nil, nil, err

@@ -433,6 +433,7 @@ func (w *Watcher) Start(ctx context.Context) error {
 	heartbeat := time.NewTicker(heartbeatInterval)
 	defer heartbeat.Stop()
 
+	errs := w.fsw.Errors
 	for {
 		select {
 		case <-ctx.Done():
@@ -450,8 +451,9 @@ func (w *Watcher) Start(ctx context.Context) error {
 			}
 			w.handleEvent(ev, co)
 
-		case err, ok := <-w.fsw.Errors:
+		case err, ok := <-errs:
 			if !ok {
+				errs = nil
 				continue
 			}
 			w.handleError(err)
@@ -588,9 +590,9 @@ func (w *Watcher) handleEvent(ev fsnotify.Event, co *coalescer) {
 	// watches registered under it before git got that far are dropped. A
 	// worktree's .git is a file git opens before it writes "gitdir:" into it,
 	// so its Create can find it empty, and the Write after is what counts.
-	if (ev.Has(fsnotify.Create) || ev.Has(fsnotify.Write)) && w.stopAtRepos && filepath.Base(ev.Name) == ".git" {
+	if (ev.Has(fsnotify.Create) || ev.Has(fsnotify.Write)) && filepath.Base(ev.Name) == ".git" {
 		parent := filepath.Dir(ev.Name)
-		if rel, relErr := filepath.Rel(w.root, parent); relErr == nil && rel != "." && gitsvc.IsRepoBoundary(parent) {
+		if rel, relErr := filepath.Rel(w.root, parent); relErr == nil && rel != "." && (gitsvc.IsWorktree(parent) || (w.stopAtRepos && gitsvc.IsRepoBoundary(parent))) {
 			gone := w.forgetDir(filepath.ToSlash(rel))
 			for _, dir := range gone {
 				w.unregisterWatch(filepath.Join(w.root, filepath.FromSlash(dir)))
@@ -624,7 +626,7 @@ func (w *Watcher) handleEvent(ev fsnotify.Event, co *coalescer) {
 	}
 
 	rel, err := filepath.Rel(w.root, ev.Name)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		w.mu.Lock()
 		w.stats.droppedOutside++
 		w.mu.Unlock()
@@ -1165,7 +1167,7 @@ func (w *Watcher) countEntry(name string, delta int) {
 		return
 	}
 	rel, err := filepath.Rel(w.root, name)
-	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return
 	}
 	dir := path.Dir(filepath.ToSlash(rel))
@@ -1389,6 +1391,7 @@ func (w *Watcher) forgetDir(rel string) []string {
 			delete(w.dirs, dir)
 		}
 	}
+	w.watched = max(0, w.watched-len(gone))
 	sort.Strings(gone)
 	return gone
 }

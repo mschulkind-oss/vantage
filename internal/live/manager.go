@@ -97,8 +97,8 @@ func (m *Manager) CloseAll() {
 		conns = append(conns, c)
 	}
 	clear(m.conns)
-	m.mu.Unlock()
 	m.count.Store(0)
+	m.mu.Unlock()
 	for _, c := range conns {
 		c.stop()
 	}
@@ -118,8 +118,8 @@ func (m *Manager) connect(ctx context.Context, ws *websocket.Conn, addr string) 
 	m.mu.Lock()
 	m.conns[c] = struct{}{}
 	total := len(m.conns)
-	m.mu.Unlock()
 	m.count.Store(int64(total))
+	m.mu.Unlock()
 
 	go m.writeLoop(ctx, c)
 
@@ -136,11 +136,13 @@ func (m *Manager) disconnect(c *conn) {
 		delete(m.conns, c)
 	}
 	total := len(m.conns)
+	if present {
+		m.count.Store(int64(total))
+	}
 	m.mu.Unlock()
 	if !present {
 		return
 	}
-	m.count.Store(int64(total))
 	c.stop()
 	m.logger.Info("websocket disconnected", "addr", c.addr, "total", total)
 }

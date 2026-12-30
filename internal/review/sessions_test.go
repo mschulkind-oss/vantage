@@ -712,3 +712,28 @@ func TestAbsentMarkIgnoresAnIdTheDocumentRepeats(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, commentByID(mustGet(t, s).Comments, "b1").QuestionAbsent, "a repeated id is named, not removed")
 }
+
+func TestRestoreSessionMarksOtherOpenSessionsExternal(t *testing.T) {
+	s := NewStore(t.TempDir())
+	_, err := s.AddComment("a.md", "", anchoredComment("c1", "original", 3), cmdDoc)
+	require.NoError(t, err)
+
+	_, _, err = s.BeginSession("a.md", "", "c1", "s1", "")
+	require.NoError(t, err)
+
+	// Edit in s1 so s1's baseline differs from current text.
+	_, err = s.EditCommentTextFrom("a.md", "", "c1", "edited-by-s1", StaticDoc(cmdDoc), "s1")
+	require.NoError(t, err)
+
+	// Open s3 after s1's edit; s3 has not seen any external edit yet.
+	_, _, err = s.BeginSession("a.md", "", "c1", "s3", "")
+	require.NoError(t, err)
+
+	// Restore s1 back to "original". That mutates the root text, so s3 must be
+	// marked ExternalTextEdit=true.
+	data, _, err := s.RestoreSession("a.md", "", "c1", "s1")
+	require.NoError(t, err)
+	s3 := sessionByID(data, "s3")
+	require.NotNil(t, s3)
+	require.True(t, s3.ExternalTextEdit, "restoring s1 must mark other open session s3 as having an external text edit")
+}

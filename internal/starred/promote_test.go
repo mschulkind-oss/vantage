@@ -375,3 +375,29 @@ func TestMergeListedFoldsSpellingsWhereTheFilesystemDoes(t *testing.T) {
 
 	require.Len(t, mergeListed("linux", own, promoted), 2)
 }
+
+func TestPromoteGloblessNegationAndFileVsDirExists(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "docs"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "docs", "keep.md"), []byte("k"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "docs", "secret.md"), []byte("s"), 0o644))
+	// "afile" is a regular file, "adir" is a directory.
+	require.NoError(t, os.WriteFile(filepath.Join(root, "afile"), []byte("f"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "adir"), 0o755))
+
+	rows, rejected := Promote(PromoteRequest{
+		Root:          root,
+		RequireExists: true,
+		Lines: []string{
+			"docs/*.md",
+			"!docs/secret.md",
+			"afile/", // trailing slash asks for a dir, but afile is a file
+			"adir",   // no trailing slash asks for a file, but adir is a dir
+		},
+		Source:     SourceUser,
+		Candidates: func() []string { return []string{"docs/keep.md", "docs/secret.md"} },
+	})
+	require.Empty(t, rejected)
+	require.Len(t, rows, 1)
+	require.Equal(t, "docs/keep.md", rows[0].Path)
+}

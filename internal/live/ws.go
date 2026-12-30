@@ -82,15 +82,16 @@ func (m *Manager) Handler(warm WarmFunc) http.HandlerFunc {
 		}
 
 		ctx := r.Context()
-		c, total := m.connect(ctx, ws, r.RemoteAddr)
-		defer m.disconnect(c)
-
 		hello, _ := json.Marshal(helloMessage{Type: "hello", Version: buildinfo.BuildVersion()})
-		m.logger.Info("websocket hello sent", "version", buildinfo.BuildVersion())
 		if err := ws.Write(ctx, websocket.MessageText, hello); err != nil {
-			m.logger.Debug("websocket hello write failed", "addr", c.addr, "error", err)
+			m.logger.Debug("websocket hello write failed", "addr", r.RemoteAddr, "error", err)
+			_ = ws.CloseNow()
 			return
 		}
+		m.logger.Info("websocket hello sent", "version", buildinfo.BuildVersion())
+
+		c, total := m.connect(ctx, ws, r.RemoteAddr)
+		defer m.disconnect(c)
 
 		if total == 1 && warm != nil {
 			// Warm in the background with a context that outlives this single

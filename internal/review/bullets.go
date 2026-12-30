@@ -59,18 +59,14 @@ func resolveCommentID(comments []model.ReviewComment, shortID string) (string, b
 	return match, true
 }
 
-// blockTextAt returns the canonicalized text of the block at sourceLine. A
-// falsy (zero) line yields "". It first looks for the nearest block, then
-// widens to a ±10-line window; the result is run through StripBlockText so the
-// stored before/after text is canonical.
+// blockTextAt returns the canonicalized text of the block nearest to
+// sourceLine. A falsy (zero) line yields ""; the result is run through
+// StripBlockText so the stored before/after text is canonical.
 func blockTextAt(content string, sourceLine int) string {
 	if sourceLine == 0 {
 		return ""
 	}
 	block, ok := findBlockAtLine(content, sourceLine, 0)
-	if !ok {
-		block, ok = findBlockAtLine(content, sourceLine, 10)
-	}
 	if !ok {
 		return ""
 	}

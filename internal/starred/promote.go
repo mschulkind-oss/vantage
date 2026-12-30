@@ -127,7 +127,7 @@ func promote(goos string, req PromoteRequest) (rows []Listed, rejected []string)
 			continue
 		}
 
-		if strings.ContainsAny(line, promoteGlobChars) {
+		if strings.HasPrefix(line, "!") || strings.ContainsAny(line, promoteGlobChars) {
 			patterns = append(patterns, line)
 			continue
 		}
@@ -142,7 +142,7 @@ func promote(goos string, req PromoteRequest) (rows []Listed, rejected []string)
 			rejected = append(rejected, fmt.Sprintf("%q: %v", raw, err))
 			continue
 		}
-		if req.RequireExists && !exists(req.Root, clean) {
+		if req.RequireExists && !exists(req.Root, clean, isDir) {
 			// Not rejected: absence is the expected answer in most repositories
 			// for a list written once and applied everywhere. Reporting it would
 			// warn on every project that simply has no roadmap.
@@ -182,13 +182,16 @@ func promote(goos string, req PromoteRequest) (rows []Listed, rejected []string)
 //
 // Resolved through [pathsafe] rather than joined by hand, so the check cannot be
 // tricked into stat'ing outside the tree by a path that passed the lexical rules.
-func exists(root, p string) bool {
+func exists(root, p string, wantDir bool) bool {
 	resolved, err := pathsafe.Resolve(root, p)
 	if err != nil {
 		return false
 	}
-	_, err = os.Stat(resolved)
-	return err == nil
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return false
+	}
+	return info.IsDir() == wantDir
 }
 
 // promotable reports whether p may be promoted in the repository at root: the

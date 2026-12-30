@@ -21,14 +21,18 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mschulkind-oss/vantage/internal/pathsafe"
 )
 
 // InboxRel is the repo-relative inbox directory, slash-separated. The watcher
@@ -191,6 +195,17 @@ func (s *Store) consumeInboxFile(root, repo, name string) []string {
 
 	if !strings.HasSuffix(name, consumingSuffix) {
 		claimed := path + consumingSuffix
+		if _, err := os.Stat(claimed); err == nil {
+			// A leftover .consuming from an earlier pass still exists; pick a
+			// unique .consuming name so we do not clobber it.
+			for i := 1; ; i++ {
+				cand := fmt.Sprintf("%s.%d%s", path, i, consumingSuffix)
+				if _, err := os.Stat(cand); errors.Is(err, fs.ErrNotExist) {
+					claimed = cand
+					break
+				}
+			}
+		}
 		if err := os.Rename(path, claimed); err != nil {
 			slog.Warn("review: failed to claim inbox file", "file", path, "error", err)
 			return nil
@@ -220,13 +235,14 @@ func (s *Store) consumeInboxFile(root, repo, name string) []string {
 		}
 		// A non-local path would let a delivery read files outside the repo
 		// for its after-capture; an empty id would prefix-match any comment.
-		if l.ID == "" || !filepath.IsLocal(filepath.FromSlash(l.Path)) {
+		cleanDoc := pathpkg.Clean(strings.ReplaceAll(l.Path, "\\", "/"))
+		if l.ID == "" || cleanDoc == "." || !filepath.IsLocal(filepath.FromSlash(cleanDoc)) {
 			slog.Warn("review: inbox line lacks a usable id or path; skipped",
 				"file", name, "line", i+1, "id", l.ID, "doc", l.Path)
 			continue
 		}
-		if _, ok := byDoc[l.Path]; !ok {
-			docs = append(docs, l.Path)
+		if _, ok := byDoc[cleanDoc]; !ok {
+			docs = append(docs, cleanDoc)
 		}
 		// Lowercased because resolveCommentID prefix-matches case-sensitively
 		// against ids that are generated lowercase: an agent that upper-cased the
@@ -236,11 +252,11 @@ func (s *Store) consumeInboxFile(root, repo, name string) []string {
 		if l.Round != nil {
 			round = *l.Round
 		}
-		outcome := normalizeOutcome(l.Outcome, "file", name, "line", i+1, "id", l.ID, "doc", l.Path)
-		byDoc[l.Path] = append(byDoc[l.Path], ResponseEntry{
+		outcome := normalizeOutcome(l.Outcome, "file", name, "line", i+1, "id", l.ID, "doc", cleanDoc)
+		byDoc[cleanDoc] = append(byDoc[cleanDoc], ResponseEntry{
 			ShortID: shortID,
 			Summary: l.Summary,
-			Nonce:   deliveryNonce(l.Nonce, l.Path, shortID, l.Summary, outcome, round, l.RootTextVersion),
+			Nonce:   deliveryNonce(l.Nonce, cleanDoc, shortID, l.Summary, outcome, round, l.RootTextVersion),
 			Round:   round,
 
 			RootVersion: l.RootTextVersion,
@@ -329,7 +345,11 @@ func readLines(path string) ([]string, error) {
 // capture. Missing or unreadable is tolerated as "": the delivery still
 // lands, just without an after snapshot.
 func readDocForCapture(root, rel string) string {
-	b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+	full, err := pathsafe.Resolve(root, rel)
+	if err != nil {
+		return ""
+	}
+	b, err := os.ReadFile(full)
 	if err != nil {
 		return ""
 	}

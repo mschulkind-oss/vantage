@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -1248,4 +1249,92 @@ func TestWatcherActivityHandler(t *testing.T) {
 	w.flush([]string{"c.md"})
 	require.Len(t, calls, 3)
 	require.Equal(t, uint64(6), w.Changes())
+}
+
+func TestCoalescerStopWaitsForInFlightEmit(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var afterStop atomic.Bool
+	var stopped atomic.Bool
+
+	co := newCoalescer(10*time.Millisecond, time.Second, func([]string) {
+		close(entered)
+		<-release
+		if stopped.Load() {
+			afterStop.Store(true)
+		}
+	})
+	co.add("a.md")
+	<-entered
+
+	done := make(chan struct{})
+	go func() {
+		co.stop()
+		stopped.Store(true)
+		close(done)
+	}()
+
+	time.Sleep(30 * time.Millisecond)
+	close(release)
+	<-done
+	require.False(t, afterStop.Load(), "stop() must wait for in-flight emit to finish")
+}
+
+func TestWatcherKeepsDotDotPrefixFilenameAndPrunesWorktreeWhenStopAtReposFalse(t *testing.T) {
+	root := t.TempDir()
+	m := NewManager(quietLogger(), nil)
+	w, err := NewWatcher(root, "repo", m, nil, false, quietLogger())
+	require.NoError(t, err)
+	// stopAtRepos is false by default.
+	require.False(t, w.stopAtRepos)
+
+	var flushed []string
+	var mu sync.Mutex
+	co := newCoalescer(time.Hour, time.Hour, func(p []string) {
+		mu.Lock()
+		flushed = append(flushed, p...)
+		mu.Unlock()
+	})
+	defer co.stop()
+
+	// ..notes.md must not be dropped as outside root.
+	w.handleEvent(fsnotify.Event{Name: filepath.Join(root, "..notes.md"), Op: fsnotify.Write}, co)
+	co.mu.Lock()
+	_, ok := co.pending["..notes.md"]
+	co.mu.Unlock()
+	require.True(t, ok, "..notes.md must be kept, not dropped as outside root")
+
+	// Live git worktree add (.git file with gitdir:) must be pruned even when stopAtRepos == false.
+	wtDir := filepath.Join(root, "wt")
+	require.NoError(t, os.MkdirAll(wtDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(wtDir, ".git"), []byte("gitdir: /tmp/main/.git/worktrees/wt\n"), 0o644))
+	w.mu.Lock()
+	w.dirs["wt"] = struct{}{}
+	w.mu.Unlock()
+
+	w.handleEvent(fsnotify.Event{Name: filepath.Join(wtDir, ".git"), Op: fsnotify.Write}, co)
+	w.mu.Lock()
+	_, stillWatched := w.dirs["wt"]
+	w.mu.Unlock()
+	require.False(t, stillWatched, "live worktree must be pruned even when stopAtRepos == false")
+}
+
+func TestWatcherForgetDirDecrementsWatchedCount(t *testing.T) {
+	root := t.TempDir()
+	m := NewManager(quietLogger(), nil)
+	w, err := NewWatcher(root, "repo", m, nil, false, quietLogger())
+	require.NoError(t, err)
+
+	w.mu.Lock()
+	w.dirs["a"] = struct{}{}
+	w.dirs["a/b"] = struct{}{}
+	w.dirs["c"] = struct{}{}
+	w.watched = 3
+	w.mu.Unlock()
+
+	gone := w.forgetDir("a")
+	require.Equal(t, []string{"a", "a/b"}, gone)
+	w.mu.Lock()
+	require.Equal(t, 1, w.watched)
+	w.mu.Unlock()
 }

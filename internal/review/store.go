@@ -221,6 +221,10 @@ func (s *Store) saveLocked(filePath, repo string, data *model.ReviewData) error 
 		_ = tmp.Close()
 		return err
 	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}

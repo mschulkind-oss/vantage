@@ -541,3 +541,24 @@ func TestEntryMarshalsOnlyItsKindsFields(t *testing.T) {
 		require.JSONEq(t, want, string(body))
 	}
 }
+
+func TestReaderRejectsSymlinkSwapTOCTOU(t *testing.T) {
+	svc, _ := repo(t, map[string]string{"swap.md": "# Before\n"})
+	outside := filepath.Join(t.TempDir(), "secret.md")
+	require.NoError(t, os.WriteFile(outside, []byte("# Secret\n"), 0o644))
+
+	orig := openFile
+	openFile = func(name string) (*os.File, error) {
+		if filepath.Base(name) == "swap.md" {
+			_ = os.Remove(name)
+			if err := os.Symlink(outside, name); err != nil {
+				return nil, err
+			}
+		}
+		return orig(name)
+	}
+	t.Cleanup(func() { openFile = orig })
+
+	got := Lookup(svc, repoconfig.DefaultPlanning(), "swap.md")
+	require.Equal(t, KindUnreadable, got.Kind)
+}
