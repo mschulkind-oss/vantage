@@ -34,7 +34,16 @@ const runHome =
     : "";
 const backendBinary = runHome ? join(runHome, "vantage") : "";
 if (runHome) {
-  process.on("exit", () => rmSync(runHome, { recursive: true, force: true }));
+  const cleanupRunHome = () => {
+    rmSync(runHome, { recursive: true, force: true });
+  };
+  process.on("exit", cleanupRunHome);
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      cleanupRunHome();
+      process.kill(process.pid, signal);
+    });
+  }
   const built = spawnSync(
     "go",
     ["build", "-o", backendBinary, "./cmd/vantage"],

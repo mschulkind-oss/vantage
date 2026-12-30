@@ -114,6 +114,9 @@ expect_checks "CHANGELOG.md" "M CHANGELOG.md" "docs vitest:vantage-check script:
 expect_checks "a new file beside a document" "A userguide/guides/Nord.css" "docs"
 expect_checks "a new file under docs/" "A docs/diagram.svg" "docs"
 expect_checks "a workflow a document anchors into" "M .github/workflows/publish.yml" "docs"
+expect_checks "the release workflow" "M .github/workflows/release.yml" "docs script:test-publish-refusals"
+expect_checks "the release-request workflow" "M .github/workflows/release-request.yml" "docs script:test-commit-messages"
+expect_checks "a Go file under tools/" "M tools/release-gate/gate.go" "docs go gofmt"
 expect_checks "a Go file a document anchors into" "M internal/server/spa.go" \
     "docs go gofmt vitest:vantage-check"
 
@@ -190,6 +193,9 @@ expect_checks "the commit-message policy" "M scripts/check-commit-messages.sh" "
 expect_checks "the commit-msg hook" "M scripts/hooks/commit-msg" "docs script:test-commit-messages"
 expect_checks "the changelog policy" "M scripts/changelog-section.sh" "docs script:test-changelog-section"
 expect_checks "this script" "M scripts/check-fast.sh" "docs script:test-check-fast"
+expect_checks "the wheel builder" "M scripts/build-wheel.py" "docs script:test_build_wheel.py"
+expect_checks "the wheel builder tests" "M scripts/test_build_wheel.py" "docs script:test_build_wheel.py"
+expect_checks "the publish refusal tests" "M scripts/test-publish-refusals.sh" "docs script:test-publish-refusals"
 expect_checks "a script the gate never runs" "M scripts/build-site.sh" "docs"
 
 # What every check reads, and what the table has never met: the whole gate.

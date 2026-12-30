@@ -17,15 +17,17 @@ import (
 )
 
 const (
-	workflowFile        = "ci.yml"
-	workflowPath        = ".github/workflows/" + workflowFile
-	branch              = "main"
-	event               = "push"
-	dispatchEvent       = "workflow_dispatch"
-	dispatchTitlePrefix = "CI release "
-	dispatchAppearMax   = 5 * time.Minute
-	pageSize            = 100
-	maxPages            = 1000
+	workflowFile          = "ci.yml"
+	workflowPath          = ".github/workflows/" + workflowFile
+	branch                = "main"
+	event                 = "push"
+	dispatchEvent         = "workflow_dispatch"
+	dispatchTitlePrefix   = "CI release "
+	dispatchAppearMax     = 5 * time.Minute
+	pageSize              = 100
+	maxPages              = 1000
+	dispatchMaxPages      = 5
+	maxPaginationAttempts = 3
 )
 
 type gate struct {
@@ -233,13 +235,13 @@ func (g *gate) getWorkflow(ctx context.Context) (workflow, error) {
 func (g *gate) listRuns(ctx context.Context, workflowID int64) ([]run, error) {
 	pushRuns, err := g.listRunsForQuery(ctx, workflowID, url.Values{
 		"event": {event}, "branch": {branch}, "head_sha": {g.sha}, "per_page": {strconv.Itoa(pageSize)},
-	})
+	}, maxPages, false)
 	if err != nil {
 		return nil, err
 	}
 	dispatchRuns, err := g.listRunsForQuery(ctx, workflowID, url.Values{
 		"event": {dispatchEvent}, "branch": {branch}, "per_page": {strconv.Itoa(pageSize)},
-	})
+	}, dispatchMaxPages, true)
 	if err != nil {
 		return nil, err
 	}
@@ -249,26 +251,40 @@ func (g *gate) listRuns(ctx context.Context, workflowID int64) ([]run, error) {
 	return all, nil
 }
 
-func (g *gate) listRunsForQuery(ctx context.Context, workflowID int64, query url.Values) ([]run, error) {
+func (g *gate) listRunsForQuery(ctx context.Context, workflowID int64, query url.Values, pageLimit int, stopAtLimit bool) ([]run, error) {
 	endpoint := fmt.Sprintf("/repos/%s/actions/workflows/%d/runs", g.repo, workflowID)
-	var all []run
-	for page := 1; page <= maxPages; page++ {
-		query.Set("page", strconv.Itoa(page))
-		var result runList
-		next, err := g.getJSON(ctx, endpoint, query, &result)
-		if err != nil {
-			return nil, err
+	for attempt := 0; attempt < maxPaginationAttempts; attempt++ {
+		q := make(url.Values, len(query))
+		for k, v := range query {
+			q[k] = append([]string(nil), v...)
 		}
-		all = append(all, result.WorkflowRuns...)
-		if next == nil {
-			if result.TotalCount != len(all) {
-				return nil, errors.New("the Actions run pagination was incomplete")
+		var all []run
+		incomplete := false
+		for page := 1; page <= pageLimit; page++ {
+			q.Set("page", strconv.Itoa(page))
+			var result runList
+			next, err := g.getJSON(ctx, endpoint, q, &result)
+			if err != nil {
+				return nil, err
 			}
-			return all, nil
+			all = append(all, result.WorkflowRuns...)
+			if next == nil {
+				if result.TotalCount != len(all) {
+					incomplete = true
+					break
+				}
+				return all, nil
+			}
+			if page == pageLimit && stopAtLimit {
+				return all, nil
+			}
+			q = next
 		}
-		query = next
+		if !incomplete {
+			return nil, errors.New("the Actions run pagination exceeded the safety limit")
+		}
 	}
-	return nil, errors.New("the Actions run pagination exceeded the safety limit")
+	return nil, errors.New("the Actions run pagination was incomplete")
 }
 
 func (g *gate) dispatch(ctx context.Context) error {

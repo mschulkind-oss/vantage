@@ -22,15 +22,27 @@ TAG="v${VERSION}"
 REPO="mschulkind-oss/vantage"
 BASE="https://github.com/${REPO}/releases/download/${TAG}"
 
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
 declare -A SHA
 for triple in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
-  f="vantage_${VERSION}_${triple}.tar.gz"
+  name="vantage_${VERSION}_${triple}.tar.gz"
+  f="${tmp}/${name}"
   # Release asset replication can lag a few seconds behind publish; retry.
+  downloaded=false
   for _ in 1 2 3 4 5 6; do
-    if curl -fsSL -o "$f" "${BASE}/${f}"; then break; fi
-    echo "asset ${f} not ready, retrying in 15s..." >&2
+    if curl -fsSL -o "$f" "${BASE}/${name}"; then
+      downloaded=true
+      break
+    fi
+    echo "asset ${name} not ready, retrying in 15s..." >&2
     sleep 15
   done
+  if [ "$downloaded" != true ]; then
+    echo "failed to download ${name} after retries" >&2
+    exit 1
+  fi
   SHA[$triple]="$(sha256sum "$f" | cut -d' ' -f1)"
 done
 

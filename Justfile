@@ -113,6 +113,7 @@ check: format
     sh scripts/test-changelog-section.sh
     sh scripts/test-publish-refusals.sh
     sh scripts/test-check-fast.sh
+    python3 -m unittest scripts/test_build_wheel.py
     just _self-check
 
 # Run the Playwright end-to-end suite. Self-hosts a real serve + Vite pair
@@ -186,6 +187,7 @@ test: _deps-match
     sh scripts/test-changelog-section.sh
     sh scripts/test-publish-refusals.sh
     sh scripts/test-check-fast.sh
+    python3 -m unittest scripts/test_build_wheel.py
 
 # Go statement coverage gate (default 70%).
 coverage threshold="70":
@@ -217,6 +219,7 @@ mutate:
 # The whole gate, read-only. `just done` and CI run it; a commit runs it only when check-fast falls back.
 check-ci:
     just lint-ci
+    just build
     just test
     just _self-check
 

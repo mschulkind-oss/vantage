@@ -69,9 +69,10 @@ check_subject() {
 if [ "${1:-}" = "--message" ]; then
     [ -n "${2:-}" ] || { echo "usage: $0 --message <file>" >&2; exit 2; }
     [ -r "$2" ] || { echo "$0: cannot read $2" >&2; exit 2; }
-    message=$(cat "$2")
+    # Strip git's `#` comment lines and `git commit -v` scissors diff before checking.
+    message=$(awk '/^# -+ >8 -+$/ { exit } /^#/ { next } { print }' "$2")
     check_attribution "$message" "commit-msg"
-    check_subject "$(subject_of <"$2")" "commit-msg"
+    check_subject "$(printf '%s\n' "$message" | subject_of)" "commit-msg"
     exit "$fail"
 fi
 

@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 // git root once at startup, so a repo created from inside a test would be
 // invisible — the served directory would resolve to vantage's own history
 // instead. The fixture carries one commit on page1.md, message below.
-const COMMIT_MESSAGE = "e2e: commit info fixture";
+const COMMIT_MESSAGE = "chore(e2e): commit info fixture";
 
 test.describe("Commit Info", () => {
   test("displays the latest commit and opens its diff", async ({ page }) => {

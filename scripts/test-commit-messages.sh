@@ -68,8 +68,10 @@ expect_message 1 "no type" "add a thing"
 expect_message 1 "unknown type" "wip(viewer): add a thing"
 expect_message 1 "missing space" "feat(viewer):add a thing"
 
-# The commit template's comment lines must not be read as the subject.
+# The commit template's comment lines must not be read as the subject or attribution.
 expect_message 0 "comment lines skipped" "$(printf '# on branch main\nfeat: real subject')"
+expect_message 0 "comment attribution ignored" "$(printf 'feat: real subject\n\n# Co-Authored-By: Claude <noreply@anthropic.com>')"
+expect_message 0 "scissors diff attribution ignored" "$(printf 'feat: real subject\n\n# ------------------------ >8 ------------------------\ndiff --git a/x b/x\n+Co-Authored-By: Claude <noreply@anthropic.com>\n+Generated with Claude')"
 
 expect_message 1 "claude trailer" "$(printf 'feat: a thing\n\nCo-Authored-By: Claude <noreply@anthropic.com>')"
 expect_message 1 "copilot trailer" "$(printf 'feat: a thing\n\nCo-authored-by: Copilot <x@y.z>')"

@@ -23,18 +23,20 @@ permissions:
 jobs:
   secrets-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' && inputs.sha || '' }}
           fetch-depth: 0
       - name: TruffleHog secret scan
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@v3.101.0
         with:
           extra_args: --only-verified
 
   commits:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,6 +59,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -71,6 +74,7 @@ jobs:
             ~/.npm
             ~/go/pkg/mod
             ~/.cache/go-build
+            ~/Library/Caches/go-build
           key: go-npm-${{ runner.os }}-${{ hashFiles('go.sum', 'package-lock.json') }}
           restore-keys: |
             go-npm-${{ runner.os }}-
@@ -91,6 +95,7 @@ jobs:
           sh scripts/test-changelog-section.sh
           sh scripts/test-publish-refusals.sh
           sh scripts/test-check-fast.sh
+          python3 -m unittest scripts/test_build_wheel.py
           just _self-check
 
   check-js:
@@ -99,6 +104,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -127,6 +133,7 @@ jobs:
 
   compat-previous:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -152,6 +159,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -166,6 +174,7 @@ jobs:
             ~/.npm
             ~/go/pkg/mod
             ~/.cache/go-build
+            ~/Library/Caches/go-build
           key: go-npm-${{ runner.os }}-${{ hashFiles('go.sum', 'package-lock.json') }}
           restore-keys: |
             go-npm-${{ runner.os }}-

@@ -193,15 +193,19 @@ select_path() {
     package.json | package-lock.json | Justfile | mise.toml | .prettierrc.json | .vantage.toml)
         emit full ;;
 
-    go.mod | go.sum | cmd/* | internal/* | web/*) go_path ;;
+    go.mod | go.sum | cmd/* | internal/* | web/* | tools/*) go_path ;;
 
     # The frontend's planning suites read the documents themselves.
     docs/*.md) emit vitest:repo ;;
 
     CHANGELOG.md | scripts/changelog-section.sh | scripts/test-changelog-section.sh)
         emit script:test-changelog-section ;;
-    scripts/check-commit-messages.sh | scripts/test-commit-messages.sh | scripts/hooks/commit-msg | scripts/hooks/pre-push)
+    scripts/check-commit-messages.sh | scripts/test-commit-messages.sh | scripts/hooks/commit-msg | scripts/hooks/pre-push | .github/workflows/release-request.yml)
         emit script:test-commit-messages ;;
+    scripts/test-publish-refusals.sh | .github/workflows/release.yml)
+        emit script:test-publish-refusals ;;
+    scripts/build-wheel.py | scripts/test_build_wheel.py)
+        emit script:test_build_wheel.py ;;
     scripts/check-fast.sh | scripts/test-check-fast.sh)
         emit script:test-check-fast ;;
 
@@ -246,7 +250,7 @@ select_path() {
     docs/* | userguide/* | *.md) ;;
     .github/* | .air.toml | .tillr.toml | .gitignore | LICENSE | NOTICE | Procfile) ;;
     docs-worker.js | docs-wrangler.toml | yolo-jail.jsonc) ;;
-    scripts/build-site.sh | scripts/build-wheel.py | scripts/e2e-fixture.sh | scripts/update-brew-tap.sh) ;;
+    scripts/build-site.sh | scripts/e2e-fixture.sh | scripts/update-brew-tap.sh) ;;
 
     *) emit full ;;
     esac
@@ -481,9 +485,9 @@ go_test() {
 
 # The gate's Go steps, over every package: see the header for why.
 job_go() {
-    go vet ./cmd/... ./internal/... ./web/... &&
-        staticcheck ./cmd/... ./internal/... ./web/... &&
-        go_test ./cmd/... ./internal/... ./web/...
+    go vet ./cmd/... ./internal/... ./web/... ./tools/... &&
+        staticcheck ./cmd/... ./internal/... ./web/... ./tools/... &&
+        go_test ./cmd/... ./internal/... ./web/... ./tools/...
 }
 
 job_prettier() {
@@ -530,7 +534,10 @@ job_vitest_frontend() {
 }
 
 job_script() {
-    sh "scripts/$1.sh"
+    case $1 in
+    *.py) python3 -m unittest "scripts/$1" ;;
+    *) sh "scripts/$1.sh" ;;
+    esac
 }
 
 # launch <name> <command...>: run it in the background, its output kept aside.

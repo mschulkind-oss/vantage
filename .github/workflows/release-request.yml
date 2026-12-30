@@ -55,11 +55,11 @@ jobs:
             echo "::error::release-request.yml must be dispatched from main."
             exit 1
           fi
-          if ! printf '%s\n' "$RELEASE_VERSION" | awk '/^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ { ok=1 } END { exit !ok }'; then
+          if ! printf '%s\n' "$RELEASE_VERSION" | awk 'NR == 1 && /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ { ok=1 } END { exit !(ok && NR == 1) }'; then
             echo "::error::invalid release version '$RELEASE_VERSION' (want X.Y.Z or X.Y.Z-pre)."
             exit 1
           fi
-          if ! printf '%s\n' "$RELEASE_SHA" | awk '/^[0-9a-f]{40}$/ { ok=1 } END { exit !ok }'; then
+          if ! printf '%s\n' "$RELEASE_SHA" | awk 'NR == 1 && /^[0-9a-f]{40}$/ { ok=1 } END { exit !(ok && NR == 1) }'; then
             echo "::error::release requires a full 40-hex commit SHA (got '$RELEASE_SHA')."
             exit 1
           fi

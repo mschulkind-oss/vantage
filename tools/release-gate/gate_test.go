@@ -998,6 +998,90 @@ func TestCLIDispatchOnMissingFlagIsParsed(t *testing.T) {
 	}
 }
 
+func TestWorkflowDispatchPaginationIsBounded(t *testing.T) {
+	var dispatchPages int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/owner/project/actions/workflows/ci.yml":
+			_ = json.NewEncoder(w).Encode(workflow{ID: 1, Path: workflowPath})
+		case "/repos/owner/project/actions/workflows/1/runs":
+			if r.URL.Query().Get("event") == event {
+				_ = json.NewEncoder(w).Encode(runList{TotalCount: 0})
+				return
+			}
+			dispatchPages++
+			w.Header().Set("Link", fmt.Sprintf(`<http://%s%s?event=workflow_dispatch&branch=main&per_page=%d&page=%d>; rel="next"`, r.Host, r.URL.Path, pageSize, dispatchPages+1))
+			_ = json.NewEncoder(w).Encode(runList{
+				TotalCount:   1000,
+				WorkflowRuns: []run{testDispatchRun(int64(300+dispatchPages), 1, "completed", "success")},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	g := &gate{
+		repo:       "owner/project",
+		sha:        testSHA,
+		token:      "tok",
+		client:     srv.Client(),
+		baseURL:    srv.URL,
+		now:        time.Now,
+		sleep:      func(context.Context, time.Duration) error { return nil },
+		timeout:    time.Minute,
+		deadline:   time.Now().Add(time.Minute),
+		pollEvery:  time.Second,
+		requestMax: time.Second,
+	}
+	runs, err := g.listRuns(context.Background(), 1)
+	if err != nil {
+		t.Fatalf("listRuns: %v", err)
+	}
+	if dispatchPages != dispatchMaxPages || len(runs) != dispatchMaxPages {
+		t.Fatalf("dispatchPages=%d len(runs)=%d, want %d", dispatchPages, len(runs), dispatchMaxPages)
+	}
+}
+
+func TestTotalCountDriftRetriesAndSucceeds(t *testing.T) {
+	var attempts int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/owner/project/actions/workflows/1/runs":
+			attempts++
+			if attempts == 1 {
+				_ = json.NewEncoder(w).Encode(runList{TotalCount: 2, WorkflowRuns: []run{testRun(90, 1, "completed", "success")}})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(runList{TotalCount: 1, WorkflowRuns: []run{testRun(90, 1, "completed", "success")}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	g := &gate{
+		repo:       "owner/project",
+		sha:        testSHA,
+		token:      "tok",
+		client:     srv.Client(),
+		baseURL:    srv.URL,
+		now:        time.Now,
+		sleep:      func(context.Context, time.Duration) error { return nil },
+		timeout:    time.Minute,
+		deadline:   time.Now().Add(time.Minute),
+		pollEvery:  time.Second,
+		requestMax: time.Second,
+	}
+	runs, err := g.listRunsForQuery(context.Background(), 1, url.Values{"event": {event}}, maxPages, false)
+	if err != nil {
+		t.Fatalf("listRunsForQuery: %v", err)
+	}
+	if attempts != 2 || len(runs) != 1 {
+		t.Fatalf("attempts=%d len(runs)=%d, want 2 and 1", attempts, len(runs))
+	}
+}
+
 func successfulJobs() []job {
 	return []job{
 		{Name: "secrets-scan", Conclusion: "success"},

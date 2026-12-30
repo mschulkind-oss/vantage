@@ -4,4 +4,4 @@
 # itself (yolo's github broker, for one) refuses a call that names none.
 # The configured URL, not `git remote get-url`, which applies url.*.insteadOf rewrites.
 url=${1:-$(git config --get remote.origin.url 2>/dev/null)}
-printf '%s\n' "${url#yolo::}" | sed -n -E 's#^(https://|ssh://git@|git@)github\.com[:/]([^/]+)/([^/]+)$#\2/\3#p' | sed -E 's#\.git$##; s#/$##'
+printf '%s\n' "${url#yolo::}" | sed -E 's#/+$##' | sed -n -E 's#^(https://|ssh://git@|git@)github\.com[:/]([^/]+)/([^/]+)$#\2/\3#p' | sed -E 's#\.git$##'

@@ -19,12 +19,13 @@ on:
 permissions: {}
 
 concurrency:
-  group: release-publication-global
+  group: publish-global
   cancel-in-progress: false
 
 jobs:
   pypi:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: pypi
     permissions:
       id-token: write # trusted publishing
@@ -111,6 +112,7 @@ jobs:
 
   npm:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # npm provenance (OIDC)
