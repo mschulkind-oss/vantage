@@ -51,5 +51,8 @@ func (h *Handlers) ReviewDelete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "No review found")
 		return
 	}
+	if h.deps.ReviewChanged != nil {
+		h.deps.ReviewChanged(svc.Repo, path)
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

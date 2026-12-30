@@ -162,17 +162,22 @@ func Build(cfg Config) error {
 // without an index.html is refused, because the site would build and then
 // serve nothing at all.
 func frontendBundle(dir string) (fs.FS, error) {
+	var bundle fs.FS
+	label := "embedded frontend"
 	if dir == "" {
-		return web.Dist(), nil
+		bundle = web.Dist()
+	} else {
+		abs, err := filepath.Abs(dir)
+		if err != nil {
+			return nil, fmt.Errorf("static: resolve frontend dist: %w", err)
+		}
+		bundle = os.DirFS(abs)
+		label = "frontend dist " + abs
 	}
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return nil, fmt.Errorf("static: resolve frontend dist: %w", err)
+	if _, err := fs.Stat(bundle, "index.html"); err != nil {
+		return nil, fmt.Errorf("static: %s has no index.html: %w", label, err)
 	}
-	if _, err := os.Stat(filepath.Join(abs, "index.html")); err != nil {
-		return nil, fmt.Errorf("static: frontend dist %s has no index.html: %w", abs, err)
-	}
-	return os.DirFS(abs), nil
+	return bundle, nil
 }
 
 // copyFrontend writes every file in the dist bundle (see frontendBundle) into
@@ -263,12 +268,9 @@ func generateAPIData(
 	for _, file := range allFiles {
 		file := file
 		g.Go(func() error {
-			generateFileData(out, file, fsSvc, gitSvc, logger)
-			return nil
+			return generateFileData(out, file, fsSvc, gitSvc, logger)
 		})
 	}
-	// Per-file work never returns an error (failures are logged and skipped),
-	// so Wait reports only an unexpected panic-free nil.
 	return g.Wait()
 }
 
@@ -313,29 +315,28 @@ func generateTreeData(out string, fsSvc *fsservice.FileSystemService, logger *sl
 
 // generateFileData writes the content, history, status, and per-commit diff
 // files for one Markdown file. Empty status and diffs serialize as literal
-// null. All failures are logged and skipped so one bad file never aborts the
-// build; a write error is logged rather than propagated to keep the bounded
-// errgroup from canceling its siblings.
+// null. Content/git read failures are logged and skipped so one bad file never
+// aborts the build, while writeJSON errors are returned so I/O failures surface.
 func generateFileData(
 	out, file string,
 	fsSvc *fsservice.FileSystemService,
 	gitSvc *git.GitService,
 	logger *slog.Logger,
-) {
+) error {
 	// Content.
 	content, err := api.BuildContent(fsSvc, file)
 	if err != nil {
 		logger.Warn("static: could not read content", "file", file, "err", err)
-		return
+		return nil
 	}
 	if err := writeJSON(out, ContentPath(file), content); err != nil {
-		logger.Warn("static: write content", "file", file, "err", err)
+		return err
 	}
 
 	// Git history.
 	history := api.BuildHistory(gitSvc, file)
 	if err := writeJSON(out, HistoryPath(file), history); err != nil {
-		logger.Warn("static: write history", "file", file, "err", err)
+		return err
 	}
 
 	// Git status: BuildStatus returns a FileStatus whose fields are nil when the
@@ -344,11 +345,11 @@ func generateFileData(
 	status := api.BuildStatus(gitSvc, file)
 	if status.LastCommit == nil && status.GitStatus == nil {
 		if err := writeJSON(out, StatusPath(file), nil); err != nil {
-			logger.Warn("static: write status", "file", file, "err", err)
+			return err
 		}
 	} else {
 		if err := writeJSON(out, StatusPath(file), status); err != nil {
-			logger.Warn("static: write status", "file", file, "err", err)
+			return err
 		}
 	}
 
@@ -363,14 +364,15 @@ func generateFileData(
 		path := DiffPath(file, commit.Hexsha)
 		if diff == nil {
 			if err := writeJSON(out, path, nil); err != nil {
-				logger.Warn("static: write diff", "file", file, "commit", commit.Hexsha, "err", err)
+				return err
 			}
 			continue
 		}
 		if err := writeJSON(out, path, diff); err != nil {
-			logger.Warn("static: write diff", "file", file, "commit", commit.Hexsha, "err", err)
+			return err
 		}
 	}
+	return nil
 }
 
 // assetRefRe matches root-relative href/src attribute values produced by a

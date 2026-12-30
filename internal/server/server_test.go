@@ -2544,3 +2544,53 @@ func TestLooseProjectClonesRefreshedBeforeReposChanged(t *testing.T) {
 	require.Equal(t, []string{"beta"}, msg.Removed)
 	require.Equal(t, map[string]string{"alpha": "alpha"}, looseClones())
 }
+
+func TestWarmActivityHonorsCancelledContext(t *testing.T) {
+	srv, _ := daemonServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	srv.warmActivity(ctx)
+	_, ok := srv.cachedActivity("alpha")
+	require.False(t, ok, "cancelled warmActivity should not populate activity cache")
+}
+
+func TestAPIMethodNotAllowedReturns405(t *testing.T) {
+	srv, _ := daemonServer(t)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/health", nil)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	require.Equal(t, http.StatusMethodNotAllowed, rec.Code)
+
+	// Even with Accept: text/html, /api/* MethodNotAllowed must return 405, not SPA 200.
+	reqHTML := httptest.NewRequest(http.MethodPost, "/api/health", nil)
+	reqHTML.Header.Set("Accept", "text/html")
+	recHTML := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(recHTML, reqHTML)
+	require.Equal(t, http.StatusMethodNotAllowed, recHTML.Code)
+}
+
+func TestServerShutdownClosesWSConnections(t *testing.T) {
+	srv, _ := daemonServer(t)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	wsURL := "ws" + strings.TrimPrefix(ts.URL, "http") + "/api/ws"
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, wsURL, nil)
+	require.NoError(t, err)
+	defer func() { _ = conn.CloseNow() }()
+
+	// Drain hello frame.
+	_, _, err = conn.Read(ctx)
+	require.NoError(t, err)
+
+	require.NoError(t, srv.Shutdown(context.Background()))
+
+	readCtx, readCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer readCancel()
+	_, _, err = conn.Read(readCtx)
+	require.Error(t, err, "WS connection should be closed on Server.Shutdown")
+}

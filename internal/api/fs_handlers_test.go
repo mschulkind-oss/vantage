@@ -309,3 +309,13 @@ func TestContentImageMissingFileStill404(t *testing.T) {
 	w := e.do(e.h.Content, http.MethodGet, "/content?path=nope/missing.png", "", true)
 	require.Equal(t, http.StatusNotFound, w.Code)
 }
+
+func TestServeRawSVGIncludesCSPSandboxHeader(t *testing.T) {
+	e := newTestEnv(t, false)
+	require.NoError(t, os.WriteFile(filepath.Join(e.dir, "diagram.svg"), []byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`), 0o644))
+
+	w := e.do(e.h.Content, http.MethodGet, "/content?path=diagram.svg", "", true)
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, "image/svg+xml", w.Header().Get("Content-Type"))
+	require.Equal(t, "sandbox", w.Header().Get("Content-Security-Policy"))
+}

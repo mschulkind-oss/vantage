@@ -90,11 +90,20 @@ func (h *Handlers) documentEvidence(svc RepoServices, path string) review.Eviden
 	return h.docs.Source(svc, path)().Evidence
 }
 
-// decodeBody decodes the request body into v, reporting false (and writing the
-// 400) on malformed JSON.
+// maxCommandBodyBytes bounds JSON command request bodies so oversized payloads
+// fail with 413 rather than exhausting memory.
+const maxCommandBodyBytes = 1 << 20
+
+// decodeBody decodes the request body into v, reporting false (and writing a
+// 413 or 400) on an oversized or malformed JSON body.
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	defer func() { _ = r.Body.Close() }()
-	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+	body := http.MaxBytesReader(w, r.Body, maxCommandBodyBytes)
+	if err := json.NewDecoder(body).Decode(v); err != nil {
+		if isTooLarge(err) {
+			writeError(w, http.StatusRequestEntityTooLarge, "Request body too large")
+			return false
+		}
 		writeError(w, http.StatusBadRequest, "Invalid request body")
 		return false
 	}

@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	fsservice "github.com/mschulkind-oss/vantage/internal/fs"
+	"github.com/mschulkind-oss/vantage/internal/git"
 	"github.com/mschulkind-oss/vantage/internal/gitenv"
 	"github.com/mschulkind-oss/vantage/web"
 )
@@ -142,9 +144,11 @@ func TestBuildEmitsExpectedFileSet(t *testing.T) {
 func TestBuildEmptyStatusAndDiffAreNull(t *testing.T) {
 	src := t.TempDir()
 	out := t.TempDir()
+	dist := t.TempDir()
 	writeFile(t, src, "README.md", "# Readme\n")
+	writeFile(t, dist, "index.html", `<!doctype html><html><head></head><body>ok</body></html>`)
 
-	require.NoError(t, Build(Config{Source: src, Output: out}))
+	require.NoError(t, Build(Config{Source: src, Output: out, FrontendDist: dist, Logger: testLogger()}))
 
 	raw, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(StatusPath("README.md"))))
 	require.NoError(t, err)
@@ -166,10 +170,12 @@ func TestBuildWithGitProducesDiffs(t *testing.T) {
 	}
 	src := t.TempDir()
 	out := t.TempDir()
+	dist := t.TempDir()
 	writeFile(t, src, "README.md", "# Readme\nline two\n")
+	writeFile(t, dist, "index.html", `<!doctype html><html><head></head><body>ok</body></html>`)
 	head := initRepo(t, src)
 
-	require.NoError(t, Build(Config{Source: src, Output: out}))
+	require.NoError(t, Build(Config{Source: src, Output: out, FrontendDist: dist, Logger: testLogger()}))
 
 	// History is non-empty and includes HEAD.
 	var hist []map[string]any
@@ -305,6 +311,20 @@ func TestGenerateTreeDataTerminatesOnSymlinkCycle(t *testing.T) {
 	require.FileExists(t, filepath.Join(out, filepath.FromSlash(TreePath("."))))
 	require.FileExists(t, filepath.Join(out, filepath.FromSlash(TreePath("docs"))))
 	require.NoFileExists(t, filepath.Join(out, filepath.FromSlash(TreePath("docs/loop"))))
+}
+
+func TestGenerateFileDataSurfacesWriteJSONError(t *testing.T) {
+	src := t.TempDir()
+	writeFile(t, src, "a.md", "# A\n")
+	fsSvc := fsservice.New(fsservice.Config{RootPath: src})
+	gitSvc := git.NewService(src, git.Options{})
+
+	// Make output a regular file so writeJSON cannot create directories inside it.
+	outFile := filepath.Join(t.TempDir(), "not-a-dir")
+	require.NoError(t, os.WriteFile(outFile, []byte("x"), 0o644))
+
+	err := generateFileData(outFile, "a.md", fsSvc, gitSvc, testLogger())
+	require.Error(t, err)
 }
 
 // readJSON decodes the JSON file at path into v.

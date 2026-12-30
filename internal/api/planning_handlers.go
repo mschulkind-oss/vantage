@@ -15,7 +15,6 @@ import (
 	"github.com/mschulkind-oss/vantage/internal/model"
 	"github.com/mschulkind-oss/vantage/internal/planning"
 	"github.com/mschulkind-oss/vantage/internal/repoconfig"
-	"github.com/mschulkind-oss/vantage/internal/review"
 )
 
 // planningBatchGone is the old batch's answer. The only client still asking
@@ -328,16 +327,10 @@ func (h *Handlers) PlanningReviews(w http.ResponseWriter, r *http.Request) {
 
 	reviews := make([]planningReview, 0, len(paths))
 	seen := make(map[string]bool, len(paths))
-	before := make(map[string]review.Evidence, len(paths))
 	for _, path := range paths {
-		if path == "" || seen[path] {
-			continue
+		if r.Context().Err() != nil {
+			return
 		}
-		seen[path] = true
-		before[path] = h.documentEvidence(svc, path)
-	}
-	seen = make(map[string]bool, len(paths))
-	for _, path := range paths {
 		if path == "" || seen[path] {
 			continue
 		}
@@ -347,25 +340,31 @@ func (h *Handlers) PlanningReviews(w http.ResponseWriter, r *http.Request) {
 			slog.Warn("api: review get failed; leaving it out of the reviews answer", "path", path, "error", err)
 			continue
 		}
-		if data != nil {
-			// Observing records which comment ids a readable scan no longer names,
-			// so the mark does not wait for someone to post a question comment.
-			after, _, oerr := h.deps.Reviews.ObserveWithRevision(path, svc.Repo, h.docs.Source(svc, path))
-			if oerr != nil {
-				slog.Warn("api: review observe failed; leaving it out of the reviews answer", "path", path, "error", oerr)
-				continue
-			}
+		if data == nil {
+			continue
+		}
+		before := h.documentEvidence(svc, path)
+		// Observing records which comment ids a readable scan no longer names,
+		// so the mark does not wait for someone to post a question comment.
+		after, rev, oerr := h.deps.Reviews.ObserveWithRevision(path, svc.Repo, h.docs.Source(svc, path))
+		if oerr != nil {
+			slog.Warn("api: review observe failed; leaving it out of the reviews answer", "path", path, "error", oerr)
+			continue
+		}
+		// Only re-read when ObserveWithRevision bumped the mutation revision (e.g.
+		// recording an absent question mark); otherwise the initial Get is current.
+		if rev != data.MutationRevision {
 			if refreshed, gerr := h.deps.Reviews.Get(path, svc.Repo); gerr == nil && refreshed != nil {
 				data = refreshed
 			}
-			reviews = append(reviews, planningReview{Path: path, Review: data, Evidence: planningReviewEvidence{
-				BootID:             after.BootID,
-				DocumentGeneration: after.DocumentGeneration,
-				ContentHash:        after.ContentHash,
-				MutationRevision:   data.MutationRevision,
-				SampleChanged:      after.ContentHash != before[path].ContentHash,
-			}})
 		}
+		reviews = append(reviews, planningReview{Path: path, Review: data, Evidence: planningReviewEvidence{
+			BootID:             after.BootID,
+			DocumentGeneration: after.DocumentGeneration,
+			ContentHash:        after.ContentHash,
+			MutationRevision:   rev,
+			SampleChanged:      after.ContentHash != before.ContentHash,
+		}})
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Reviews []planningReview `json:"reviews"`

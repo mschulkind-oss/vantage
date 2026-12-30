@@ -908,3 +908,40 @@ func TestPlanningSourcesCarriesBootIDAndDocumentGeneration(t *testing.T) {
 	require.Equal(t, first.BootID, second.BootID)
 	require.Greater(t, second.DocumentGeneration, first.DocumentGeneration)
 }
+
+func TestPlanningReviewsSkipsHashingFilesWithoutReviews(t *testing.T) {
+	e := newPlanningEnv(t, map[string]string{"no-review.md": "# No review\n", "has-review.md": "# Has review\n"})
+	e.saveReview(t, "has-review.md", "h1")
+
+	w := e.reviews(`{"paths":["no-review.md","has-review.md"]}`)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	// Observing no-review.md with a different hash afterwards must be generation 1,
+	// proving PlanningReviews did not hash it.
+	ev := e.h.deps.Reviews.ObserveDocument(e.repo, "no-review.md", review.ContentHash("# Different\n"))
+	require.Equal(t, int64(1), ev.DocumentGeneration)
+}
+
+func TestPlanningReviewsHonorsCancelledContext(t *testing.T) {
+	e := newPlanningEnv(t, map[string]string{"a.md": "# A\n"})
+	e.saveReview(t, "a.md", "a1")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	r := httptest.NewRequest(http.MethodPost, "/planning/reviews", strings.NewReader(`{"paths":["a.md"]}`)).WithContext(ctx)
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	e.h.PlanningReviews(w, r)
+
+	// With a cancelled context, no paths are processed; response is either empty or aborted.
+	var got struct {
+		Reviews []struct {
+			Path string `json:"path"`
+		} `json:"reviews"`
+	}
+	if w.Body.Len() > 0 {
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+		require.Empty(t, got.Reviews)
+	}
+}

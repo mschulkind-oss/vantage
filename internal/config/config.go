@@ -19,6 +19,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"path/filepath"
@@ -251,11 +252,17 @@ func (c *Config) ApplyEnv() error {
 	}
 	if in.Host != nil {
 		c.Host = normalizeHosts(*in.Host)
+		if len(c.Host) == 0 {
+			return fmt.Errorf("config: HOST must not be empty")
+		}
 	}
 	if in.AllowedOrigins != nil {
 		c.AllowedOrigins = normalizeHosts(*in.AllowedOrigins)
 	}
 	if in.Port != nil {
+		if *in.Port < 1 || *in.Port > 65535 {
+			return fmt.Errorf("config: PORT must be between 1 and 65535, got %d", *in.Port)
+		}
 		c.Port = *in.Port
 		c.PortExplicit = true
 	}
@@ -403,9 +410,15 @@ func (c *Config) applyAddress(df *daemonFile) error {
 		return nil
 	}
 	if df.Host.set {
+		if len(df.Host.hosts) == 0 {
+			return fmt.Errorf("config: host must not be empty")
+		}
 		c.Host = df.Host.hosts
 	}
 	if df.Port != nil {
+		if *df.Port < 1 || *df.Port > 65535 {
+			return fmt.Errorf("config: port must be between 1 and 65535, got %d", *df.Port)
+		}
 		c.Port = *df.Port
 		c.PortExplicit = true
 	}
@@ -428,6 +441,9 @@ func (a ListenAddr) String() string {
 // ":8000" for every interface. A port must be named and between 1 and 65535,
 // and no address may appear twice.
 func ParseListen(entries []string) ([]ListenAddr, error) {
+	if len(entries) == 0 {
+		return nil, errors.New("at least one host:port address is required")
+	}
 	out := make([]ListenAddr, 0, len(entries))
 	seen := make(map[ListenAddr]struct{}, len(entries))
 	for _, e := range entries {
@@ -506,6 +522,9 @@ func LoadDaemonFile(path string) (*Config, error) {
 		c.WalkMaxDepth = df.WalkMaxDepth
 	}
 	if df.WalkTimeout != nil {
+		if math.IsNaN(*df.WalkTimeout) || math.IsInf(*df.WalkTimeout, 0) || *df.WalkTimeout <= 0 {
+			return nil, fmt.Errorf("config: walk_timeout must be a positive number, got %v", *df.WalkTimeout)
+		}
 		c.WalkTimeout = secondsToDuration(*df.WalkTimeout)
 	}
 	if df.UseIgnore != nil {
@@ -1092,8 +1111,8 @@ func dropEmpty(ss []string) []string {
 // a Duration.
 func parseSeconds(raw string) (time.Duration, error) {
 	secs, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
-	if err != nil {
-		return 0, fmt.Errorf("expected a number of seconds, got %q", raw)
+	if err != nil || math.IsNaN(secs) || math.IsInf(secs, 0) || secs <= 0 {
+		return 0, fmt.Errorf("expected a positive number of seconds, got %q", raw)
 	}
 	return secondsToDuration(secs), nil
 }

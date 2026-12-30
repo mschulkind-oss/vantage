@@ -89,6 +89,21 @@ func (m *Manager) Count() int {
 	return int(m.count.Load())
 }
 
+// CloseAll closes every active WebSocket connection and clears the active set.
+func (m *Manager) CloseAll() {
+	m.mu.Lock()
+	conns := make([]*conn, 0, len(m.conns))
+	for c := range m.conns {
+		conns = append(conns, c)
+	}
+	clear(m.conns)
+	m.mu.Unlock()
+	m.count.Store(0)
+	for _, c := range conns {
+		c.stop()
+	}
+}
+
 // connect registers ws and starts its writer goroutine. It returns the wrapper
 // and the connection total after the add, so the caller can detect the 0->1
 // transition for cache warming.

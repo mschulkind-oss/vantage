@@ -617,8 +617,15 @@ func (s *Server) buildRouter(handlers *api.Handlers) chi.Router {
 	})
 
 	// Everything else is the SPA: static assets, else index.html.
-	r.NotFound(s.spaHandler())
-	r.MethodNotAllowed(s.spaHandler())
+	spa := s.spaHandler()
+	r.NotFound(spa)
+	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			writeJSONError(w, http.StatusMethodNotAllowed, "Method not allowed")
+			return
+		}
+		spa(w, r)
+	})
 
 	return r
 }
@@ -859,10 +866,14 @@ func (s *Server) watcherFailed(repo string, err error) {
 	s.reportDegraded(model.Degradation{Repo: repo, Kind: model.DegradationWatcherFailed, Path: ".", Message: msg})
 }
 
-// Shutdown closes the live watchers. It is idempotent and safe to call after Run
-// has returned. The HTTP server is owned and shut down by cmd; Shutdown only
-// releases the realtime resources this package created.
+// Shutdown closes the live watchers and active WebSocket connections. It is
+// idempotent and safe to call after Run has returned. The HTTP server is owned
+// and shut down by cmd; Shutdown only releases the realtime resources this
+// package created.
 func (s *Server) Shutdown(_ context.Context) error {
+	if s.manager != nil {
+		s.manager.CloseAll()
+	}
 	s.watchersMu.Lock()
 	defer s.watchersMu.Unlock()
 	for _, w := range s.watchers {
@@ -1448,8 +1459,8 @@ func (s *Server) refreshLooseClones() {
 // entry, or hit the reconciliation backstop) and merges them atomically. A
 // repo whose probe fails keeps a name-only RepoInfo (last_activity null). It is
 // a no-op in single-repo mode.
-func (s *Server) warmActivity(_ context.Context) {
-	if !s.cfg.MultiRepo {
+func (s *Server) warmActivity(ctx context.Context) {
+	if !s.cfg.MultiRepo || ctx.Err() != nil {
 		return
 	}
 	t0 := time.Now()
@@ -1467,6 +1478,9 @@ func (s *Server) warmActivity(_ context.Context) {
 	g := new(errgroup.Group)
 	g.SetLimit(activityWarmConcurrency)
 	for i, rs := range repos {
+		if ctx.Err() != nil {
+			break
+		}
 		name := rs.name
 		changes, hasWatcher := s.watcherChanges(name)
 		_, cached := s.cachedActivity(name)
@@ -1474,8 +1488,10 @@ func (s *Server) warmActivity(_ context.Context) {
 			continue
 		}
 		probed++
-		probedMask[i] = true
 		g.Go(func() error {
+			if ctx.Err() != nil {
+				return nil
+			}
 			probeChanges, probeHasWatcher := s.watcherChanges(name)
 			info := s.runRepoProbe(rs, repos)
 			updates[i] = activityProbeResult{
@@ -1484,10 +1500,14 @@ func (s *Server) warmActivity(_ context.Context) {
 				changes:    probeChanges,
 				hasWatcher: probeHasWatcher,
 			}
+			probedMask[i] = true
 			return nil
 		})
 	}
 	_ = g.Wait()
+	if ctx.Err() != nil {
+		return
+	}
 
 	var toMerge []activityProbeResult
 	for i, ok := range probedMask {

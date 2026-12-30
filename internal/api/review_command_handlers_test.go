@@ -443,6 +443,25 @@ func TestReviewChangedNilIsSafe(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 }
 
+func TestReviewDeleteBroadcastsReviewChanged(t *testing.T) {
+	e := newCmdEnv(t)
+	w := e.do(e.h.ReviewCommentCreate, http.MethodPost, "/review/comments?path=a.md",
+		`{"id":"c1","comment":"x","created_at":1}`, true)
+	require.Equal(t, http.StatusOK, w.Code)
+	e.changed = nil
+
+	w = e.do(e.h.ReviewDelete, http.MethodDelete, "/review?path=a.md", "", true)
+	require.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, []string{e.repo + "|a.md"}, e.changed)
+}
+
+func TestDecodeBodyRejectsOversizedPayload(t *testing.T) {
+	e := newCmdEnv(t)
+	huge := `{"id":"c1","comment":"` + strings.Repeat("a", (1<<20)+64) + `","created_at":1}`
+	w := e.do(e.h.ReviewCommentCreate, http.MethodPost, "/review/comments?path=a.md", huge, true)
+	require.Equal(t, http.StatusRequestEntityTooLarge, w.Code)
+}
+
 func TestRoutesTableIncludesReviewCommands(t *testing.T) {
 	e := newTestEnv(t, false)
 	type key struct{ method, pattern string }

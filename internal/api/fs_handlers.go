@@ -144,6 +144,9 @@ func (h *Handlers) serveRawImage(w http.ResponseWriter, svc *fs.FileSystemServic
 		return
 	}
 	w.Header().Set("Content-Type", mime)
+	if mime == "image/svg+xml" {
+		w.Header().Set("Content-Security-Policy", "sandbox")
+	}
 	w.WriteHeader(http.StatusOK)
 	if _, werr := w.Write(data); werr != nil {
 		slog.Debug("api: failed to write image body", "path", path, "error", werr)

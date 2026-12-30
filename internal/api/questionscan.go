@@ -145,6 +145,7 @@ func parseIndexDocuments(out []byte, errOut string, err error) (map[string]Scann
 	}
 	var parsed struct {
 		Index struct {
+			Refused   bool `json:"refused"`
 			Documents []struct {
 				Path         string   `json:"path"`
 				DirectiveIDs []string `json:"directiveIds"`
@@ -165,6 +166,9 @@ func parseIndexDocuments(out []byte, errOut string, err error) (map[string]Scann
 	}
 	if err := json.Unmarshal(out, &parsed); err != nil {
 		return nil, err
+	}
+	if parsed.Index.Refused {
+		return nil, ErrScanRefused
 	}
 	result := map[string]ScannedDocument{}
 	for _, d := range parsed.Index.Documents {
@@ -211,16 +215,21 @@ type unitKey struct{ repo, path, hash string }
 // command asks for it, its unique question units from the scanner. Units are
 // cached per (repository, path, content hash) — not per card or comment — so a
 // document is scanned once per distinct content however many comments are bound.
+type inFlightScan struct {
+	done chan struct{}
+	scan *review.Scan
+}
+
 type DocumentObserver struct {
 	reviews *review.Store
 	scanner QuestionScanner
 	now     func() time.Time // the clock of the failed-scan memory; tests replace it
 
-	scanMu  sync.Mutex // serializes scans, so a burst of binds scans once
-	mu      sync.Mutex
-	cache   map[unitKey]*review.Scan
-	ordered []unitKey
-	failed  map[unitKey]failedScan
+	mu       sync.Mutex
+	cache    map[unitKey]*review.Scan
+	ordered  []unitKey
+	failed   map[unitKey]failedScan
+	inFlight map[unitKey]*inFlightScan
 }
 
 // failedScanMemory is how long a failed scan of one (repository, path, content
@@ -240,7 +249,7 @@ var ErrScanRefused = errors.New("the checker refused the scan: over its document
 // NewDocumentObserver returns an observer; a nil scanner proves nothing.
 func NewDocumentObserver(reviews *review.Store, scanner QuestionScanner) *DocumentObserver {
 	return &DocumentObserver{reviews: reviews, scanner: scanner, now: time.Now,
-		cache: map[unitKey]*review.Scan{}, failed: map[unitKey]failedScan{}}
+		cache: map[unitKey]*review.Scan{}, failed: map[unitKey]failedScan{}, inFlight: map[unitKey]*inFlightScan{}}
 }
 
 // readDocument returns the document's text and content hash, both "" when it
@@ -270,21 +279,40 @@ func (d *DocumentObserver) Source(svc RepoServices, path string) review.DocSourc
 
 // units returns what the scanner proves about content (whose hash is hash), or
 // nil when the scan fails or the document changed while it ran. Concurrent
-// callers for the same (repository, path, hash) share one scan: the cache is
-// read again after taking scanMu.
+// callers for the same (repository, path, hash) share one scan via inFlight,
+// without serializing unrelated keys under a global lock.
 func (d *DocumentObserver) units(svc RepoServices, path, content, hash string) *review.Scan {
 	key := unitKey{svc.Repo, path, hash}
-	if u, ok := d.cached(key); ok {
+	d.mu.Lock()
+	if u, ok := d.cache[key]; ok {
+		d.mu.Unlock()
 		return u
 	}
-	d.scanMu.Lock()
-	defer d.scanMu.Unlock()
-	if u, ok := d.cached(key); ok {
-		return u
+	if f, ok := d.failed[key]; ok {
+		if d.now().Before(f.until) {
+			d.mu.Unlock()
+			return nil
+		}
+		delete(d.failed, key)
 	}
-	if d.failure(key) != "" {
-		return nil
+	if inf, ok := d.inFlight[key]; ok {
+		d.mu.Unlock()
+		<-inf.done
+		return inf.scan
 	}
+	inf := &inFlightScan{done: make(chan struct{})}
+	d.inFlight[key] = inf
+	d.mu.Unlock()
+
+	var result *review.Scan
+	defer func() {
+		inf.scan = result
+		d.mu.Lock()
+		delete(d.inFlight, key)
+		d.mu.Unlock()
+		close(inf.done)
+	}()
+
 	var doc ScannedDocument
 	var err error
 	if ds, ok := d.scanner.(DocumentIndexScanner); ok {
@@ -353,6 +381,7 @@ func (d *DocumentObserver) units(svc RepoServices, path, content, hash string) *
 		d.ordered = d.ordered[1:]
 	}
 	d.mu.Unlock()
+	result = units
 	return units
 }
 

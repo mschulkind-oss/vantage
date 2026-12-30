@@ -1187,3 +1187,49 @@ func TestDaemonAddressReadsListen(t *testing.T) {
 	require.Equal(t, "localhost", host)
 	require.Equal(t, 8001, port)
 }
+
+func TestParseListenRejectsEmpty(t *testing.T) {
+	_, err := ParseListen(nil)
+	require.Error(t, err)
+	_, err = ParseListen([]string{})
+	require.Error(t, err)
+}
+
+func TestApplyEnvValidatesPortHostWalkTimeout(t *testing.T) {
+	t.Run("port out of range", func(t *testing.T) {
+		for _, p := range []string{"0", "-1", "65536"} {
+			t.Setenv("PORT", p)
+			require.Error(t, Defaults().ApplyEnv(), p)
+		}
+	})
+	t.Run("empty host", func(t *testing.T) {
+		t.Setenv("HOST", " , ")
+		require.Error(t, Defaults().ApplyEnv())
+	})
+	t.Run("invalid walk timeout", func(t *testing.T) {
+		for _, wt := range []string{"0", "-1", "NaN", "Inf"} {
+			t.Setenv("WALK_TIMEOUT", wt)
+			require.Error(t, Defaults().ApplyEnv(), wt)
+		}
+	})
+}
+
+func TestLoadDaemonFileValidatesPortHostWalkTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		name, toml string
+	}{
+		{"port zero", "port = 0\n"},
+		{"port too high", "port = 70000\n"},
+		{"empty host", "host = []\n"},
+		{"empty listen", "listen = []\n"},
+		{"negative walk_timeout", "walk_timeout = -1.0\n"},
+		{"zero walk_timeout", "walk_timeout = 0.0\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.toml")
+			require.NoError(t, os.WriteFile(path, []byte(tc.toml), 0o644))
+			_, err := LoadDaemonFile(path)
+			require.Error(t, err)
+		})
+	}
+}

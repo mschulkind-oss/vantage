@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -102,6 +105,9 @@ func newServeCmd() *cobra.Command {
 				cfg.WalkMaxDepth = &d
 			}
 			if flags.Changed("walk-timeout") {
+				if math.IsNaN(walkTimeout) || math.IsInf(walkTimeout, 0) || walkTimeout <= 0 {
+					return fmt.Errorf("--walk-timeout must be a positive number of seconds, got %v", walkTimeout)
+				}
 				cfg.WalkTimeout = time.Duration(walkTimeout * float64(time.Second))
 			}
 
@@ -237,9 +243,21 @@ func (a *addressFlags) apply(f *pflag.FlagSet, cfg *config.Config) error {
 		cfg.Listen = nil
 	}
 	if f.Changed("host") {
-		cfg.Host = a.hosts
+		var hosts []string
+		for _, h := range a.hosts {
+			if h = strings.TrimSpace(h); h != "" {
+				hosts = append(hosts, h)
+			}
+		}
+		if len(hosts) == 0 {
+			return fmt.Errorf("--host must not be empty")
+		}
+		cfg.Host = hosts
 	}
 	if f.Changed("port") {
+		if a.port < 1 || a.port > 65535 {
+			return fmt.Errorf("--port must be between 1 and 65535, got %d", a.port)
+		}
 		cfg.Port = a.port
 		cfg.PortExplicit = true
 	}
@@ -315,7 +333,10 @@ func runServers(parent context.Context, s *server.Server, listeners []net.Listen
 
 	httpServers := make([]*http.Server, 0, len(listeners))
 	for range listeners {
-		httpServers = append(httpServers, &http.Server{Handler: handler})
+		httpServers = append(httpServers, &http.Server{
+			Handler:           handler,
+			ReadHeaderTimeout: 10 * time.Second,
+		})
 	}
 
 	g, gctx := errgroup.WithContext(ctx)
@@ -341,14 +362,21 @@ func runServers(parent context.Context, s *server.Server, listeners []net.Listen
 	}
 
 	// Shutdown coordinator: when the group context is canceled (signal or a
-	// fatal serve error) tear down every HTTP listener and the server.
+	// fatal serve error), stop accepting new HTTP connections, drain in-flight
+	// requests concurrently, and close WebSocket connections and watchers.
 	g.Go(func() error {
 		<-gctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
+		var wg sync.WaitGroup
 		for _, hs := range httpServers {
-			_ = hs.Shutdown(sctx)
+			wg.Add(1)
+			go func(srv *http.Server) {
+				defer wg.Done()
+				_ = srv.Shutdown(sctx)
+			}(hs)
 		}
+		wg.Wait()
 		_ = s.Shutdown(sctx)
 		return nil
 	})

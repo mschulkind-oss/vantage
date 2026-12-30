@@ -130,18 +130,24 @@ func (s *Server) handleReposMulti(w http.ResponseWriter, _ *http.Request) {
 // handleFilesAllMulti handles GET /files/all in daemon mode. It fans out across
 // every repository, tags each Markdown path with its repo name, and concatenates
 // the per-repo results in registration order.
-func (s *Server) handleFilesAllMulti(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleFilesAllMulti(w http.ResponseWriter, r *http.Request) {
 	repos := s.repoList()
 	perRepo := make([][]model.RepoFile, len(repos))
 
-	g := new(errgroup.Group)
+	g, gctx := errgroup.WithContext(r.Context())
+	g.SetLimit(activityWarmConcurrency)
 	for i, rs := range repos {
 		g.Go(func() error {
+			if gctx.Err() != nil {
+				return gctx.Err()
+			}
 			perRepo[i] = api.BuildFilesAllScoped(rs.fs, rs.name)
 			return nil
 		})
 	}
-	_ = g.Wait()
+	if err := g.Wait(); err != nil {
+		return
+	}
 
 	out := make([]model.RepoFile, 0)
 	for _, files := range perRepo {
@@ -160,14 +166,20 @@ func (s *Server) handleRecentAllMulti(w http.ResponseWriter, r *http.Request) {
 
 	repos := s.repoList()
 	perRepo := make([][]api.RecentAllItem, len(repos))
-	g := new(errgroup.Group)
+	g, gctx := errgroup.WithContext(r.Context())
+	g.SetLimit(activityWarmConcurrency)
 	for i, rs := range repos {
 		g.Go(func() error {
+			if gctx.Err() != nil {
+				return gctx.Err()
+			}
 			perRepo[i] = api.BuildRecentAll(rs.git, rs.name, limit, showHidden, showGitignored)
 			return nil
 		})
 	}
-	_ = g.Wait()
+	if err := g.Wait(); err != nil {
+		return
+	}
 
 	out := make([]api.RecentAllItem, 0)
 	for _, items := range perRepo {

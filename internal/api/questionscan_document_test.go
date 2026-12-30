@@ -85,3 +85,63 @@ func TestScanIsTimedAsACheckerCall(t *testing.T) {
 	require.Equal(t, before+1, count())
 	require.Equal(t, perf.CategoryChecker, perf.Default.Diagnostics().Services.ByOperation["index_scan"].Category)
 }
+
+func TestParseIndexDocumentsHandlesRefusedOnZeroExit(t *testing.T) {
+	_, err := parseIndexDocuments([]byte(`{"index":{"refused":true}}`), "", nil)
+	require.ErrorIs(t, err, ErrScanRefused)
+}
+
+type blockingScanner struct {
+	blockPath string
+	started   chan struct{}
+	release   chan struct{}
+}
+
+func (b *blockingScanner) Scan(_ context.Context, _, docPath string) (map[string][]ScannedQuestion, error) {
+	if docPath == b.blockPath {
+		close(b.started)
+		<-b.release
+	}
+	return map[string][]ScannedQuestion{
+		docPath: {{ID: "OQ-1", UnitLine: 1, UnitEndLine: 2, UnitText: "x"}},
+	}, nil
+}
+
+func TestDocumentObserverDoesNotSerializeDifferentKeys(t *testing.T) {
+	e := newCmdEnv(t)
+	writeFile(t, e.dir, "a.md", "# A\n")
+	writeFile(t, e.dir, "b.md", "# B\n")
+	svc := RepoServices{Repo: e.repo, Git: e.git, FS: e.fs}
+
+	scanner := &blockingScanner{
+		blockPath: "a.md",
+		started:   make(chan struct{}),
+		release:   make(chan struct{}),
+	}
+	obs := NewDocumentObserver(e.h.deps.Reviews, scanner)
+
+	doneA := make(chan struct{})
+	go func() {
+		defer close(doneA)
+		srcA := obs.Source(svc, "a.md")()
+		srcA.LoadScan()
+	}()
+	<-scanner.started
+
+	doneB := make(chan struct{})
+	go func() {
+		defer close(doneB)
+		srcB := obs.Source(svc, "b.md")()
+		sc := srcB.LoadScan()
+		require.NotNil(t, sc)
+	}()
+
+	select {
+	case <-doneB:
+	case <-t.Context().Done():
+		close(scanner.release)
+		t.Fatal("b.md scan was blocked by a.md scan")
+	}
+	close(scanner.release)
+	<-doneA
+}

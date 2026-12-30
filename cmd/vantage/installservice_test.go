@@ -143,6 +143,24 @@ func TestInstallSystemdUnitWritesUnitAndInstructions(t *testing.T) {
 	require.NoDirExists(t, filepath.Join(home, "Library", "LaunchAgents"))
 }
 
+func TestInstallSystemdUnitQuotesAndEscapesExe(t *testing.T) {
+	home := t.TempDir()
+	var out bytes.Buffer
+	require.NoError(t, installService(&out, "linux", home, `/opt/my app/100%/vantage`))
+
+	unitPath := filepath.Join(home, ".config", "systemd", "user", "vantage.service")
+	body, err := os.ReadFile(unitPath)
+	require.NoError(t, err)
+	require.Contains(t, string(body), `ExecStart="/opt/my app/100%%/vantage" daemon`)
+
+	// Upgrading to another quoted path must not treat the prior unit as hand-edited.
+	out.Reset()
+	require.NoError(t, installService(&out, "linux", home, `/opt/other app/vantage`))
+	matches, err := filepath.Glob(unitPath + ".bak-*")
+	require.NoError(t, err)
+	require.Empty(t, matches)
+}
+
 // install-service writes the config where the shell's XDG_CONFIG_HOME says,
 // and a service manager hands its service none of the shell's environment. A
 // service that looked in the default place instead would find no config and

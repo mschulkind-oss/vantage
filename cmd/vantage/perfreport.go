@@ -44,59 +44,7 @@ func newPerfReportCmd() *cobra.Command {
 			"content — and safe to share.",
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			base := strings.TrimRight(url, "/")
-			endpoint := base + "/api/perf/diagnostics"
-			timeout := 10 * time.Second
-			if shape {
-				endpoint += "?include_shape=true"
-				timeout = 120 * time.Second
-			}
-
-			client := &http.Client{Timeout: timeout}
-			resp, err := client.Get(endpoint)
-			if err != nil {
-				return fmt.Errorf("failed to connect to Vantage at %s: %w", base, err)
-			}
-			defer func() { _ = resp.Body.Close() }()
-			if resp.StatusCode != http.StatusOK {
-				return fmt.Errorf("perf endpoint returned status %d", resp.StatusCode)
-			}
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return fmt.Errorf("reading response: %w", err)
-			}
-
-			if asJSON {
-				// Re-indent so the raw output is human-readable.
-				var generic any
-				if err := json.Unmarshal(body, &generic); err != nil {
-					return fmt.Errorf("decoding diagnostics: %w", err)
-				}
-				pretty, err := json.MarshalIndent(generic, "", "  ")
-				if err != nil {
-					return fmt.Errorf("encoding diagnostics: %w", err)
-				}
-				fmt.Println(string(pretty))
-			} else {
-				var diag perf.Diagnostics
-				if err := json.Unmarshal(body, &diag); err != nil {
-					return fmt.Errorf("decoding diagnostics: %w", err)
-				}
-				printPerfReport(os.Stdout, &diag, isTerminal(os.Stdout))
-			}
-
-			if reset {
-				req, err := http.NewRequest(http.MethodPost, base+"/api/perf/reset", nil)
-				if err == nil {
-					if rr, rerr := client.Do(req); rerr == nil {
-						_ = rr.Body.Close()
-						fmt.Println("\nPerformance counters reset.")
-					} else {
-						fmt.Fprintln(os.Stderr, "\nFailed to reset counters.")
-					}
-				}
-			}
-			return nil
+			return runPerfReport(os.Stdout, os.Stderr, url, asJSON, shape, reset, isTerminal(os.Stdout))
 		},
 	}
 
@@ -107,6 +55,70 @@ func newPerfReportCmd() *cobra.Command {
 	f.BoolVar(&reset, "reset", false, "Reset perf counters after collecting")
 
 	return cmd
+}
+
+func runPerfReport(out, errOut io.Writer, url string, asJSON, shape, reset, color bool) error {
+	base := strings.TrimRight(url, "/")
+	endpoint := base + "/api/perf/diagnostics"
+	timeout := 10 * time.Second
+	if shape {
+		endpoint += "?include_shape=true"
+		timeout = 120 * time.Second
+	}
+
+	client := &http.Client{Timeout: timeout}
+	resp, err := client.Get(endpoint)
+	if err != nil {
+		return fmt.Errorf("failed to connect to Vantage at %s: %w", base, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("perf endpoint returned status %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("reading response: %w", err)
+	}
+
+	if asJSON {
+		// Re-indent so the raw output is human-readable.
+		var generic any
+		if err := json.Unmarshal(body, &generic); err != nil {
+			return fmt.Errorf("decoding diagnostics: %w", err)
+		}
+		pretty, err := json.MarshalIndent(generic, "", "  ")
+		if err != nil {
+			return fmt.Errorf("encoding diagnostics: %w", err)
+		}
+		fmt.Fprintln(out, string(pretty))
+	} else {
+		var diag perf.Diagnostics
+		if err := json.Unmarshal(body, &diag); err != nil {
+			return fmt.Errorf("decoding diagnostics: %w", err)
+		}
+		printPerfReport(out, &diag, color)
+	}
+
+	if reset {
+		req, err := http.NewRequest(http.MethodPost, base+"/api/perf/reset", nil)
+		if err != nil {
+			return fmt.Errorf("building reset request: %w", err)
+		}
+		rr, rerr := client.Do(req)
+		if rerr != nil {
+			return fmt.Errorf("resetting counters: %w", rerr)
+		}
+		_ = rr.Body.Close()
+		if rr.StatusCode < 200 || rr.StatusCode >= 300 {
+			return fmt.Errorf("perf reset endpoint returned status %d", rr.StatusCode)
+		}
+		noticeOut := out
+		if asJSON {
+			noticeOut = errOut
+		}
+		fmt.Fprintln(noticeOut, "\nPerformance counters reset.")
+	}
+	return nil
 }
 
 // printPerfReport renders a Diagnostics report to w as aligned tables. When

@@ -427,6 +427,9 @@ func serviceStartCommand(goos, home string) string {
 // its path, keeping any edits of the user's in a backup (see
 // [writeServiceDefinition]).
 func writeSystemdUnit(out io.Writer, home, exe string, now time.Time) (string, error) {
+	if strings.ContainsAny(exe, "\n\r") {
+		return "", fmt.Errorf("executable path must not contain newlines: %q", exe)
+	}
 	serviceFile := systemdUnitPath(home)
 	if err := os.MkdirAll(filepath.Dir(serviceFile), 0o755); err != nil {
 		return "", fmt.Errorf("creating service directory: %w", err)
@@ -435,7 +438,7 @@ func writeSystemdUnit(out io.Writer, home, exe string, now time.Time) (string, e
 	if v := configHomeEnv(home); v != "" {
 		env = systemdEnvironment("XDG_CONFIG_HOME", v)
 	}
-	unit := fmt.Sprintf(serviceUnitTemplate, exe, env)
+	unit := fmt.Sprintf(serviceUnitTemplate, systemdExecArg(exe), env)
 	if err := writeServiceDefinition(out, serviceFile, unit, exe, home, now); err != nil {
 		return "", fmt.Errorf("writing service file: %w", err)
 	}
@@ -478,13 +481,15 @@ func handEdited(old, next, exe string) bool {
 }
 
 // otherBinary reports whether line is next with exe, as next spells it
-// (plain, or escaped for a plist), replaced by some other path.
+// (plain, systemd-quoted, or escaped for a plist), replaced by some other path.
 func otherBinary(line, next, exe string) bool {
-	for _, spelled := range []string{exe, xmlString(exe)} {
+	for _, spelled := range []string{exe, systemdExecArg(exe), xmlString(exe)} {
 		before, after, ok := strings.Cut(next, spelled)
-		if ok && len(line) > len(before)+len(after) && strings.HasPrefix(line, before) && strings.HasSuffix(line, after) &&
-			!strings.ContainsAny(line[len(before):len(line)-len(after)], " \t") {
-			return true
+		if ok && len(line) > len(before)+len(after) && strings.HasPrefix(line, before) && strings.HasSuffix(line, after) {
+			mid := line[len(before) : len(line)-len(after)]
+			if !strings.ContainsAny(mid, " \t") || (strings.HasPrefix(mid, `"`) && strings.HasSuffix(mid, `"`)) {
+				return true
+			}
 		}
 	}
 	return false
@@ -597,6 +602,16 @@ func configHomeEnv(home string) string {
 		return ""
 	}
 	return v
+}
+
+// systemdExecArg formats an executable path for a systemd ExecStart= line,
+// quoting and escaping spaces, quotes, backslashes, and % specifiers when needed.
+func systemdExecArg(exe string) string {
+	if !strings.ContainsAny(exe, " \t\n\r\"'\\%") {
+		return exe
+	}
+	escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%").Replace(exe)
+	return `"` + escaped + `"`
 }
 
 // systemdEnvironment renders an Environment= line setting key to value, quoted
