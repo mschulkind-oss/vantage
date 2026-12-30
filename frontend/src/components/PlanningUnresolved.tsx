@@ -145,23 +145,28 @@ export function PlanningUnresolved({
                       disabled={dismissingAll}
                       onClick={() => {
                         setDismissingAll(true);
-                        void Promise.all(
+                        void Promise.allSettled(
                           groups.compacted.map(async (entry) => {
                             const key = `${entry.path}\n${entry.comment.id}`;
                             const message = await onDismiss(entry);
                             return [key, message] as const;
                           }),
-                        ).then((results) => {
-                          setDismissError((held) => {
-                            const next = { ...held };
-                            for (const [key, message] of results) {
-                              if (message === null) delete next[key];
-                              else next[key] = message;
-                            }
-                            return next;
+                        )
+                          .then((settled) => {
+                            setDismissError((held) => {
+                              const next = { ...held };
+                              for (const item of settled) {
+                                if (item.status !== "fulfilled") continue;
+                                const [key, message] = item.value;
+                                if (message === null) delete next[key];
+                                else next[key] = message;
+                              }
+                              return next;
+                            });
+                          })
+                          .finally(() => {
+                            setDismissingAll(false);
                           });
-                          setDismissingAll(false);
-                        });
                       }}
                       className="mt-1 rounded-md border border-strong px-2 py-1 font-medium disabled:opacity-40"
                     >
@@ -202,14 +207,16 @@ export function PlanningUnresolved({
                           type="button"
                           disabled={dismissingAll}
                           onClick={() => {
-                            void onDismiss(entry).then((message) => {
-                              setDismissError((held) => {
-                                const { [key]: _gone, ...rest } = held;
-                                return message === null
-                                  ? rest
-                                  : { ...rest, [key]: message };
-                              });
-                            });
+                            void onDismiss(entry)
+                              .then((message) => {
+                                setDismissError((held) => {
+                                  const { [key]: _gone, ...rest } = held;
+                                  return message === null
+                                    ? rest
+                                    : { ...rest, [key]: message };
+                                });
+                              })
+                              .catch(() => {});
                           }}
                           className="mt-1 rounded-md border border-strong px-2 py-1 font-medium disabled:opacity-40"
                         >
@@ -258,15 +265,17 @@ export function PlanningUnresolved({
                               disabled={target === undefined}
                               onClick={() => {
                                 if (!target) return;
-                                void onAttach(entry, target).then((message) => {
-                                  setAttachRefusal((held) => {
-                                    const { [key]: _gone, ...rest } = held;
-                                    return message === null
-                                      ? rest
-                                      : { ...rest, [key]: message };
-                                  });
-                                  if (message === null) setAttaching(null);
-                                });
+                                void onAttach(entry, target)
+                                  .then((message) => {
+                                    setAttachRefusal((held) => {
+                                      const { [key]: _gone, ...rest } = held;
+                                      return message === null
+                                        ? rest
+                                        : { ...rest, [key]: message };
+                                    });
+                                    if (message === null) setAttaching(null);
+                                  })
+                                  .catch(() => {});
                               }}
                               className="mt-1 rounded-md border border-strong px-2 py-1 font-medium disabled:opacity-40"
                             >

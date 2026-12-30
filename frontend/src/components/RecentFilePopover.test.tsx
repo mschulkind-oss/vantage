@@ -322,4 +322,29 @@ describe("RecentFilePopover", () => {
       screen.getByText("docs/design/technical_spec.md"),
     ).toBeInTheDocument();
   });
+
+  it("clears popover immediately on scroll, resize, and Escape", () => {
+    render(
+      <RecentFilePopover file={trackedFile}>
+        <div>Trigger</div>
+      </RecentFilePopover>,
+    );
+
+    const wrapper = screen.getByText("Trigger").parentElement!;
+    for (const dismiss of [
+      () => fireEvent.scroll(window),
+      () => fireEvent(window, new Event("resize")),
+      () => fireEvent.keyDown(document, { key: "Escape" }),
+    ]) {
+      fireEvent.mouseEnter(wrapper);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(screen.getByTestId("recent-file-popover")).toBeInTheDocument();
+      dismiss();
+      expect(
+        screen.queryByTestId("recent-file-popover"),
+      ).not.toBeInTheDocument();
+    }
+  });
 });

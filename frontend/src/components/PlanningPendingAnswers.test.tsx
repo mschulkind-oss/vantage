@@ -179,4 +179,20 @@ describe("PlanningPendingAnswers", () => {
       screen.getByRole("button", { name: "Review answers" }),
     ).toHaveFocus();
   });
+
+  it("closes the menu when entries become empty", () => {
+    const { rerender } = view();
+    open();
+    expect(menu()).toBeTruthy();
+
+    rerender(
+      <MemoryRouter>
+        <PlanningPendingAnswers {...props} groups={[]} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Review answers" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
 });

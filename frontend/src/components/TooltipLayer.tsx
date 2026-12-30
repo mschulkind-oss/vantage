@@ -221,6 +221,7 @@ export function TooltipLayer() {
     // point at the wrong thing.
     window.addEventListener("scroll", clear, true);
     window.addEventListener("resize", clear);
+    window.addEventListener("blur", clear);
     const fonts = typeof document !== "undefined" ? document.fonts : undefined;
     fonts?.addEventListener?.("loadingdone", clear);
     return () => {
@@ -232,9 +233,33 @@ export function TooltipLayer() {
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", clear, true);
       window.removeEventListener("resize", clear);
+      window.removeEventListener("blur", clear);
       fonts?.removeEventListener?.("loadingdone", clear);
     };
   }, [clear, show, stopTimer]);
+
+  // Clear an open tooltip if its anchor is removed from the DOM or opens its own panel.
+  useEffect(() => {
+    if (tip === null) return;
+    const observer = new MutationObserver(() => {
+      const anchor = anchorRef.current;
+      if (
+        anchor === null ||
+        !anchor.isConnected ||
+        (anchor.getAttribute(TIP_ATTR) ?? "") === "" ||
+        anchor.getAttribute("aria-expanded") === "true"
+      ) {
+        clear();
+      }
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-expanded", TIP_ATTR],
+    });
+    return () => observer.disconnect();
+  }, [tip, clear]);
 
   if (tip === null) return null;
   return createPortal(

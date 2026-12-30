@@ -1466,6 +1466,73 @@ describe("a preview card (planning-index.md §6.6)", () => {
     );
     expect(screen.getByRole("button", { name: "Show question" })).toBeEnabled();
   });
+
+  it("ignores stale showQuestion rejection after question prop changes", async () => {
+    const q1 = byId("OQ-M2");
+    const q2 = byId("OQ-M3");
+    let rejectFirst!: (err: Error) => void;
+    const onShowQuestion = vi.fn(
+      () =>
+        new Promise<CardBlock | null>((_resolve, reject) => {
+          rejectFirst = reject;
+        }),
+    );
+    const { rerender, onFile } = renderCard(q1, {
+      card: null,
+      preview: true,
+      onShowQuestion,
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Show question" }));
+    });
+    expect(onShowQuestion).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <BrowserRouter>
+        <PlanningQuestionCard
+          question={q2}
+          card={null}
+          badge={null}
+          comments={[]}
+          href={`/${q2.path}`}
+          onFile={onFile}
+          preview={true}
+          onShowQuestion={onShowQuestion}
+        />
+      </BrowserRouter>,
+    );
+
+    await act(async () => {
+      rejectFirst(new Error("stale failure"));
+    });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("clears growing height when the grow animation is cancelled", () => {
+    const origAnimate = Element.prototype.animate;
+    let capturedAnim: {
+      onfinish: (() => void) | null;
+      oncancel: (() => void) | null;
+    } | null = null;
+    Element.prototype.animate = vi.fn(() => {
+      capturedAnim = { onfinish: null, oncancel: null };
+      return capturedAnim as unknown as Animation;
+    });
+    try {
+      renderCard(byId("OQ-M2"), { growing: true });
+      const article = screen.getByRole("article");
+      expect(article.style.height).toBe("0px");
+      expect(capturedAnim?.oncancel).toBeTypeOf("function");
+
+      act(() => {
+        capturedAnim!.oncancel!();
+      });
+      expect(article.style.height).toBe("");
+    } finally {
+      Element.prototype.animate = origAnimate;
+    }
+  });
 });
 
 describe("the card's controls follow the question's state (Plan Q5)", () => {

@@ -171,4 +171,42 @@ describe("TooltipLayer", () => {
       expect(panel()).toBeNull();
     }
   });
+
+  it("clears tooltip when anchor is removed from the DOM or window blurs", async () => {
+    const { rerender } = render(
+      <>
+        <TooltipLayer />
+        <button key="more" data-tip="Toolbar actions">
+          ⋯
+        </button>
+        <button key="copy" data-tip="Copy N comments to clipboard">
+          Copy
+        </button>
+      </>,
+    );
+    const copy = screen.getByText("Copy");
+    enter(copy);
+    act(() => vi.advanceTimersByTime(500));
+    expect(panel()).not.toBeNull();
+
+    fireEvent(window, new Event("blur"));
+    expect(panel()).toBeNull();
+
+    const more = screen.getByText("⋯");
+    enter(more);
+    act(() => vi.advanceTimersByTime(500));
+    expect(panel()).not.toBeNull();
+
+    rerender(
+      <>
+        <TooltipLayer />
+        <button key="copy" data-tip="Copy N comments to clipboard">
+          Copy
+        </button>
+      </>,
+    );
+    // Flush MutationObserver microtask
+    await act(async () => {});
+    expect(panel()).toBeNull();
+  });
 });

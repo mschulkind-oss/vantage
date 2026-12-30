@@ -338,4 +338,40 @@ describe("FileTree", () => {
     // Should NOT have toggled (would collapse and hide spinner)
     expect(mockToggleDir).not.toHaveBeenCalled();
   });
+
+  it("clears hover overlay on scroll, resize, and Escape", () => {
+    const longNodes: FileNode[] = [
+      {
+        name: "very-long-file-name.md",
+        path: "very-long-file-name.md",
+        is_dir: false,
+      },
+    ];
+    renderWithRouter(<FileTree nodes={longNodes} />);
+    const nameSpan = screen.getByText("very-long-file-name.md");
+    Object.defineProperty(nameSpan, "scrollWidth", {
+      value: 300,
+      configurable: true,
+    });
+    Object.defineProperty(nameSpan, "clientWidth", {
+      value: 100,
+      configurable: true,
+    });
+    const link = nameSpan.closest("a")!;
+
+    for (const dismiss of [
+      () => fireEvent.scroll(window),
+      () => fireEvent(window, new Event("resize")),
+      () => fireEvent.keyDown(document, { key: "Escape" }),
+    ]) {
+      fireEvent.mouseEnter(link);
+      expect(
+        document.body.querySelectorAll('span[aria-hidden="true"]').length,
+      ).toBe(1);
+      dismiss();
+      expect(
+        document.body.querySelectorAll('span[aria-hidden="true"]').length,
+      ).toBe(0);
+    }
+  });
 });

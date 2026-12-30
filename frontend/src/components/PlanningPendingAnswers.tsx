@@ -49,6 +49,12 @@ export function PlanningPendingAnswers({
       ?.querySelector<HTMLElement>('[role="menuitem"]')
       ?.focus();
   }, [currentPage]);
+  const canOpen = known && entries.length > 0;
+  if (open && !canOpen) {
+    setOpen(false);
+  }
+  const effectiveOpen = open && canOpen;
+
   const flip = (next: number) => {
     refocus.current = true;
     setPage(next);
@@ -61,7 +67,7 @@ export function PlanningPendingAnswers({
         type="button"
         disabled={!known || entries.length === 0}
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={effectiveOpen}
         data-tip="See the documents and comments included in Copy answers"
         onClick={() => {
           // Entering a portaled menu closes the compact toolbar's panel.
@@ -86,7 +92,7 @@ export function PlanningPendingAnswers({
         />
       </button>
       <AnchoredMenu
-        open={open}
+        open={effectiveOpen}
         onClose={close}
         anchorRef={menuAnchorRef}
         width={440}

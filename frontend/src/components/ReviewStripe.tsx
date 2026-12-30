@@ -59,6 +59,7 @@ export function ReviewStripe({ scrollRef, comments }: ReviewStripeProps) {
       return;
     }
 
+    const scrollRect = scrollEl.getBoundingClientRect();
     const result: MarkerInfo[] = [];
     for (const comment of active) {
       const target = scrollEl.querySelector(
@@ -66,8 +67,9 @@ export function ReviewStripe({ scrollRef, comments }: ReviewStripeProps) {
       ) as HTMLElement | null;
       if (!target) continue;
 
-      const top = target.offsetTop;
-      const height = target.offsetHeight;
+      const rect = target.getBoundingClientRect();
+      const top = rect.top - scrollRect.top + scrollEl.scrollTop;
+      const height = rect.height;
       result.push({
         id: comment.id,
         topPct: (top / scrollHeight) * 100,
@@ -160,9 +162,11 @@ export function ReviewStripe({ scrollRef, comments }: ReviewStripeProps) {
   // Keyboard shortcuts: ] for next, [ for prev
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
       )
         return;
       if (active.length === 0) return;
@@ -214,6 +218,14 @@ export function ReviewStripe({ scrollRef, comments }: ReviewStripeProps) {
     return () => cancelAnimationFrame(raf);
   }, [scrollRef, active, measureMarkers]);
 
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+    };
+  }, []);
+
   // Draggable viewport handle
   const handleDragStart = useCallback(
     (e: React.MouseEvent) => {
@@ -222,6 +234,7 @@ export function ReviewStripe({ scrollRef, comments }: ReviewStripeProps) {
       const trackEl = trackRef.current;
       if (!scrollEl || !trackEl) return;
 
+      dragCleanupRef.current?.();
       setDragging(true);
       const trackRect = trackEl.getBoundingClientRect();
 
@@ -232,12 +245,20 @@ export function ReviewStripe({ scrollRef, comments }: ReviewStripeProps) {
         scrollEl.scrollTop = pct * maxScroll;
       };
 
-      const onUp = () => {
-        setDragging(false);
+      const cleanup = () => {
         document.removeEventListener("mousemove", onMove);
         document.removeEventListener("mouseup", onUp);
+        if (dragCleanupRef.current === cleanup) {
+          dragCleanupRef.current = null;
+        }
       };
 
+      const onUp = () => {
+        setDragging(false);
+        cleanup();
+      };
+
+      dragCleanupRef.current = cleanup;
       document.addEventListener("mousemove", onMove);
       document.addEventListener("mouseup", onUp);
     },

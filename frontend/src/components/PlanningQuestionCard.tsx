@@ -445,7 +445,14 @@ function growCard(
   // `onfinish`, not a `finish` listener: a test's stand-in for `animate`
   // returns an object of its own, and this is the one property every stand-in
   // and every browser shares.
-  growing.onfinish = done;
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    done();
+  };
+  growing.onfinish = finish;
+  growing.oncancel = finish;
 }
 
 /** A card's height on screen, which its answered row shrinks from. */
@@ -782,12 +789,21 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
     unfolded = foldFor();
     setFold({ folds, unfolded });
   }
+  const showRequestRef = useRef(0);
+  useEffect(() => {
+    showRequestRef.current += 1;
+    return () => {
+      showRequestRef.current += 1;
+    };
+  }, [question]);
   const showQuestion = useCallback(() => {
     if (onShowQuestion === undefined) return;
+    const reqId = ++showRequestRef.current;
     setShowFailed(false);
     setShown({ question, block: "loading" });
     void onShowQuestion(question).then(
       (block) => {
+        if (reqId !== showRequestRef.current) return;
         setShown((prev) =>
           prev?.question === question ? { question, block } : prev,
         );
@@ -796,6 +812,7 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
         else setFold((prev) => ({ ...prev, unfolded: true }));
       },
       () => {
+        if (reqId !== showRequestRef.current) return;
         setShown(null);
         setShowFailed(true);
       },
@@ -1357,21 +1374,45 @@ export const PlanningQuestionCard = React.memo(function PlanningQuestionCard({
               : [];
           })
       : [];
+  const deletionStopsRef = useRef<Map<string, () => void>>(new Map());
+  useEffect(() => {
+    const stops = deletionStopsRef.current;
+    return () => {
+      for (const stop of stops.values()) stop();
+      stops.clear();
+    };
+  }, []);
   // Moves a deletion the server refused from `deletions` to `refused`.
   const watchDeletion = (id: string, deletion: AnswerDeletion) => {
-    const stop = deletion.subscribe(() => {
+    deletionStopsRef.current.get(id)?.();
+    let active = true;
+    let stop: (() => void) | undefined;
+    const unwatch = () => {
+      if (!active) return;
+      active = false;
+      stop?.();
+      if (deletionStopsRef.current.get(id) === unwatch) {
+        deletionStopsRef.current.delete(id);
+      }
+    };
+    stop = deletion.subscribe(() => {
       const now = deletion.getState();
       if (now.phase === "failed") {
-        stop();
+        unwatch();
         setDeletions(({ [id]: _failed, ...rest }) => rest);
         setRefused((prev) => ({
           ...prev,
           [id]: { deletion, reason: now.reason },
         }));
       } else if (now.phase === "done") {
-        stop();
+        unwatch();
       }
     });
+    if (active) {
+      deletionStopsRef.current.set(id, unwatch);
+    } else {
+      stop();
+    }
   };
   const startDelete = (id: string) => {
     const target = reviewTarget(question.path);

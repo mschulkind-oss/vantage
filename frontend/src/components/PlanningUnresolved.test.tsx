@@ -295,4 +295,48 @@ describe("PlanningUnresolved", () => {
       "the comments changed since this was read",
     );
   });
+
+  it("resets dismissingAll in finally when onDismiss rejects", async () => {
+    const compactedComment: ReviewComment = {
+      ...legacy,
+      question_id: "OQ-C1",
+    };
+    const c2: ReviewComment = {
+      ...legacy,
+      id: "c2",
+      question_id: "OQ-C2",
+    };
+    const groups = {
+      ...groupsOf([]),
+      compacted: [
+        {
+          kind: "compacted" as const,
+          path: "a.md",
+          comment: compactedComment,
+          reading,
+        },
+        {
+          kind: "compacted" as const,
+          path: "a.md",
+          comment: c2,
+          reading,
+        },
+      ],
+    };
+    const onDismiss = vi.fn().mockRejectedValue(new Error("network failure"));
+    render(
+      <PlanningUnresolved
+        groups={groups}
+        onDismiss={onDismiss}
+        open
+        onToggle={vi.fn()}
+      />,
+    );
+    const markAll = screen.getByRole("button", { name: "Mark all resolved" });
+    fireEvent.click(markAll);
+    expect(markAll).toBeDisabled();
+
+    await vi.waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(markAll).toBeEnabled());
+  });
 });

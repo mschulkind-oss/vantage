@@ -44,6 +44,27 @@ export const RecentFilePopover: React.FC<RecentFilePopoverProps> = ({
     return () => clearTimers();
   }, [clearTimers]);
 
+  useEffect(() => {
+    if (!isVisible) return;
+    const hideImmediately = () => {
+      clearTimers();
+      setIsVisible(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") hideImmediately();
+    };
+    window.addEventListener("scroll", hideImmediately, true);
+    window.addEventListener("resize", hideImmediately);
+    window.addEventListener("blur", hideImmediately);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", hideImmediately, true);
+      window.removeEventListener("resize", hideImmediately);
+      window.removeEventListener("blur", hideImmediately);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [isVisible, clearTimers]);
+
   const handleMouseEnter = useCallback(() => {
     if (hideTimerRef.current) {
       clearTimeout(hideTimerRef.current);

@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Folder,
@@ -144,6 +144,23 @@ const FileTreeNodeInner: React.FC<FileTreeNodeProps> = ({ node }) => {
     });
   }, []);
   const clearHoverOverlay = useCallback(() => setHoverOverlay(null), []);
+
+  useEffect(() => {
+    if (!hoverOverlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") clearHoverOverlay();
+    };
+    window.addEventListener("scroll", clearHoverOverlay, true);
+    window.addEventListener("resize", clearHoverOverlay);
+    window.addEventListener("blur", clearHoverOverlay);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", clearHoverOverlay, true);
+      window.removeEventListener("resize", clearHoverOverlay);
+      window.removeEventListener("blur", clearHoverOverlay);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [hoverOverlay, clearHoverOverlay]);
 
   const isActive = currentPath === node.path;
   // What "Copy link" and a middle-click read, so in a static export it is the
