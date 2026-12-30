@@ -67,6 +67,10 @@ describe("popoverPosition", () => {
     expect(
       popoverPosition(sel(100, 40), PHONE_W, 300).top,
     ).toBeGreaterThanOrEqual(8);
+    // Selection scrolled above the viewport: below-selection placement is also clamped.
+    expect(
+      popoverPosition(sel(100, -100), DESKTOP_W, DESKTOP_H).top,
+    ).toBeGreaterThanOrEqual(8);
   });
 });
 

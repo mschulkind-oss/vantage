@@ -591,6 +591,23 @@ describe("colorTheme", () => {
         expect(links()).toHaveLength(0);
         expect(root.hasAttribute(ATTR)).toBe(false);
       });
+
+      it("decodes percent-encoded repo names", async () => {
+        window.history.pushState({}, "", "/my%20repo/README.md");
+        serve({ repo_defaults: { "my repo": "catppuccin" } });
+        const done = initColorTheme();
+        await settleLink("load");
+        await done;
+        expect(root.getAttribute(ATTR)).toBe("catppuccin");
+      });
+
+      it("ignores prototype keys in repo_defaults", async () => {
+        window.history.pushState({}, "", "/toString/README.md");
+        serve({ repo_defaults: {} });
+        await initColorTheme();
+        expect(links()).toHaveLength(0);
+        expect(root.hasAttribute(ATTR)).toBe(false);
+      });
     });
   });
 
@@ -713,6 +730,19 @@ describe("colorTheme", () => {
       chooseInAnotherTab("catppuccin");
       await Promise.resolve();
       expect(root.hasAttribute(ATTR)).toBe(false);
+    });
+
+    it("respects a user override of a built-in theme", async () => {
+      serve({
+        themes: [{ id: "catppuccin", name: "catppuccin", has_dark: true }],
+      });
+      chooseInAnotherTab("catppuccin");
+      await settleLink("load", "/api/themes/catppuccin");
+
+      await vi.waitFor(() =>
+        expect(root.getAttribute("data-vantage-theme-source")).toBe("user"),
+      );
+      expect(root.getAttribute(ATTR)).toBe("catppuccin");
     });
   });
 });

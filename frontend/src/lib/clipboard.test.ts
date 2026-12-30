@@ -30,12 +30,21 @@ describe("copyText", () => {
   it("falls back to execCommand when navigator.clipboard is undefined", async () => {
     // Non-secure context: the API isn't defined at all.
     Object.assign(navigator, { clipboard: undefined });
-    const exec = stubExecCommand(true);
+    let capturedEditable: string | undefined;
+    const exec = vi.fn(() => {
+      const span = document.body.querySelector(
+        "span[aria-hidden='true']",
+      ) as HTMLElement | null;
+      capturedEditable = span?.contentEditable;
+      return true;
+    });
+    Object.assign(document, { execCommand: exec });
 
     const ok = await copyText("plain http");
 
     expect(ok).toBe(true);
     expect(exec).toHaveBeenCalledWith("copy");
+    expect(capturedEditable).toBe("true");
   });
 
   it("falls back to execCommand when the async API rejects", async () => {

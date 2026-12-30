@@ -458,6 +458,7 @@ describe("the built-in Catppuccin theme", () => {
     it("names both scrollbar colors", () => {
       expect(modes[mode]["--vantage-scrollbar-thumb"]).toBeTruthy();
       expect(modes[mode]["--vantage-scrollbar-thumb-hover"]).toBeTruthy();
+      expect(modes[mode]["--color-orange-400"]).toBeTruthy();
     });
 
     it("only reads swatches it defines", () => {
@@ -500,6 +501,29 @@ describe("the built-in Lila theme", () => {
   it("uses mauve for the accent family in both modes", () => {
     expect(dark["--color-blue-500"]).toBe("#cba6f7");
     expect(light["--color-blue-500"]).toBe("#8839ef");
+  });
+
+  it("defines red, amber, green, gray, indigo, and yellow tokens", () => {
+    for (const step of [
+      "50",
+      "100",
+      "200",
+      "300",
+      "400",
+      "500",
+      "600",
+      "700",
+      "800",
+      "900",
+    ]) {
+      expect(light[`--color-red-${step}`]).toBeTruthy();
+      expect(light[`--color-amber-${step}`]).toBeTruthy();
+      expect(light[`--color-green-${step}`]).toBeTruthy();
+      expect(light[`--color-gray-${step}`]).toBeTruthy();
+      expect(light[`--color-yellow-${step}`]).toBeTruthy();
+    }
+    expect(light["--color-indigo-500"]).toBeTruthy();
+    expect(light["--color-indigo-600"]).toBeTruthy();
   });
 });
 

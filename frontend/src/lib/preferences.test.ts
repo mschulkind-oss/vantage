@@ -236,6 +236,27 @@ describe("following another tab", () => {
     stop();
     expect(() => stop()).not.toThrow();
   });
+
+  it("ignores storage events when localStorage itself throws", () => {
+    const handler = vi.fn();
+    const stop = subscribePreference(KEY, handler);
+    const area = window.localStorage;
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+
+    expect(() =>
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: KEY,
+          newValue: "true",
+          storageArea: area,
+        }),
+      ),
+    ).not.toThrow();
+    expect(handler).not.toHaveBeenCalled();
+    stop();
+  });
 });
 
 const RELATIVE_SRC_ROOT = "..";

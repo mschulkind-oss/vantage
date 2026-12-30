@@ -140,4 +140,15 @@ describe("the planning outline, On this page", () => {
       ["Wave 2", 1, ["a.md"]],
     ]);
   });
+
+  it("preserves questions count when merging consecutive milestone: null docs", () => {
+    const outline = planningOutline(input);
+    expect(
+      outline.groups.map((g) => [
+        g.heading,
+        g.questions,
+        g.documents.map((d) => d.path),
+      ]),
+    ).toEqual([[null, 5, ["b.md", "a.md"]]]);
+  });
 });

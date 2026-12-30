@@ -13,5 +13,6 @@ describe("Work routes", () => {
   it("leaves the projectless chooser at the reserved base route", () => {
     expect(workPath(true, null)).toBe("/.vantage/work");
     expect(workRepoFromPath("/.vantage/work")).toBeNull();
+    expect(workRepoFromPath("/Xvantage/work/alpha")).toBeNull();
   });
 });

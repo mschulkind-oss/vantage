@@ -66,8 +66,10 @@
   /* Same shape, for the same reason: a wash at the ink end is a ramp out of
      order, and the rule exists because that puts light text on a light surface
      somewhere nobody looked. */
+  --color-red-50: #faeaee;
   --color-red-100: #f6dce2;
   --color-red-200: #f0d0d8;
+  --color-red-300: #e65575;
   --color-red-400: #d20f39;
   --color-red-500: #d20f39;
   --color-red-600: #b80c31;
@@ -80,10 +82,51 @@
      the floor, so it still reads as Latte's green. */
   --color-emerald-500: #419632;
   --color-emerald-600: #419632;
+  --color-green-50: #e6f0e4;
+  --color-green-100: #d8ebd5;
+  --color-green-200: #c4e2bf;
+  --color-green-300: #96cf8c;
+  --color-green-400: #5cb84d;
   --color-green-500: #419632;
+  --color-green-600: #37802a;
+  --color-green-700: #2d6a22;
+  --color-green-800: #23541a;
+  --color-green-900: #193e13;
+
+  --color-amber-50: #f8efe2;
+  --color-amber-100: #f4e4cd;
+  --color-amber-200: #edd4ad;
+  --color-amber-300: #e6b368;
   --color-amber-400: #df8e1d;
   --color-amber-500: #df8e1d;
+  --color-amber-600: #bd7717;
+  --color-amber-700: #9e6212;
+  --color-amber-800: #7d4d0e;
+  --color-amber-900: #5e390a;
+
+  --color-gray-50: var(--color-slate-50);
+  --color-gray-100: var(--color-slate-100);
+  --color-gray-200: var(--color-slate-200);
+  --color-gray-300: var(--color-slate-300);
+  --color-gray-400: var(--color-slate-400);
+  --color-gray-500: var(--color-slate-500);
+  --color-gray-600: var(--color-slate-600);
+  --color-gray-700: var(--color-slate-700);
+  --color-gray-800: var(--color-slate-800);
+  --color-gray-900: var(--color-slate-900);
+  --color-gray-950: var(--color-slate-950);
+  --color-indigo-500: var(--color-blue-500);
+  --color-indigo-600: var(--color-blue-600);
+  --color-yellow-50: var(--color-amber-50);
+  --color-yellow-100: var(--color-amber-100);
+  --color-yellow-200: var(--color-amber-200);
+  --color-yellow-300: var(--color-amber-300);
+  --color-yellow-400: var(--color-amber-400);
   --color-yellow-500: #df8e1d;
+  --color-yellow-600: var(--color-amber-600);
+  --color-yellow-700: var(--color-amber-700);
+  --color-yellow-800: var(--color-amber-800);
+  --color-yellow-900: var(--color-amber-900);
 
   /* Semantic overrides (OQ-ST2 = A): the solid accent, which the built-in
    * default (blue-600) does not carry clear of the 3:1 floor on Lila's dark
@@ -130,8 +173,10 @@
   --color-blue-800: #4a3a63;
   --color-blue-900: #313244;
 
+  --color-red-50: #fdebf0;
   --color-red-100: #fbdae4;
   --color-red-200: #f8c3d3;
+  --color-red-300: #f5a7bd;
   --color-red-400: #f38ba8;
   --color-red-500: #f38ba8;
   --color-red-600: #e06c8b;
@@ -141,10 +186,51 @@
 
   --color-emerald-500: #89d88b;
   --color-emerald-600: #89d88b;
+  --color-green-50: #ecf9eb;
+  --color-green-100: #dcf4da;
+  --color-green-200: #c8edc5;
+  --color-green-300: #ade3aa;
+  --color-green-400: #9ae099;
   --color-green-500: #89d88b;
+  --color-green-600: #6fb573;
+  --color-green-700: #578f5c;
+  --color-green-800: #406747;
+  --color-green-900: #2c4234;
+
+  --color-amber-50: #fdf6e7;
+  --color-amber-100: #faedd0;
+  --color-amber-200: #f6e2b4;
+  --color-amber-300: #f1da9f;
   --color-amber-400: #ebd391;
   --color-amber-500: #ebd391;
+  --color-amber-600: #cbb378;
+  --color-amber-700: #9d8b5f;
+  --color-amber-800: #685e47;
+  --color-amber-900: #423d35;
+
+  --color-gray-50: var(--color-slate-50);
+  --color-gray-100: var(--color-slate-100);
+  --color-gray-200: var(--color-slate-200);
+  --color-gray-300: var(--color-slate-300);
+  --color-gray-400: var(--color-slate-400);
+  --color-gray-500: var(--color-slate-500);
+  --color-gray-600: var(--color-slate-600);
+  --color-gray-700: var(--color-slate-700);
+  --color-gray-800: var(--color-slate-800);
+  --color-gray-900: var(--color-slate-900);
+  --color-gray-950: var(--color-slate-950);
+  --color-indigo-500: var(--color-blue-500);
+  --color-indigo-600: var(--color-blue-600);
+  --color-yellow-50: var(--color-amber-50);
+  --color-yellow-100: var(--color-amber-100);
+  --color-yellow-200: var(--color-amber-200);
+  --color-yellow-300: var(--color-amber-300);
+  --color-yellow-400: var(--color-amber-400);
   --color-yellow-500: #ebd391;
+  --color-yellow-600: var(--color-amber-600);
+  --color-yellow-700: var(--color-amber-700);
+  --color-yellow-800: var(--color-amber-800);
+  --color-yellow-900: var(--color-amber-900);
 
   /* Semantic overrides (OQ-ST2 = A): see the light block. The recessed chrome
    * is mantle, below the content (--vantage-surface, slate-900 = base). */

@@ -6,8 +6,12 @@ export function workPath(isMultiRepo: boolean, repo: string | null): string {
     : WORK_ROUTE;
 }
 
+const WORK_ROUTE_RE = new RegExp(
+  `^${WORK_ROUTE.replace(/\./g, "\\.")}/([^/]+)(?:/|$)`,
+);
+
 export function workRepoFromPath(path: string): string | null {
-  const match = new RegExp(`^${WORK_ROUTE}/([^/]+)(?:/|$)`).exec(path);
+  const match = WORK_ROUTE_RE.exec(path);
   if (match === null) return null;
   try {
     return decodeURIComponent(match[1] ?? "");

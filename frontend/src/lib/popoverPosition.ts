@@ -41,10 +41,12 @@ export function popoverPosition(
   const left = Math.min(Math.max(MARGIN, centered), rightLimit);
 
   // Prefer below the selection; flip above when that would run off the bottom.
-  const top =
+  const top = Math.max(
+    8,
     rect.bottom + POPOVER_HEIGHT + MARGIN > viewportHeight
-      ? Math.max(8, rect.top - POPOVER_HEIGHT - 8)
-      : rect.bottom + 8;
+      ? rect.top - POPOVER_HEIGHT - 8
+      : rect.bottom + 8,
+  );
 
   return { top, left };
 }

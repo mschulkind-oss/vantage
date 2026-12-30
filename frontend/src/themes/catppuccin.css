@@ -185,6 +185,11 @@
   --color-green-900: color-mix(in oklab, var(--ctp-green) 45%, var(--ctp-text));
   --color-green-950: color-mix(in oklab, var(--ctp-green) 30%, var(--ctp-text));
 
+  --color-orange-400: color-mix(
+    in oklab,
+    var(--ctp-peach) 75%,
+    var(--ctp-base)
+  );
   --color-orange-500: var(--ctp-peach);
   --color-orange-600: color-mix(
     in oklab,

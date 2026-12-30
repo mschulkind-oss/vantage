@@ -121,6 +121,9 @@ export function planningOutline(input: OutlineInput): PlanningOutline {
     const prev = groups[groups.length - 1];
     if (prev !== undefined && prev.heading === heading) {
       (prev.documents as OutlineDocument[]).push(doc);
+      if (heading === null) {
+        (prev as { questions: number }).questions += doc.questions;
+      }
     } else {
       groups.push({
         heading,

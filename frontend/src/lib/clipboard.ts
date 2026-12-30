@@ -80,6 +80,7 @@ function legacyCopy(text: string): boolean {
   if (typeof document === "undefined") return false;
 
   const span = document.createElement("span");
+  span.contentEditable = "true";
   span.textContent = text;
   // Preserve whitespace/newlines and keep the node out of layout and a11y.
   span.style.whiteSpace = "pre";

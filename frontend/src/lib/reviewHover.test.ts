@@ -242,4 +242,12 @@ describe("hoverTargetAt — prose", () => {
 
     expect(hoverTargetAt(el, 400, 500)).toBeNull();
   });
+
+  it("skips zero-sized elements even when the cursor is at the origin", () => {
+    const el = mount(`<p data-source-line="1">A hidden paragraph.</p>`);
+    // Unlaid-out / display:none elements report a zero-sized rect at (0, 0).
+    layout(el, { p: { top: 0, bottom: 0, left: 0, right: 0 } });
+
+    expect(hoverTargetAt(el, 0, 0)).toBeNull();
+  });
 });

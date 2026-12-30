@@ -223,6 +223,7 @@ export function usePlanningSpace(
     });
     return () => {
       live = false;
+      setFailed(null);
     };
   }, [id, stale]);
   if (id === null) return null;

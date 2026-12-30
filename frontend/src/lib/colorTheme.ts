@@ -353,8 +353,20 @@ export async function chooseColorTheme(theme: ColorTheme): Promise<boolean> {
  * than something broken.
  */
 function repoOfferedTheme(list: ThemeList): string {
-  const [repo = ""] = location.pathname.split("/").filter(Boolean);
-  return list.repo_defaults[repo] ?? list.repo_defaults[""] ?? "";
+  const [raw = ""] = location.pathname.split("/").filter(Boolean);
+  let repo = raw;
+  try {
+    repo = decodeURIComponent(raw);
+  } catch {
+    // Malformed percent-encoding in the URL falls through as-is.
+  }
+  const own = Object.hasOwn(list.repo_defaults, repo)
+    ? list.repo_defaults[repo]
+    : undefined;
+  const fallback = Object.hasOwn(list.repo_defaults, "")
+    ? list.repo_defaults[""]
+    : undefined;
+  return own ?? fallback ?? "";
 }
 
 /**
@@ -437,9 +449,17 @@ export function followColorTheme(): () => void {
     // re-fetch one the browser has, for no visible change.
     if (id === activeColorThemeId()) return;
     choices++;
+    const builtIn = findBuiltIn(id);
     // An id no built-in claims can only be one of the reader's files, and
     // trying it needs no list — the `<link>` either loads or reports an error,
     // and an error leaves the theme already in the page untouched.
-    void applyColorTheme(findBuiltIn(id) ?? userTheme(id));
+    void applyColorTheme(builtIn ?? userTheme(id));
+    if (!builtIn || id === DEFAULT_COLOR_THEME || isStaticMode()) return;
+    const before = choices;
+    void fetchThemeList().then((list) => {
+      if (!list || choices !== before) return;
+      const theme = mergeThemes(list).find((t) => t.id === id);
+      if (theme && theme.source === "user") void applyColorTheme(theme);
+    });
   });
 }

@@ -264,7 +264,11 @@ function onStorage(event: StorageEvent): void {
   // the event carries is the only thing that tells the two apart. Without this,
   // any code storing per-tab state under a colliding name would silently drive
   // a cross-tab preference.
-  if (event.storageArea && event.storageArea !== localStorage) return;
+  try {
+    if (event.storageArea && event.storageArea !== localStorage) return;
+  } catch {
+    return;
+  }
 
   if (event.key === null) {
     // `clear()` reports a null key and wipes every preference at once, so this

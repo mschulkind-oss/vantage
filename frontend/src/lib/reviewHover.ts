@@ -93,6 +93,7 @@ export function hoverTargetAt(
   )) {
     if (isReviewUI(candidate)) continue;
     const r = candidate.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
     if (clientY < r.top || clientY > r.bottom) continue;
     if (clientX < r.left || clientX > r.right) continue;
     const depth = depthWithin(container, candidate);
@@ -111,6 +112,7 @@ export function hoverTargetAt(
   for (const candidate of container.querySelectorAll<HTMLElement>("table")) {
     if (isReviewUI(candidate)) continue;
     const r = candidate.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
     if (clientY < r.top || clientY > r.bottom) continue;
     const depth = depthWithin(container, candidate);
     if (depth > tableDepth) {
@@ -129,6 +131,7 @@ export function hoverTargetAt(
     if (isReviewUI(candidate)) continue;
     if (documentText(candidate).length < MIN_PROSE_TEXT) continue;
     const r = candidate.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
     if (clientY < r.top || clientY > r.bottom) continue;
     const depth = depthWithin(container, candidate);
     if (depth > bestDepth) {

@@ -161,6 +161,29 @@ describe("asking the server", () => {
     expect(gets()).toEqual([]);
   });
 
+  it("resets sticky failed state when id changes", async () => {
+    const idA = "aaaaaaaaaaaaaaaa";
+    const idB = "bbbbbbbbbbbbbbbb";
+    vi.mocked(axios.get)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ data: { repo: "beta" } })
+      .mockReturnValueOnce(new Promise(() => {}) as never);
+
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string | null }) => usePlanningSpace(id),
+      { initialProps: { id: idA } },
+    );
+    await act(async () => {});
+    expect(result.current).toEqual({ kind: "failed" });
+
+    rerender({ id: idB });
+    await act(async () => {});
+    expect(result.current).toEqual({ kind: "found", repo: "beta" });
+
+    rerender({ id: idA });
+    expect(result.current).toBeNull();
+  });
+
   it("gives a kept answer in the hook's first render, with no wait", async () => {
     vi.mocked(axios.get).mockResolvedValue({ data: { repo: "beta" } });
     await askPlanningSpace(ID);
