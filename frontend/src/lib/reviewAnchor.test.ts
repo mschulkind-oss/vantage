@@ -292,4 +292,103 @@ describe("resolveCommentBlock", () => {
     const root = mount(block(10, "text b") + block(12, A) + block(14, A));
     expect(resolveCommentBlock(indexBlocks(root), anchor(10, HA))).toBe(null);
   });
+
+  it("resolves a single-paragraph list item or blockquote after a line shift", () => {
+    // A single-paragraph <li> or <blockquote> shares data-source-line and
+    // block_text_hash with its inner <p>. Inserting a line above moves both
+    // elements from line 10 to line 11; findHashNeighbor must count distinct
+    // lines rather than DOM elements so the comment is not orphaned.
+    const liMoved = mount(
+      `<ul><li data-source-line="11"><p data-source-line="11">Item text</p></li></ul>`,
+    );
+    const liHash = hashBlockText("Item text");
+    const liFound = resolveCommentBlock(
+      indexBlocks(liMoved),
+      anchor(10, liHash),
+    );
+    expect(liFound?.getAttribute("data-block-hash")).toBe(liHash);
+
+    const bqMoved = mount(
+      `<blockquote data-source-line="9"><p data-source-line="9">Quote text</p></blockquote>`,
+    );
+    const bqHash = hashBlockText("Quote text");
+    const bqFound = resolveCommentBlock(
+      indexBlocks(bqMoved),
+      anchor(10, bqHash),
+    );
+    expect(bqFound?.getAttribute("data-block-hash")).toBe(bqHash);
+  });
+});
+
+describe("canonicalOffsetsFromRange", () => {
+  it("resolves triple-click and Element-boundary selections", () => {
+    const el = mount(
+      `<p data-source-line="1">Hello <em>world</em>!</p><p data-source-line="2">Next</p>`,
+    );
+    const p = el.querySelectorAll("p")[0]!;
+    const nextP = el.querySelectorAll("p")[1]!;
+    const em = p.querySelector("em")!;
+    const canonical = stripBlockText(blockVisibleText(p));
+
+    // Triple-click within the block: (p, 0) .. (p, p.childNodes.length)
+    const whole = document.createRange();
+    whole.setStart(p, 0);
+    whole.setEnd(p, p.childNodes.length);
+    expect(canonicalOffsetsFromRange(p, whole)).toEqual({
+      offset: 0,
+      length: canonical.length,
+    });
+
+    // Triple-click ending at the start of the next block: (p, 0) .. (nextP, 0)
+    const toNext = document.createRange();
+    toNext.setStart(p, 0);
+    toNext.setEnd(nextP, 0);
+    expect(canonicalOffsetsFromRange(p, toNext)).toEqual({
+      offset: 0,
+      length: canonical.length,
+    });
+
+    // Element-boundary selection around inline formatting: (p, 1) .. (p, 2)
+    const aroundEm = document.createRange();
+    aroundEm.setStart(p, 1);
+    aroundEm.setEnd(p, 2);
+    expect(canonicalOffsetsFromRange(p, aroundEm)).toEqual({
+      offset: 6,
+      length: 5,
+    });
+
+    // Starting at the end of an inline element: (em, 1) .. (lastText, 1)
+    const afterEm = document.createRange();
+    afterEm.setStart(em, em.childNodes.length);
+    afterEm.setEnd(p.lastChild!, 1);
+    expect(canonicalOffsetsFromRange(p, afterEm)).toEqual({
+      offset: 11,
+      length: 1,
+    });
+  });
+
+  it("resolves selections starting or ending at Text.length", () => {
+    const el = mount(`<p data-source-line="1"><em>Hello</em> world </p>`);
+    const p = el.firstElementChild as HTMLElement;
+    const helloText = p.querySelector("em")!.firstChild as Text;
+    const worldText = p.lastChild as Text;
+
+    // Start at Text.length of the first text node, end at Text.length of the second
+    const r = document.createRange();
+    r.setStart(helloText, helloText.data.length);
+    r.setEnd(worldText, worldText.data.length);
+    expect(canonicalOffsetsFromRange(p, r)).toEqual({
+      offset: 5,
+      length: 6,
+    });
+
+    // Start at Text.length of the trailing text node (collapsed at end)
+    const atEnd = document.createRange();
+    atEnd.setStart(worldText, worldText.data.length);
+    atEnd.setEnd(worldText, worldText.data.length);
+    expect(canonicalOffsetsFromRange(p, atEnd)).toEqual({
+      offset: 11,
+      length: 0,
+    });
+  });
 });

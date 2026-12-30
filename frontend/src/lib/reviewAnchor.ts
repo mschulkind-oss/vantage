@@ -256,18 +256,18 @@ export function findHashNeighbor(
   const candidates = index.byHash.get(targetHash);
   if (!candidates) return null;
   let best: HTMLElement | null = null;
-  let found = 0;
+  const lines = new Set<number>();
   for (const cand of candidates) {
     const lineAttr = cand.getAttribute("data-source-line");
     if (!lineAttr) continue;
     const line = Number.parseInt(lineAttr, 10);
     if (!Number.isFinite(line)) continue;
     if (Math.abs(line - centerLine) > radius) continue;
-    found++;
+    lines.add(line);
     best = cand;
   }
-  // Several equal blocks in range cannot be told apart: ambiguous, never guessed.
-  return found === 1 ? best : null;
+  // Blocks sharing a line (a container and its first child) are one place.
+  return lines.size === 1 ? best : null;
 }
 
 /**
@@ -402,6 +402,32 @@ export function rangeFromCanonicalOffsets(
 }
 
 /**
+ * Whether `textNode` lies at or after the DOM boundary `(container, offset)`
+ * when `container` is not a Text node (e.g. an Element boundary from
+ * triple-click or inline-formatting selection).
+ */
+function isNodeAtOrAfterBoundary(
+  textNode: Text,
+  container: Node,
+  offset: number,
+): boolean {
+  if (offset < container.childNodes.length) {
+    const target = container.childNodes[offset];
+    if (textNode === target) return true;
+    const pos = target.compareDocumentPosition(textNode);
+    return Boolean(
+      pos &
+      (Node.DOCUMENT_POSITION_CONTAINED_BY | Node.DOCUMENT_POSITION_FOLLOWING),
+    );
+  }
+  const pos = container.compareDocumentPosition(textNode);
+  return (
+    Boolean(pos & Node.DOCUMENT_POSITION_FOLLOWING) &&
+    !(pos & Node.DOCUMENT_POSITION_CONTAINED_BY)
+  );
+}
+
+/**
  * Compute a canonical-space offset/length describing the user's selection
  * within the given block.  Returns null if the selection's start isn't
  * inside the block.
@@ -411,6 +437,14 @@ export function canonicalOffsetsFromRange(
   range: Range,
 ): { offset: number; length: number } | null {
   if (!block.contains(range.startContainer)) return null;
+  const startEl =
+    range.startContainer instanceof Element
+      ? range.startContainer
+      : range.startContainer.parentElement;
+  if (startEl?.closest(REVIEW_UI_SELECTOR)) return null;
+
+  const startIsText = range.startContainer.nodeType === Node.TEXT_NODE;
+  const endIsText = range.endContainer.nodeType === Node.TEXT_NODE;
 
   const map: { node: Text; rawIdx: number }[] = [];
   let inSpace = true;
@@ -427,41 +461,77 @@ export function canonicalOffsetsFromRange(
   let endCanonical = -1;
   let n: Node | null;
   while ((n = walker.nextNode())) {
-    const text = (n as Text).data;
+    const textNode = n as Text;
+    const text = textNode.data;
+    if (
+      !startIsText &&
+      startCanonical < 0 &&
+      isNodeAtOrAfterBoundary(textNode, range.startContainer, range.startOffset)
+    ) {
+      startCanonical = map.length;
+    }
+    if (
+      !endIsText &&
+      endCanonical < 0 &&
+      isNodeAtOrAfterBoundary(textNode, range.endContainer, range.endOffset)
+    ) {
+      endCanonical = map.length;
+    }
     for (let i = 0; i < text.length; i++) {
-      const isStart = n === range.startContainer && i === range.startOffset;
-      const isEnd = n === range.endContainer && i === range.endOffset;
-      if (isStart) startCanonical = map.length;
-      if (isEnd) endCanonical = map.length;
+      if (
+        startIsText &&
+        n === range.startContainer &&
+        i === range.startOffset
+      ) {
+        startCanonical = map.length;
+      }
+      if (endIsText && n === range.endContainer && i === range.endOffset) {
+        endCanonical = map.length;
+      }
       const ch = text[i];
       if (/\s/u.test(ch)) {
         if (!inSpace && map.length > 0) {
-          map.push({ node: n as Text, rawIdx: i });
+          map.push({ node: textNode, rawIdx: i });
           inSpace = true;
         }
       } else {
-        map.push({ node: n as Text, rawIdx: i });
+        map.push({ node: textNode, rawIdx: i });
         inSpace = false;
       }
     }
-    if (n === range.endContainer && range.endOffset === text.length) {
+    if (
+      startIsText &&
+      n === range.startContainer &&
+      range.startOffset === text.length
+    ) {
+      startCanonical = map.length;
+    }
+    if (
+      endIsText &&
+      n === range.endContainer &&
+      range.endOffset === text.length
+    ) {
       endCanonical = map.length;
     }
   }
+
+  if (startCanonical < 0) {
+    if (startIsText) return null;
+    startCanonical = map.length;
+  }
+  if (endCanonical < 0) endCanonical = map.length;
 
   // Trim trailing whitespace from canonical map (matches trim()).
   while (map.length > 0) {
     const last = map[map.length - 1];
     const ch = last.node.data[last.rawIdx];
     if (/\s/u.test(ch)) {
-      if (startCanonical > map.length - 1) startCanonical = map.length - 1;
-      if (endCanonical > map.length) endCanonical = map.length;
       map.pop();
+      if (startCanonical > map.length) startCanonical = map.length;
+      if (endCanonical > map.length) endCanonical = map.length;
     } else break;
   }
 
-  if (startCanonical < 0) return null;
-  if (endCanonical < 0) endCanonical = map.length;
   const length = Math.max(0, endCanonical - startCanonical);
   return { offset: startCanonical, length };
 }
