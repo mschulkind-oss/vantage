@@ -444,7 +444,7 @@ function useScrollRestore(
     // shell, in a commit of its own before the first paint.
     if (!ready || scroller === null || restoredRef.current) return;
     restoredRef.current = true;
-    const target = scrollPositions.get(key);
+    const target = scrollPositions.get(keyRef.current);
     if (target === undefined) return;
     restoringRef.current = true;
     const restore = () => {
@@ -470,7 +470,7 @@ function useScrollRestore(
       window.addEventListener(type, stop, true);
     }
     return stop;
-  }, [key, ready, rootRef, scroller]);
+  }, [ready, rootRef, scroller]);
 
   return save;
 }
@@ -2715,12 +2715,14 @@ export const PlanningPage: React.FC = () => {
   const [shrinking, setShrinking] = useState<
     ReadonlyMap<string, { height: number; paintedCard: HTMLElement | null }>
   >(() => new Map());
+  const [growing, setGrowing] = useState<ReadonlySet<string>>(() => new Set());
   const [shrinkingFrame, setShrinkingFrame] = useState(current?.needsYou);
   if (shrinkingFrame !== current?.needsYou) {
     // An explicit layout replaces this frame. Its rows must not inherit old
     // departures, even when they have the same keys or are mounted anew.
     setShrinkingFrame(current?.needsYou);
     setShrinking(new Map());
+    setGrowing(new Set());
   }
   const shrunk = useCallback((key: string) => {
     setShrinking((prev) => {
@@ -2736,10 +2738,17 @@ export const PlanningPage: React.FC = () => {
   // the way a departure is: the card grows from no height at all, so what is
   // below the shrink moves once and not in a jump
   // (docs/reference/planning-index.md §6.4).
-  const [growing, setGrowing] = useState<ReadonlySet<string>>(new Set());
   const [expandedScopes, setExpandedScopes] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [activeRepo, setActiveRepo] = useState(repo);
+  if (activeRepo !== repo) {
+    setActiveRepo(repo);
+    setFolds(new Map());
+    setOpenedBuilding(false);
+    setOwn(new Set());
+    setExpandedScopes(new Set());
+  }
   const grown = useCallback((key: string) => {
     setGrowing((prev) => {
       if (!prev.has(key)) return prev;
@@ -2752,17 +2761,33 @@ export const PlanningPage: React.FC = () => {
   // joined so far. A ref, because the answer's callback is not rebuilt on every
   // layout (`shownByRef`'s bargain), and read when pressed, so it is the layout
   // on screen that answers.
-  const joiningRef = useRef<QuestionEntry | undefined>(undefined);
+  const joiningRef = useRef<{
+    joining: QuestionEntry | undefined;
+    opened: ReadonlySet<string>;
+    shrunk: ReadonlySet<string>;
+  } | null>(null);
   useEffect(() => {
-    joiningRef.current = current?.needsYou.more[current.inPlace.joined];
+    joiningRef.current =
+      current === null
+        ? null
+        : {
+            joining: current.needsYou.more[current.inPlace.joined],
+            opened: current.inPlace.opened,
+            shrunk: current.inPlace.shrunk,
+          };
   }, [current]);
   const answeredHere = useCallback(
     (cardKey: string, height: number, paintedCard: HTMLElement | null) => {
       const key = shownByRef.get(cardKey);
       if (key !== undefined) {
-        const joining = joiningRef.current;
-        if (joining !== undefined) {
-          const joined = itemKey(joining.question);
+        const info = joiningRef.current;
+        if (
+          info !== null &&
+          info.joining !== undefined &&
+          !info.opened.has(key) &&
+          !info.shrunk.has(key)
+        ) {
+          const joined = itemKey(info.joining.question);
           setGrowing((prev) => new Set(prev).add(joined));
         }
         setShrinking((prev) => new Map(prev).set(key, { height, paintedCard }));
@@ -2837,6 +2862,7 @@ export const PlanningPage: React.FC = () => {
       const { shown: on, extraBlocks: extra } = blocksRef.current;
       const hash = on?.inputs.hashes[question.path];
       const extraKey = extraBlockKey(hash, at);
+      const layoutBefore = refreshInputs.current.layout;
       const fresh = await refreshCard(key);
       if (
         !fresh &&
@@ -2872,6 +2898,7 @@ export const PlanningPage: React.FC = () => {
           return next;
         });
       }
+      if (refreshInputs.current.layout !== layoutBefore) return;
       focusRef.current = { key, on: "card", onlyIfLost: false };
       changeInPlace((s) => openRow(s.inPlace, key));
     },
@@ -3037,6 +3064,13 @@ export const PlanningPage: React.FC = () => {
   const sectionsIn = shown !== null && frameReady;
   const sectionsRef = useRef<HTMLDivElement>(null);
   const hashTriedRef = useRef(false);
+  const hashTriedRepoRef = useRef(repo);
+  useLayoutEffect(() => {
+    if (hashTriedRepoRef.current !== repo) {
+      hashTriedRepoRef.current = repo;
+      hashTriedRef.current = false;
+    }
+  }, [repo]);
   useLayoutEffect(() => {
     if (!sectionsIn || hashTriedRef.current) return;
     hashTriedRef.current = true;
@@ -3697,6 +3731,13 @@ export const PlanningPage: React.FC = () => {
   // text's inputs ask for anything: they then wait for its answer rather
   // than make a third (§6.7).
   const restAskedRef = useRef(false);
+  const restAskedRepoRef = useRef(repo);
+  useLayoutEffect(() => {
+    if (restAskedRepoRef.current !== repo) {
+      restAskedRepoRef.current = repo;
+      restAskedRef.current = false;
+    }
+  }, [repo]);
   // The box's text changed (§6.16): an understood text whose canonical text
   // is not the applied filter's becomes it, in a transition, so the box's
   // own echo never waits on the layout; a text that is not understood

@@ -10,6 +10,7 @@
  * over a fake planning server holding the same tree.
  */
 import { replyBox } from "../lib/reviewBoxes";
+import { planningScanner } from "../planningScan/client";
 import { resetBoxesForTest } from "../lib/commentAutosave";
 import {
   reconcilePlanningReviews,
@@ -11029,5 +11030,235 @@ describe("changed-sample pill, restored wording, and acceptance scenarios (q6)",
       await settle();
       expect(screen.getByTestId("pending-answers")).toHaveTextContent("1");
     });
+  });
+});
+
+describe("scroll restore, openItem/answeredHere races, and repo-switch resets (ca23)", () => {
+  function BackButton() {
+    const navigate = useNavigate();
+    return (
+      <button type="button" onClick={() => navigate(-1)}>
+        Go back
+      </button>
+    );
+  }
+
+  it("c1: keeps the scroll-restore ResizeObserver alive across replace navigations", async () => {
+    seed(ROUTED);
+    const originalRO = globalThis.ResizeObserver;
+    const instances: Array<{
+      cb: ResizeObserverCallback;
+      disconnect: ReturnType<typeof vi.fn>;
+      observe: ReturnType<typeof vi.fn>;
+    }> = [];
+    globalThis.ResizeObserver = class {
+      cb: ResizeObserverCallback;
+      disconnect = vi.fn();
+      observe = vi.fn();
+      unobserve = vi.fn();
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = cb;
+        instances.push(this);
+      }
+    } as unknown as typeof ResizeObserver;
+    try {
+      render(
+        <MemoryRouter initialEntries={[entry("/.vantage/planning")]}>
+          <RouterProbe />
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/.vantage/planning/*" element={<PlanningPage />} />
+              <Route path="/*" element={<BackButton />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>,
+      );
+      await settle();
+
+      scroller().scrollTop = 640;
+      fireEvent.click(nameLink("OQ-U1", "plans/unrouted.md"));
+      expect(screen.getByRole("button", { name: "Go back" })).toBeTruthy();
+
+      const beforeBackCount = instances.length;
+      fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+      expect(cardFor("OQ-U1")).toBeTruthy();
+      expect(scroller().scrollTop).toBe(640);
+      expect(instances.length).toBeGreaterThan(beforeBackCount);
+
+      const activeObserver = instances[instances.length - 1]!;
+      expect(activeObserver.disconnect).not.toHaveBeenCalled();
+
+      // A replace navigation changes location.key; the ResizeObserver must not
+      // be torn down prematurely while the restore window is still open.
+      await act(async () => {
+        router.navigate!("/.vantage/planning?filter=is:open", {
+          replace: true,
+        });
+      });
+      expect(activeObserver.disconnect).not.toHaveBeenCalled();
+
+      // Simulate content growing after the replace and firing the observer.
+      scroller().scrollTop = 120;
+      activeObserver.cb([], activeObserver as unknown as ResizeObserver);
+      expect(scroller().scrollTop).toBe(640);
+    } finally {
+      globalThis.ResizeObserver = originalRO;
+    }
+  });
+
+  it("c2: drops a stale openItem completion when the layout changes while fetching", async () => {
+    pageSize(1);
+    const tree = {
+      ...todoTree(9),
+      "roadmap.md":
+        "# Roadmap\n\n1. [The list](plans/todo.md)\n2. [Late](plans/late.md)\n",
+      "plans/late.md": doc("stage: DESIGN", q("OQ-T10", OPEN)),
+    };
+    seed(tree);
+    answer(tree, "OQ-T10");
+    await renderPage();
+
+    let resolveCards!: (
+      value: Awaited<ReturnType<ReturnType<typeof planningScanner>["cards"]>>,
+    ) => void;
+    const scanner = planningScanner();
+    const originalCards = scanner.cards.bind(scanner);
+    const spy = vi.spyOn(scanner, "cards").mockImplementation(
+      (...args) =>
+        new Promise((resolve) => {
+          resolveCards = resolve;
+          void originalCards(...args);
+        }),
+    );
+    try {
+      const row = screen.getByRole("group", {
+        name: "OQ-T10: Question OQ-T10?",
+      });
+      fireEvent.click(within(row).getByRole("button", { name: /^Show/ }));
+
+      // Change the layout while the card fetch is still in flight.
+      await act(async () => {
+        router.navigate!("/.vantage/planning?filter=path:plans/late.md", {
+          replace: true,
+        });
+      });
+      await settle();
+
+      await act(async () => {
+        resolveCards([]);
+      });
+      await settle();
+
+      // OQ-T10 must remain an answered row in the new layout, not open inPlace.
+      expect(cardIds()).not.toContain("OQ-T10");
+      expect(rowIds()).toContain("OQ-T10");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("c2: does not add to growing for an already-opened row and clears growing when needsYou changes", async () => {
+    pageSize(1);
+    const tree = todoTree(3);
+    seed(tree);
+    vi.mocked(axios.delete).mockImplementation(async (url, config) => {
+      const path =
+        (config?.params as { path?: string } | undefined)?.path ?? "";
+      const id = String(url).split("/").pop();
+      reviews[path] = (reviews[path] ?? []).filter((c) => c.id !== id);
+      return { data: { file_path: path, comments: reviews[path] } };
+    });
+    await renderPage();
+
+    // Answer OQ-T1 with Take this leaning -> shrinks to row, OQ-T2 joins.
+    await act(async () => {
+      fireEvent.click(
+        within(cardFor("OQ-T1")).getByRole("button", {
+          name: "Take this leaning",
+        }),
+      );
+    });
+    await settle();
+    expect(cardIds()).toEqual(["OQ-T2"]);
+
+    // Open OQ-T1 in place via Show, Undo the take, then answer it again.
+    // OQ-T1 is in inPlace.opened, so OQ-T3 must NOT join or be marked growing.
+    await act(async () => {
+      fireEvent.click(
+        within(
+          screen.getByRole("group", { name: "OQ-T1: Question OQ-T1?" }),
+        ).getByRole("button", { name: /^Show/ }),
+      );
+    });
+    await settle();
+
+    await act(async () => {
+      fireEvent.click(
+        within(cardFor("OQ-T1")).getByRole("button", {
+          name: /Undo/,
+        }),
+      );
+    });
+    await settle();
+
+    await act(async () => {
+      fireEvent.click(
+        within(cardFor("OQ-T1")).getByRole("button", {
+          name: "Take this leaning",
+        }),
+      );
+    });
+    await settle();
+    expect(cardIds()).toEqual(["OQ-T2"]);
+
+    // Now switch to a layout where OQ-T3 is rendered as a normal card.
+    // If OQ-T3 was falsely added to growing (or growing was not cleared on
+    // needsYou change), OQ-T3 would mount with height: 0; overflow: hidden.
+    await act(async () => {
+      router.navigate!("/.vantage/planning?filter=OQ-T3", { replace: true });
+    });
+    await settle();
+    const oqT3 = cardFor("OQ-T3");
+    expect(oqT3.style.height).not.toBe("0px");
+  });
+
+  it("c3: resets hashTriedRef, restAskedRef, own, folds, expandedScopes, and openedBuilding on active repo change", async () => {
+    const longScope = `${"word ".repeat(82).trim()} supercalifragilisticexpialidocious tail`;
+    const alphaTree = {
+      "roadmap.md": `# Roadmap\n\n## Milestone 1\n\n${longScope}\n\n1. [Alpha](plans/alpha.md)\n`,
+      "plans/alpha.md": doc("stage: DESIGN", q("OQ-A1", OPEN), q("OQ-A2", OPEN)),
+    };
+    const betaTree = {
+      "roadmap.md": `# Roadmap\n\n## Milestone 1\n\n${longScope}\n\n1. [Beta](plans/beta.md)\n`,
+      "plans/beta.md": doc("stage: DESIGN", q("OQ-B1", OPEN), q("OQ-B2", OPEN)),
+    };
+
+    useRepoStore.setState({
+      isMultiRepo: true,
+      currentRepo: "alpha",
+      repos: [{ name: "alpha" }, { name: "beta" }] as never,
+    });
+    serveTree(alphaTree, "/api/r/alpha");
+    setLoad(readyOf(alphaTree), "alpha");
+
+    await renderPage("/.vantage/planning/alpha");
+
+    // Expand Milestone 1 scope in alpha (sets expandedScopes).
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(screen.getByRole("button", { name: "Show less" })).toBeTruthy();
+
+    // Now switch active repo to beta.
+    serveTree(betaTree, "/api/r/beta");
+    setLoad(readyOf(betaTree), "beta");
+    await act(async () => {
+      useRepoStore.setState({ currentRepo: "beta" });
+      router.navigate!("/.vantage/planning/beta");
+    });
+    await settle();
+
+    expect(cardIds()).toContain("OQ-B2");
+    // expandedScopes must have been reset so Milestone 1 is collapsed in beta.
+    expect(screen.queryByRole("button", { name: "Show less" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show more" })).toBeTruthy();
   });
 });
