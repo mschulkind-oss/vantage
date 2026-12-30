@@ -1267,6 +1267,18 @@ function whyNothingMatches(
       return { kind: "state", terms: states.map((t) => t.text), ...kept };
     }
   }
+  if (sectionTerms.length > 0 && states.length > 0) {
+    const kept = keptCount(index, sections, stateless);
+    if (keepsAny(kept)) {
+      return {
+        kind: "sections",
+        terms: filter.terms
+          .filter((t) => t.key === "section" || t.key === "is")
+          .map((t) => t.text),
+        ...kept,
+      };
+    }
+  }
   const excluded = filter.terms.filter(
     (term) => term.key === "text" && term.exclude,
   );
@@ -1294,6 +1306,25 @@ function whyNothingMatches(
             .map((t) => t.text),
           withState: true,
           ...both,
+        };
+      }
+    }
+    if (sectionTerms.length > 0) {
+      const all = keptCount(index, sections, {
+        ...stateless,
+        excludedNeedles: [],
+      });
+      if (keepsAny(all)) {
+        return {
+          kind: "excluded",
+          terms: filter.terms
+            .filter(
+              (t) =>
+                t.key === "section" || t.key === "is" || excluded.includes(t),
+            )
+            .map((t) => t.text),
+          withState: true,
+          ...all,
         };
       }
     }
@@ -1346,6 +1377,12 @@ export function applyPlanningFilter(
         }),
       ]),
   );
+  const isOpenRef = (ref: QuestionRef) => {
+    const q = questionOf(index, ref);
+    return q !== undefined && questionState(index, q) === "open";
+  };
+  const hasOpen = (refs: readonly QuestionRef[] | null | undefined) =>
+    refs?.some(isOpenRef) ?? false;
   const filtered: PlanningSections = {
     roadmaps: sections.roadmaps.map((roadmap) => {
       const kept = keptRoutes.get(roadmap.path);
@@ -1355,18 +1392,11 @@ export function applyPlanningFilter(
     }),
     chosenRoadmap: sections.chosenRoadmap,
     stagesDeclared: sections.stagesDeclared,
-    nothingNeedsYou: !index.documents.some(
-      (doc) =>
-        isLive(index, doc) &&
-        doc.questions.some(
-          (q) =>
-            questionState(index, q) === "open" &&
-            keepsQuestionWith(
-              { ...c, sections: NO_SECTIONS },
-              q,
-              questionState(index, q),
-            ),
-        ),
+    nothingNeedsYou: !(
+      hasOpen(needsYou) ||
+      hasOpen(onOtherRoadmaps) ||
+      hasOpen(unrouted) ||
+      [...keptRoutes.values()].some(hasOpen)
     ),
     needsYou,
     onOtherRoadmaps,
@@ -1404,10 +1434,6 @@ export function applyPlanningFilter(
             .map((term) => term.text)
             .join(" ");
 
-  const isOpenRef = (ref: QuestionRef) => {
-    const q = questionOf(index, ref);
-    return q !== undefined && questionState(index, q) === "open";
-  };
   // Every roadmap but the chosen one that routes a kept question the chosen
   // one does not list, with how many it routes (§6.15). A question two of them
   // route counts once in `onOtherRoadmaps` and once under each roadmap here.

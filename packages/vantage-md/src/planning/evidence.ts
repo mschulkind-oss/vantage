@@ -5,6 +5,7 @@
  * first column holds, and the hashes of a document's anchorable blocks.
  */
 import type { Nodes, Root, RootContent, TableRow } from "mdast";
+import { listIsLoose } from "../directiveTargets.js";
 import { VANTAGE_OQ_ID } from "../vantageDirectives.js";
 
 const K = new Uint32Array([
@@ -305,7 +306,7 @@ export function blockLines(
     const hash = blockTextHash(textOf(node));
     lines[hash] = Object.hasOwn(lines, hash) ? 0 : start + lineOffset;
   };
-  const walk = (node: Nodes, tight: boolean): void => {
+  const walk = (node: Nodes, tight: boolean, looseList: boolean): void => {
     if (withheld?.has(node)) return;
     switch (node.type) {
       case "paragraph":
@@ -320,9 +321,15 @@ export function blockLines(
         add(node);
     }
     if (!("children" in node)) return;
-    const unwrap = node.type === "listItem" && node.spread !== true;
-    for (const child of node.children as Nodes[]) walk(child, unwrap);
+    if (node.type === "list") {
+      const loose = listIsLoose(node);
+      for (const child of node.children as Nodes[]) walk(child, false, loose);
+      return;
+    }
+    const unwrap =
+      node.type === "listItem" && !looseList && node.spread !== true;
+    for (const child of node.children as Nodes[]) walk(child, unwrap, false);
   };
-  walk(root, false);
+  walk(root, false, false);
   return lines;
 }

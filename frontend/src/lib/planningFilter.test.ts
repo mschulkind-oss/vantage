@@ -2751,4 +2751,14 @@ describe("the filter notice (§6.18)", () => {
       );
     }
   });
+
+  it("respects section: terms in nothingNeedsYou and never returns kind: words without words", () => {
+    expect(apply("section:nonexistent").sections.nothingNeedsYou).toBe(true);
+    expect(
+      apply("section:nonexistent is:open").summary.nothingMatches?.kind,
+    ).not.toBe("words");
+    expect(
+      apply("section:nonexistent -outer").summary.nothingMatches?.kind,
+    ).not.toBe("words");
+  });
 });

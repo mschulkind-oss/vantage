@@ -217,4 +217,24 @@ describe("ledger entries", () => {
     expect(fields[0]?.value).toBe("x".repeat(600));
     expect(fields[1]?.value).toBe(`${"y".repeat(599)}…`);
   });
+
+  it("tracks parent listIsLoose in blockLines for single-paragraph items in a loose list", () => {
+    const doc = planning(
+      [
+        "---",
+        "stage: SKETCH",
+        "---",
+        "",
+        "# Plan",
+        "",
+        "- Tight item in loose list",
+        "",
+        "- Loose item",
+        "",
+        "  Second paragraph",
+        "",
+      ].join("\n"),
+    );
+    expect(Object.values(doc.blockLines)).toContain(0);
+  });
 });

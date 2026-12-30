@@ -2,6 +2,7 @@ import { VANTAGE_OQ_ID } from "../vantageDirectives.js";
 import { isRoadmapPath, type StageRole } from "./config.js";
 import { findDocument, type PlanningIndex } from "./model.js";
 import type {
+  BlockedOn,
   PlanningDocument,
   PlanningInlineItem,
   PlanningQuestion,
@@ -372,12 +373,16 @@ export function deriveRoadmapBoard(
               routedQuestionKeys.push(qKey);
             }
           }
+          const blockerKey = (q: PlanningQuestion, b: BlockedOn): string =>
+            `q:${q.path}\u0000${q.id}\u0000${b.kind}\u0000${
+              b.kind === "target"
+                ? `${b.target ?? b.raw}\u0000${b.fragment ?? ""}`
+                : b.name
+            }`;
           if (byId !== null) {
             for (const q of byId) {
               for (const b of waitingBlockedOn(index, q)) {
-                blockerKeys.push(
-                  `q:${q.path}\u0000${q.id}\u0000${b.kind}\u0000${b.kind === "target" ? (b.target ?? b.raw) : b.name}`,
-                );
+                blockerKeys.push(blockerKey(q, b));
               }
             }
           } else {
@@ -388,9 +393,7 @@ export function deriveRoadmapBoard(
             }
             for (const q of document.questions) {
               for (const b of waitingBlockedOn(index, q)) {
-                blockerKeys.push(
-                  `q:${q.path}\u0000${q.id}\u0000${b.kind}\u0000${b.kind === "target" ? (b.target ?? b.raw) : b.name}`,
-                );
+                blockerKeys.push(blockerKey(q, b));
               }
             }
           }
@@ -445,7 +448,9 @@ export function deriveRoadmapBoard(
         scope: section.scope,
         kind: classifyRoadmapSection(section.heading),
         items,
-        inlineItems: section.inlineItems ?? [],
+        inlineItems: (section.inlineItems ?? []).filter(
+          (item) => !byListItem.has(item.line),
+        ),
         documentCount: documents.size,
         stageCounts: stageCountsOf(index, [...documents.values()]),
         openQuestionCount: questions.size,

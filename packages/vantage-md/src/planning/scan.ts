@@ -1196,11 +1196,9 @@ function extractInlineItem(
   item: Nodes,
   bodyLineOffset: number,
   subheading: string | null,
-  linkedListLines: ReadonlySet<number>,
 ): PlanningInlineItem | null {
   if (item.type !== "listItem" || item.position === undefined) return null;
   const line = item.position.start.line + bodyLineOffset;
-  if (linkedListLines.has(line)) return null;
 
   const firstPara = (item.children as Nodes[]).find(
     (child) => child.type === "paragraph",
@@ -1246,12 +1244,6 @@ function sectionsOf(
   links: readonly PlanningLink[],
   withheld: ReadonlySet<Nodes>,
 ): PlanningSection[] {
-  const linkedListLines = new Set<number>();
-  for (const link of links) {
-    if (link.listItemLine !== undefined) {
-      linkedListLines.add(link.listItemLine);
-    }
-  }
   const sections: PlanningSection[] = [];
   const children = root.children as Nodes[];
   children.forEach((node, index) => {
@@ -1277,12 +1269,7 @@ function sectionsOf(
       if (next.type === "list") {
         for (const item of next.children as Nodes[]) {
           if (withheld.has(item)) continue;
-          const parsed = extractInlineItem(
-            item,
-            bodyLineOffset,
-            subheading,
-            linkedListLines,
-          );
+          const parsed = extractInlineItem(item, bodyLineOffset, subheading);
           if (parsed !== null) inlineItems.push(parsed);
         }
       }
@@ -1868,7 +1855,7 @@ export function scanPlanningDocument(
       questions,
       links,
       sections: sectionsOf(root, parsed.bodyLineOffset, links, state.withheld),
-      ids: idsOf(source),
+      ids: idsOf(parsed.body),
       directiveIds: [...first.keys()],
       ...claimCounts(claims),
       ledgerIds: ledgerIds(root, textOf, state.withheld),

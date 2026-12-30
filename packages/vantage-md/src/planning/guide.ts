@@ -32,6 +32,7 @@ import {
 } from "./sectionGuide.js";
 import {
   isLive,
+  questionState,
   waitingDependsOn,
   type PlanningSections,
   type QuestionRef,
@@ -227,15 +228,21 @@ export function idProblems(
 
 /** Whether a title names `id` as a whole token, not inside a longer one. */
 function titleNames(title: string, id: string): boolean {
-  const at = title.indexOf(id);
-  if (at < 0) return false;
-  const after = title[at + id.length];
-  const before = at === 0 ? undefined : title[at - 1];
   const word = /[A-Za-z0-9-]/;
-  return (
-    (before === undefined || !word.test(before)) &&
-    (after === undefined || !word.test(after))
-  );
+  let from = 0;
+  while (true) {
+    const at = title.indexOf(id, from);
+    if (at < 0) return false;
+    const before = at === 0 ? undefined : title[at - 1];
+    const after = title[at + id.length];
+    if (
+      (before === undefined || !word.test(before)) &&
+      (after === undefined || !word.test(after))
+    ) {
+      return true;
+    }
+    from = at + 1;
+  }
 }
 
 /**
@@ -672,7 +679,7 @@ function documentItem(
   if (blocked.length > 0) facts.push(`blocked on ${blocked.join(", ")}`);
   if (open && doc !== undefined) {
     const named = doc.questions
-      .filter((q) => q.state === "open")
+      .filter((q) => questionState(index, q) === "open")
       .map((q) => q.id ?? `line ${q.unitLine}`);
     if (named.length > 0) facts.push(`open: ${named.join(", ")}`);
   }

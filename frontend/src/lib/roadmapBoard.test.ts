@@ -45,7 +45,12 @@ describe("sections of a scanned document", () => {
       "# T\n\n## One *a*\n\nFirst para\nwraps.\n\nSecond.\n\n- [x](a.md)\n\n### Sub\n\n[y](b.md)\n\n## Two\n\n- list\n",
     );
     expect(d.sections).toEqual([
-      { heading: "One a", line: 3, scope: "First para wraps. Second." },
+      {
+        heading: "One a",
+        line: 3,
+        scope: "First para wraps. Second.",
+        inlineItems: [{ title: "x", detail: null, line: 10 }],
+      },
       {
         heading: "Two",
         line: 16,
@@ -295,5 +300,39 @@ describe("isDoneRoadmapItem and roadmapStageCounts", () => {
     expect(roadmapStageCounts(index, [live])).toEqual([
       { stage: "SKETCH", role: "open", count: 1 },
     ]);
+  });
+
+  it("keeps inline list items that link to non-planning repo files", () => {
+    const b = board({
+      "roadmap.md": doc(
+        "SKETCH",
+        [
+          "## A",
+          "",
+          "- [Design](a.md) — planning doc",
+          "- [Code](src/app.ts) — TypeScript file",
+          "- [Server](cmd/main.go) — Go file",
+          "- [Readme](README.md) — non-planning markdown",
+          "",
+        ].join("\n"),
+      ),
+      "a.md": doc("SKETCH"),
+    });
+    const m = b.sections[0]!;
+    expect(m.items.map((i) => i.target)).toEqual(["a.md"]);
+    expect(m.inlineItems.map((i) => i.title)).toEqual([
+      "Code — TypeScript file",
+      "Server — Go file",
+      "Readme — non-planning markdown",
+    ]);
+  });
+
+  it("deduplicates waitingBlockedOn including fragment", () => {
+    const b = board({
+      "roadmap.md": doc("SKETCH", "## A\n\n- [Plan](b.md)\n"),
+      "a.md": doc("SKETCH", `${oq("OQ-1")}${oq("OQ-2")}`),
+      "b.md": doc("SKETCH", oq("OQ-3", "\u{1F512}", "a.md#OQ-1, a.md#OQ-2")),
+    });
+    expect(b.sections[0]?.items[0]?.blockedCount).toBe(2);
   });
 });

@@ -672,4 +672,47 @@ describe("the compact request", () => {
     expect(text).not.toContain("OQ-B1");
     expect(planningRequestCount(index, sections, "compact", keeps)).toBe(1);
   });
+
+  it("checks all occurrences of id in titleNames and uses questionState for disagrees", () => {
+    const customIndex = indexOf(
+      {
+        "docs/a.md": doc(
+          "stage: BUILT",
+          [
+            "1. \u{2705} **OQ-A1: Done?**",
+            "",
+            `   ${questionDirective("\u{2705}", "OQ-A1", "Yes.")}`,
+            "",
+            "   **Answer:** Done.",
+            "",
+          ].join("\n"),
+        ),
+        "docs/b.md": doc(
+          "stage: BUILT",
+          [
+            "1. \u{1F512} **OQ-B1: Unblocked?**",
+            "",
+            `   ${questionDirective("\u{1F512}", "OQ-B1", "Yes.", "a.md#OQ-A1")}`,
+            "",
+            "   Waits on OQ-A1.",
+            "",
+            "2. \u{1F4AC} **About OQ-B20 and OQ-B2?**",
+            "",
+            '   <!-- vantage: question leaning="Yes." -->',
+            "",
+            "   Mentions OQ-B2 in body.",
+            "",
+          ].join("\n"),
+        ),
+      },
+      { stages: STAGES },
+    );
+    expect(idProblems(customIndex).map((p) => p.id)).toContain("OQ-B2");
+    const customSections = derivePlanningSections(customIndex);
+    const req = planningAgentRequest(customIndex, customSections, {
+      repository: REPO,
+      ids: ["disagrees"],
+    });
+    expect(req).toContain("open: OQ-B1");
+  });
 });

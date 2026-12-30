@@ -1466,3 +1466,22 @@ describe("resolveRepoLink", () => {
     expect(resolveRepoLink("docs/design/a.md", href)).toEqual(expected);
   });
 });
+
+describe("idsOf", () => {
+  it("scans the body only so frontmatter depends-on targets do not enter doc.ids", () => {
+    const doc = planning(
+      [
+        "---",
+        "stage: SKETCH",
+        "depends-on:",
+        "  - other.md#OQ-OTHER1",
+        "---",
+        "",
+        "# Plan",
+        "",
+        "Body mentions OQ-LOCAL1.",
+      ].join("\n"),
+    );
+    expect(doc.ids).toEqual(["OQ-LOCAL1"]);
+  });
+});
