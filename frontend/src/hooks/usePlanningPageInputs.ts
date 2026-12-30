@@ -113,6 +113,8 @@ export interface PageInputs {
   documents: readonly string[];
   /** The reviews request failed before these inputs were complete. */
   reviewsFailed: boolean;
+  /** The card blocks request failed before these inputs were complete. */
+  cardsFailed: boolean;
 }
 
 /** A set of inputs on screen, and what it had when it was committed. */
@@ -284,6 +286,7 @@ async function gather(
     documents.add(entry.question.path);
   }
   let reviewsFailed = false;
+  let cardsFailed = false;
   const reviews = fetchPlanningReviews(repo, [
     ...[...documents].sort(),
     ...needYouDocuments(ready.index, layout.roadmap),
@@ -335,12 +338,15 @@ async function gather(
       answers = await planningScanner().cards(repo, wants);
     } catch {
       answers = null;
+      cardsFailed = true;
     }
     wants.forEach((want, at) => {
       const k = blockKey(want.path, want.startLine);
       const answer = answers?.[at];
-      if (answer === undefined) blocks.set(k, null);
-      else if ("block" in answer) blocks.set(k, answer.block);
+      if (answer === undefined) {
+        blocks.set(k, null);
+        cardsFailed = true;
+      } else if ("block" in answer) blocks.set(k, answer.block);
       else if ("preview" in answer) previews.add(k);
       else stale.push(want);
     });
@@ -419,6 +425,7 @@ async function gather(
     previews,
     documents: [...documents].sort(),
     reviewsFailed,
+    cardsFailed,
   };
 }
 
@@ -490,7 +497,8 @@ export function loadPageInputs(
     (result) => {
       entry.result = result;
       // A superseded set is never wanted again: its version has moved on.
-      if (result === null) forget(key, entry);
+      // A set whose card blocks failed is evicted so the next visit retries.
+      if (result === null || result.cardsFailed) forget(key, entry);
     },
     () => forget(key, entry),
   );

@@ -619,4 +619,32 @@ describe("prefetchPlanningPage", () => {
     expect(asked).toHaveLength(0);
     expect(vi.mocked(axios.post)).not.toHaveBeenCalled();
   });
+
+  it("evicts failed card-block entries from the LRU cache instead of permanently caching null blocks", async () => {
+    const ready = readyOf();
+    const layout = layoutOf(ready);
+    let fail = true;
+    const asked = serve((inline) => ({
+      cards: (repo, want, options) => {
+        if (fail) return Promise.reject(new Error("worker crashed"));
+        return inline.cards(repo, want, options);
+      },
+    }));
+
+    const firstQ = layout.needsYou[0]!.question;
+    const firstKey = blockKey(firstQ.path, firstQ.block.startLine);
+
+    const first = await loadPageInputs("", ready, layout).promise;
+    expect(first).not.toBeNull();
+    expect(first!.cardsFailed).toBe(true);
+    expect(first!.blocks.get(firstKey)).toBeNull();
+    expect(heldPlanningPageInputs().cached).toEqual([]);
+
+    fail = false;
+    const second = await loadPageInputs("", ready, layout).promise;
+    expect(second).not.toBeNull();
+    expect(second!.cardsFailed).toBe(false);
+    expect(second!.blocks.get(firstKey)).not.toBeNull();
+    expect(asked).toHaveLength(2);
+  });
 });

@@ -1895,4 +1895,28 @@ describe("helpers, for a cold build", () => {
     expect(server.requests[0]?.signal?.aborted).toBe(true);
     expect(helpers.map((helper) => helper.closed)).toEqual([true, true]);
   });
+
+  it("skips queued collection from a superseded build so it cannot delete newer IDB entries", async () => {
+    const store = memoryScanStore();
+    const collectSpy = vi.spyOn(store, "collect");
+    const { core, server } = setup({}, store);
+
+    let seq2Done: Promise<BuildEvent[]> | undefined;
+    await new Promise<void>((resolve) => {
+      void core.build({ ...REQUEST, seq: 1 }, (event) => {
+        if (event.type === "ready") {
+          server.tree["plans/new.md"] = "---\nstage: DESIGN\n---\n\n# New\n";
+          seq2Done = build(core, { seq: 2 });
+          resolve();
+        }
+      });
+    });
+
+    await seq2Done;
+    await core.idle();
+
+    expect(collectSpy).toHaveBeenCalledTimes(1);
+    const stamps = await store.stamps("");
+    expect(stamps.some((s) => s.path === "plans/new.md")).toBe(true);
+  });
 });

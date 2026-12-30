@@ -1188,9 +1188,10 @@ export function scannerCore(options: ScannerCoreOptions): ScannerCore {
     // Once idle: what the stream no longer names is gone. A refused stream
     // names nothing, so it collects nothing (§11.3).
     if (!refused) {
-      background = background.then(() =>
-        cache.collect(repo, keptAfter(repo, run.seq, keep)),
-      );
+      background = background.then(() => {
+        if ((floors.get(repo) ?? -Infinity) > run.seq) return;
+        return cache.collect(repo, keptAfter(repo, run.seq, keep));
+      });
     }
   }
 

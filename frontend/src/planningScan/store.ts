@@ -172,7 +172,7 @@ function transact<T>(
   mode: IDBTransactionMode,
   stores: string[],
   owner: ScanOwner | null,
-  body: (tx: IDBTransaction) => () => T,
+  body: (tx: IDBTransaction, fail: (error: unknown) => void) => () => T,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction([META, ...stores], mode);
@@ -184,6 +184,15 @@ function transact<T>(
           tx.error ??
           new Error("The scan cache's transaction was aborted"),
       );
+    const abortWith = (error: unknown) => {
+      refused = error instanceof Error ? error : new Error(String(error));
+      try {
+        tx.abort();
+      } catch {
+        // The transaction may already be inactive or finished.
+      }
+      reject(refused);
+    };
     tx.oncomplete = () => {
       if (refused !== null || read === null) failed();
       else resolve(read());
@@ -191,7 +200,7 @@ function transact<T>(
     tx.onerror = failed;
     tx.onabort = failed;
     if (owner === null) {
-      read = body(tx);
+      read = body(tx, abortWith);
       return;
     }
     const meta = tx.objectStore(META);
@@ -199,12 +208,19 @@ function transact<T>(
     const server = meta.get(SERVER_KEY);
     // Requests complete in the order they were made: `scanner` is in.
     server.onsuccess = () => {
-      if (scanner.result !== owner.scanner || server.result !== owner.server) {
-        refused = new Error(TAKEN_OVER);
-        tx.abort();
-        return;
+      try {
+        if (
+          scanner.result !== owner.scanner ||
+          server.result !== owner.server
+        ) {
+          refused = new Error(TAKEN_OVER);
+          tx.abort();
+          return;
+        }
+        read = body(tx, abortWith);
+      } catch (error) {
+        abortWith(error);
       }
-      read = body(tx);
     };
   });
 }
@@ -257,7 +273,7 @@ export function idbScanStore(factory?: IDBFactory): ScanStore {
   const owned = <T>(
     mode: IDBTransactionMode,
     stores: string[],
-    body: (tx: IDBTransaction) => () => T,
+    body: (tx: IDBTransaction, fail: (error: unknown) => void) => () => T,
   ): Promise<T> => {
     if (db === null || owner === null) {
       return Promise.reject(new Error("The scan cache is not open"));
@@ -293,17 +309,24 @@ export function idbScanStore(factory?: IDBFactory): ScanStore {
     // Made in this same task as the transaction below, so every check made
     // after this one is against `next`, and runs after its clearing.
     owner = next;
-    await transact(db, "readwrite", RECORDS, null, (tx) => {
+    await transact(db, "readwrite", RECORDS, null, (tx, fail) => {
       const meta = tx.objectStore(META);
       const scanner = meta.get(SCANNER_KEY);
       const server = meta.get(SERVER_KEY);
       server.onsuccess = () => {
-        if (scanner.result === next.scanner && server.result === next.server) {
-          return;
+        try {
+          if (
+            scanner.result === next.scanner &&
+            server.result === next.server
+          ) {
+            return;
+          }
+          for (const name of RECORDS) tx.objectStore(name).clear();
+          meta.put(next.scanner, SCANNER_KEY);
+          meta.put(next.server, SERVER_KEY);
+        } catch (error) {
+          fail(error);
         }
-        for (const name of RECORDS) tx.objectStore(name).clear();
-        meta.put(next.scanner, SCANNER_KEY);
-        meta.put(next.server, SERVER_KEY);
       };
       return () => undefined;
     });
@@ -363,16 +386,20 @@ export function idbScanStore(factory?: IDBFactory): ScanStore {
       }),
 
     collect: (repo, keep) =>
-      owned("readwrite", RECORDS, (tx) => {
+      owned("readwrite", RECORDS, (tx, fail) => {
         for (const name of RECORDS) {
           const store = tx.objectStore(name);
           const cursor = store.openKeyCursor(repoRange(repo));
           cursor.onsuccess = () => {
-            const at = cursor.result;
-            if (at === null) return;
-            const [, path] = at.primaryKey as [string, string];
-            if (!keep.has(path)) store.delete(at.primaryKey);
-            at.continue();
+            try {
+              const at = cursor.result;
+              if (at === null) return;
+              const [, path] = at.primaryKey as [string, string];
+              if (!keep.has(path)) store.delete(at.primaryKey);
+              at.continue();
+            } catch (error) {
+              fail(error);
+            }
           };
         }
         return () => undefined;

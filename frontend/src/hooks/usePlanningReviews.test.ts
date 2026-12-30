@@ -684,4 +684,123 @@ describe("reconcilePlanningReviews (the page keeps itself current)", () => {
     noteScanSuccess("");
     expect(freshnessOf("")).toEqual({ failingSince: null, offline: false });
   });
+
+  it("does not drop a review_changed push that lands after adopt() while an older refetch is in flight", async () => {
+    stored = { "a.md": review("a.md", comment("initial")) };
+    const { result } = renderHook(() => usePlanningReviews("", ["a.md"]));
+    await waitFor(() => expect(result.current.known).toBe(true));
+
+    let resolveFirst!: (value: unknown) => void;
+    mockedPost.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+
+    // Push 1 starts refetchOne #1 (still in flight).
+    act(() => {
+      usePlanningStore.setState({ reviewEpoch: { "\na.md": 1 } });
+    });
+
+    // adopt() bumps seq while refetchOne #1 is still in flight.
+    act(() => {
+      result.current.adopt("a.md", review("a.md", comment("adopted")));
+    });
+    expect(ids(result.current.byPath["a.md"])).toEqual(["adopted"]);
+
+    // Push 2 arrives while refetchOne #1 has not yet settled.
+    stored["a.md"] = review("a.md", comment("after-adopt"));
+    act(() => {
+      usePlanningStore.setState({ reviewEpoch: { "\na.md": 2 } });
+    });
+
+    // Resolve the superseded refetchOne #1 with stale data.
+    await act(async () => {
+      resolveFirst({
+        data: {
+          reviews: [
+            {
+              path: "a.md",
+              review: review("a.md", comment("stale")),
+              evidence: evidence("a.md"),
+            },
+          ],
+        },
+      });
+    });
+
+    await waitFor(() =>
+      expect(ids(result.current.byPath["a.md"])).toEqual(["after-adopt"]),
+    );
+  });
+
+  it("does not drop a review_changed push that lands after reconcilePlanningReviews() bumps seq while refetch is in flight", async () => {
+    stored = { "a.md": review("a.md", comment("initial")) };
+    const { result } = renderHook(() => usePlanningReviews("", ["a.md"]));
+    await waitFor(() => expect(result.current.known).toBe(true));
+
+    let resolveFirst!: (value: unknown) => void;
+    mockedPost.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+
+    // Push 1 starts refetchOne #1 (still in flight).
+    act(() => {
+      usePlanningStore.setState({ reviewEpoch: { "\na.md": 1 } });
+    });
+
+    // Reconcile bumps seq while refetchOne #1 is in flight; let reconcile finish.
+    stored["a.md"] = review("a.md", comment("reconciled"));
+    let resolveReconcile!: (value: unknown) => void;
+    mockedPost.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveReconcile = resolve;
+        }),
+    );
+    const reconciling = reconcilePlanningReviews("", ["a.md"]);
+    resolveReconcile({
+      data: {
+        reviews: [
+          {
+            path: "a.md",
+            review: review("a.md", comment("reconciled")),
+            evidence: evidence("a.md"),
+          },
+        ],
+      },
+    });
+    await act(async () => {
+      await reconciling;
+    });
+
+    // Push 2 arrives while refetchOne #1 has still not settled.
+    stored["a.md"] = review("a.md", comment("after-reconcile"));
+    act(() => {
+      usePlanningStore.setState({ reviewEpoch: { "\na.md": 2 } });
+    });
+
+    // Resolve the superseded refetchOne #1.
+    await act(async () => {
+      resolveFirst({
+        data: {
+          reviews: [
+            {
+              path: "a.md",
+              review: review("a.md", comment("stale")),
+              evidence: evidence("a.md"),
+            },
+          ],
+        },
+      });
+    });
+
+    await waitFor(() =>
+      expect(ids(result.current.byPath["a.md"])).toEqual(["after-reconcile"]),
+    );
+  });
 });

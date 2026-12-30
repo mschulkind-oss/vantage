@@ -519,6 +519,7 @@ export async function reconcilePlanningReviews(
   const sent = listed.map((path) => {
     const seq = (book.seq.get(path) ?? 0) + 1;
     book.seq.set(path, seq);
+    book.inflight.delete(path);
     return { path, seq, epoch: epochOf(repo, path) };
   });
   const at = performance.now();
@@ -619,15 +620,24 @@ function refetchOne(repo: string, path: string): void {
     }
     settle();
     noteSuccess(repo, [path]);
-    if (book.seq.get(path) !== seq) return true;
-    book.read.set(path, { epoch, at });
-    hold(
-      repo,
-      { [path]: answered?.review.comments ?? NONE },
-      { [path]: answered?.evidence ?? null },
-      answered ? NO_PATHS : new Set([path]),
-      { [path]: answered?.review.comment_sessions ?? NO_SESSIONS },
-    );
+    if (book.seq.get(path) === seq) {
+      book.read.set(path, { epoch, at });
+      hold(
+        repo,
+        { [path]: answered?.review.comments ?? NONE },
+        { [path]: answered?.evidence ?? null },
+        answered ? NO_PATHS : new Set([path]),
+        { [path]: answered?.review.comment_sessions ?? NO_SESSIONS },
+      );
+    }
+    const latest = book.read.get(path);
+    if (
+      latest !== undefined &&
+      latest.epoch !== epochOf(repo, path) &&
+      !book.inflight.has(path)
+    ) {
+      refetchOne(repo, path);
+    }
     return true;
   })();
   book.inflight.set(path, request);
@@ -721,6 +731,7 @@ export function usePlanningReviews(
       if (repo === null) return;
       const book = bookOf(repo);
       book.seq.set(path, (book.seq.get(path) ?? 0) + 1);
+      book.inflight.delete(path);
       book.read.set(path, {
         epoch: epochOf(repo, path),
         at: performance.now(),
