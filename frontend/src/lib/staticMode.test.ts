@@ -118,6 +118,50 @@ describe("staticMode", () => {
       useSpy.mockRestore();
     });
 
+    it("should URL-encode decoded path and commit segments containing #, ?, and %", async () => {
+      (window as Record<string, unknown>).__VANTAGE_STATIC__ = true;
+
+      const axios = await import("axios");
+      const useSpy = vi.spyOn(axios.default.interceptors.request, "use");
+      const { initStaticMode } = await import("./staticMode");
+      initStaticMode();
+
+      const interceptorFn = useSpy.mock.calls[0]?.[0] as unknown as (config: {
+        url?: string;
+        method?: string;
+      }) => { url?: string; method?: string };
+
+      if (!interceptorFn) throw new Error("Interceptor not installed");
+
+      expect(
+        interceptorFn({
+          url: `/api/content?path=${encodeURIComponent("docs/a#b?c%d.md")}`,
+        }).url,
+      ).toBe("./api/content/docs/a%23b%3Fc%25d.md.json");
+      expect(
+        interceptorFn({
+          url: `/api/tree?path=${encodeURIComponent("dir#1/sub?2%3")}`,
+        }).url,
+      ).toBe("./api/tree/dir%231/sub%3F2%253.json");
+      expect(
+        interceptorFn({
+          url: `/api/git/history?path=${encodeURIComponent("a#b.md")}`,
+        }).url,
+      ).toBe("./api/git/history/a%23b.md.json");
+      expect(
+        interceptorFn({
+          url: `/api/git/status?path=${encodeURIComponent("a?b.md")}`,
+        }).url,
+      ).toBe("./api/git/status/a%3Fb.md.json");
+      expect(
+        interceptorFn({
+          url: `/api/git/diff?path=${encodeURIComponent("a%b.md")}&commit=${encodeURIComponent("v1#2?3%4")}`,
+        }).url,
+      ).toBe("./api/git/diff/a%25b.md/v1%232%3F3%254.json");
+
+      useSpy.mockRestore();
+    });
+
     it("should force GET method in static mode", async () => {
       (window as Record<string, unknown>).__VANTAGE_STATIC__ = true;
 

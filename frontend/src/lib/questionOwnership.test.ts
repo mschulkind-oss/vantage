@@ -406,6 +406,25 @@ describe("ownership keyed on the reviews' reading", () => {
     expect(second).not.toBe(first);
     expect(second.entries[0].kind).toBe("unknown");
   });
+
+  it("is a new map when pairing.hashes changes for the same index, reviews, and evidence", () => {
+    const idx = index();
+    const byPath = { "a.md": [comment({ question_id: "OQ-A1" })] };
+    const evidence = { "a.md": reading() };
+    const hashes1 = { "a.md": "h1" };
+    const first = ownershipMap(idx, byPath, { evidence, hashes: hashes1 });
+    expect(ownershipMap(idx, byPath, { evidence, hashes: hashes1 })).toBe(
+      first,
+    );
+    expect(first.entries[0].kind).toBe("bound");
+
+    const second = ownershipMap(idx, byPath, {
+      evidence,
+      hashes: { "a.md": "h2" },
+    });
+    expect(second).not.toBe(first);
+    expect(second.entries[0].kind).toBe("unknown");
+  });
 });
 
 describe("Compacted", () => {

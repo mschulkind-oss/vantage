@@ -128,6 +128,7 @@ export class CommentSession {
   /** The text the user holds, kept for every outcome that must not lose it. */
   private held = "";
   private conflictView: ConflictView | null = null;
+  private replacing = false;
   private outcomeValue: SessionAck["outcome"];
   private readonly listeners = new Set<() => void>();
   private version = 0;
@@ -434,37 +435,47 @@ export class CommentSession {
    * Resolves true when the text was written.
    */
   async replaceWithMine(): Promise<boolean> {
+    if (this.replacing) return false;
     const view = this.conflictView;
     if (this.phaseValue !== "conflict" || view === null) return false;
-    const fresh = new CommentSession({
-      ...this.init,
-      shownVersion: view.theirs?.root_text_version ?? "",
-      openingText: view.theirs?.comment ?? "",
-    });
-    fresh.begin();
+    this.replacing = true;
     try {
-      await fresh.write(() => Promise.resolve());
-    } catch {
-      return false;
+      const fresh = new CommentSession({
+        ...this.init,
+        shownVersion: view.theirs?.root_text_version ?? "",
+        openingText: view.theirs?.comment ?? "",
+      });
+      fresh.begin();
+      try {
+        await fresh.write(() => Promise.resolve());
+      } catch {
+        fresh.retireForTest();
+        fresh.set("closed");
+        return false;
+      }
+      if (fresh.ack?.stale) {
+        // Moved again: show the newer comparison, write nothing.
+        const theirs = await this.api.readComment().catch(() => null);
+        this.conflictView = { ...view, theirs };
+        void fresh.finish();
+        this.changed();
+        return false;
+      }
+      let review: ReviewData | null;
+      try {
+        review = await this.api.writeText(fresh.id, this.held);
+      } catch {
+        void fresh.finish();
+        return false;
+      }
+      this.init.onReview?.(review);
+      await fresh.finish();
+      this.conflictView = null;
+      this.set("closed");
+      return true;
+    } finally {
+      this.replacing = false;
     }
-    if (fresh.ack?.stale) {
-      // Moved again: show the newer comparison, write nothing.
-      const theirs = await this.api.readComment().catch(() => null);
-      this.conflictView = { ...view, theirs };
-      void fresh.finish();
-      this.changed();
-      return false;
-    }
-    try {
-      await this.api.writeText(fresh.id, this.held);
-    } catch {
-      void fresh.finish();
-      return false;
-    }
-    await fresh.finish();
-    this.conflictView = null;
-    this.set("closed");
-    return true;
   }
 
   /** The page needs the browser's leave prompt while this session can still lose text. */

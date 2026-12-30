@@ -271,7 +271,7 @@ export interface OwnershipPairing {
 
 const memo = new WeakMap<
   object,
-  WeakMap<object, WeakMap<object, OwnershipMap>>
+  WeakMap<object, WeakMap<object, WeakMap<object, OwnershipMap>>>
 >();
 const UNPAIRED: object = {};
 
@@ -290,13 +290,19 @@ export function ownershipMap(
     byReviews = new WeakMap();
     memo.set(index, byReviews);
   }
-  let inner = byReviews.get(byPath);
-  if (inner === undefined) {
-    inner = new WeakMap();
-    byReviews.set(byPath, inner);
+  let byEvidence = byReviews.get(byPath);
+  if (byEvidence === undefined) {
+    byEvidence = new WeakMap();
+    byReviews.set(byPath, byEvidence);
   }
-  const keyed = pairing?.evidence ?? UNPAIRED;
-  const held = inner.get(keyed);
+  const evidenceKey = pairing?.evidence ?? UNPAIRED;
+  let byHashes = byEvidence.get(evidenceKey);
+  if (byHashes === undefined) {
+    byHashes = new WeakMap();
+    byEvidence.set(evidenceKey, byHashes);
+  }
+  const hashesKey = pairing?.hashes ?? UNPAIRED;
+  const held = byHashes.get(hashesKey);
   if (held !== undefined) return held;
   const documents = new Map(index.documents.map((d) => [d.path, d]));
   const entries: CommentOwnership[] = [];
@@ -362,7 +368,7 @@ export function ownershipMap(
     unpaired,
     unresolved,
   };
-  inner.set(keyed, built);
+  byHashes.set(hashesKey, built);
   return built;
 }
 

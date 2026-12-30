@@ -63,6 +63,9 @@ function rewriteUrl(url: string): string {
 
   // Helper: convert /api/foo to ./api/foo
   const rel = (path: string): string => `.${path}`;
+  // Encode each path segment so `#`, `?`, `%`, etc. are not interpreted as URL syntax.
+  const encodePathSegments = (path: string): string =>
+    path.split("/").map(encodeURIComponent).join("/");
 
   // Simple endpoints without query params
   const simpleEndpoints = [
@@ -78,26 +81,26 @@ function rewriteUrl(url: string): string {
   // Tree endpoint
   if (apiPath === "/api/tree") {
     const path = params.get("path") || ".";
-    const treePath = path === "." ? "_" : path;
+    const treePath = path === "." ? "_" : encodePathSegments(path);
     return rel(`/api/tree/${treePath}.json`);
   }
 
   // Content endpoint
   if (apiPath === "/api/content") {
     const path = params.get("path") || "";
-    return rel(`/api/content/${path}.json`);
+    return rel(`/api/content/${encodePathSegments(path)}.json`);
   }
 
   // Git history
   if (apiPath === "/api/git/history") {
     const path = params.get("path") || "";
-    return rel(`/api/git/history/${path}.json`);
+    return rel(`/api/git/history/${encodePathSegments(path)}.json`);
   }
 
   // Git status
   if (apiPath === "/api/git/status") {
     const path = params.get("path") || "";
-    return rel(`/api/git/status/${path}.json`);
+    return rel(`/api/git/status/${encodePathSegments(path)}.json`);
   }
 
   // Git recent
@@ -109,7 +112,9 @@ function rewriteUrl(url: string): string {
   if (apiPath === "/api/git/diff") {
     const path = params.get("path") || "";
     const commit = params.get("commit") || "";
-    return rel(`/api/git/diff/${path}/${commit}.json`);
+    return rel(
+      `/api/git/diff/${encodePathSegments(path)}/${encodeURIComponent(commit)}.json`,
+    );
   }
 
   // Fallback: just append .json

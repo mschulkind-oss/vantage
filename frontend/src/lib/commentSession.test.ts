@@ -323,6 +323,62 @@ describe("CommentSession", () => {
     expect(s.phase).toBe("conflict");
   });
 
+  it("replaceWithMine forwards writeText's returned review to onReview", async () => {
+    const { api, script } = fakeApi();
+    const returnedReview = { path: "a.md", comments: [] };
+    api.writeText = () => Promise.resolve(returnedReview);
+    const onReview = vi.fn();
+    script.restore.push(() => Promise.reject(httpError(409)));
+    const s = make(api, { onReview });
+    s.begin();
+    await vi.advanceTimersByTimeAsync(0);
+    s.restore("mine");
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(s.replaceWithMine()).resolves.toBe(true);
+    expect(onReview).toHaveBeenCalledWith(returnedReview);
+  });
+
+  it("replaceWithMine removes failed fresh sessions from live so beforeunload is not stuck", async () => {
+    const { api, script } = fakeApi();
+    script.restore.push(() => Promise.reject(httpError(409)));
+    const s = make(api);
+    s.begin();
+    await vi.advanceTimersByTimeAsync(0);
+    s.restore("mine");
+    await vi.advanceTimersByTimeAsync(0);
+    script.begin.push(() => Promise.reject(httpError(404)));
+    await expect(s.replaceWithMine()).resolves.toBe(false);
+    s.dismiss();
+    expect(s.phase).toBe("closed");
+    expect(sessionsNeedGuard()).toBe(false);
+    expect(sessionsToReport()).toEqual([]);
+  });
+
+  it("replaceWithMine ignores re-entrant calls while one is in flight", async () => {
+    const { api, calls, script } = fakeApi();
+    script.restore.push(() => Promise.reject(httpError(409)));
+    const s = make(api);
+    s.begin();
+    await vi.advanceTimersByTimeAsync(0);
+    s.restore("mine");
+    await vi.advanceTimersByTimeAsync(0);
+
+    let releaseBegin!: () => void;
+    script.begin.push(
+      () =>
+        new Promise<SessionReply>((resolve) => {
+          releaseBegin = () => resolve(ack({ session_id: "s2" }));
+        }),
+    );
+    const first = s.replaceWithMine();
+    const second = s.replaceWithMine();
+    await expect(second).resolves.toBe(false);
+    expect(calls.filter((c) => c.startsWith("begin"))).toHaveLength(2);
+    releaseBegin();
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(first).resolves.toBe(true);
+  });
+
   it("raises the leave guard once typed or mutated, not for an untouched box", async () => {
     const { api } = fakeApi();
     const s = make(api);
