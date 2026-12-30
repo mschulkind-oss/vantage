@@ -507,4 +507,98 @@ describe("RecentsModal", () => {
       expect(document.querySelector("[data-recent-project]")).toBeNull();
     });
   });
+
+  describe("button Enter activation and listener stability", () => {
+    it("does not hijack Enter or stopPropagation when Close button is focused", () => {
+      let location = "";
+      const LocationProbe = () => {
+        location = useLocation().pathname;
+        return null;
+      };
+      render(
+        <MemoryRouter initialEntries={["/start"]}>
+          <RecentsModal isOpen={true} onClose={mockOnClose} />
+          <LocationProbe />
+        </MemoryRouter>,
+      );
+
+      const closeButton = screen.getByLabelText("Close");
+      closeButton.focus();
+
+      const ev = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      });
+      const notPrevented = closeButton.dispatchEvent(ev);
+      expect(notPrevented).toBe(true);
+      expect(location).toBe("/start");
+    });
+
+    it("does not hijack Enter when Retry button is focused", () => {
+      const retrySpy = vi.fn();
+      mockUseGitStore.mockReturnValue({
+        ...defaultStoreState,
+        recentFilesError: "boom",
+        fetchRecentFiles: retrySpy,
+      });
+      let location = "";
+      const LocationProbe = () => {
+        location = useLocation().pathname;
+        return null;
+      };
+      render(
+        <MemoryRouter initialEntries={["/start"]}>
+          <RecentsModal isOpen={true} onClose={mockOnClose} />
+          <LocationProbe />
+        </MemoryRouter>,
+      );
+
+      const retryButton = screen.getByRole("button", { name: /Retry/ });
+      retryButton.focus();
+
+      const ev = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      });
+      const notPrevented = retryButton.dispatchEvent(ev);
+      expect(notPrevented).toBe(true);
+      expect(location).toBe("/start");
+    });
+
+    it("does not re-register document keydown listener on unrelated re-renders", () => {
+      const addSpy = vi.spyOn(document, "addEventListener");
+      const removeSpy = vi.spyOn(document, "removeEventListener");
+
+      const { rerender } = render(
+        <BrowserRouter>
+          <RecentsModal isOpen={true} onClose={mockOnClose} />
+        </BrowserRouter>,
+      );
+      const addsAfterMount = addSpy.mock.calls.filter(
+        ([type]) => type === "keydown",
+      ).length;
+      const removesAfterMount = removeSpy.mock.calls.filter(
+        ([type]) => type === "keydown",
+      ).length;
+
+      rerender(
+        <BrowserRouter>
+          <RecentsModal isOpen={true} onClose={mockOnClose} />
+        </BrowserRouter>,
+      );
+      const addsAfterRerender = addSpy.mock.calls.filter(
+        ([type]) => type === "keydown",
+      ).length;
+      const removesAfterRerender = removeSpy.mock.calls.filter(
+        ([type]) => type === "keydown",
+      ).length;
+
+      expect(addsAfterRerender).toBe(addsAfterMount);
+      expect(removesAfterRerender).toBe(removesAfterMount);
+      addSpy.mockRestore();
+      removeSpy.mockRestore();
+    });
+  });
 });

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGitStore } from "../stores/useGitStore";
 import { useAllRecentsStore } from "../stores/useAllRecentsStore";
@@ -56,15 +56,18 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
   const { open: openAll, close: closeAll, refresh: refreshAll } = all;
   const retry = () => (isAll ? refreshAll() : fetchRecentFiles());
 
-  const buildPath = (file: RecentRow): string => {
-    // All-projects rows name their own project; "" is single-repo mode.
-    if (isAll)
-      return file.repo ? `/${file.repo}/${file.path}` : `/${file.path}`;
-    if (isMultiRepo && currentRepo) {
-      return `/${currentRepo}/${file.path}`;
-    }
-    return `/${file.path}`;
-  };
+  const buildPath = useCallback(
+    (file: RecentRow): string => {
+      // All-projects rows name their own project; "" is single-repo mode.
+      if (isAll)
+        return file.repo ? `/${file.repo}/${file.path}` : `/${file.path}`;
+      if (isMultiRepo && currentRepo) {
+        return `/${currentRepo}/${file.path}`;
+      }
+      return `/${file.path}`;
+    },
+    [isAll, isMultiRepo, currentRepo],
+  );
 
   // Fetch fresh data every time the modal opens. The all-projects list is also
   // marked as on screen, so the watcher's pushes keep it live until it closes.
@@ -109,6 +112,15 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
     if (!isOpen) return;
 
     const handleKey = (e: KeyboardEvent) => {
+      const targetButton =
+        e.target instanceof HTMLElement ? e.target.closest("button") : null;
+      if (targetButton && (e.key === "Enter" || e.key === " ")) {
+        return;
+      }
+      if (e.key === "Tab") {
+        return;
+      }
+
       e.stopPropagation();
       // j/k mirror the arrows, as in the file viewer. The modal has no text
       // input to type them into; modified chords are left to the browser.
@@ -155,7 +167,7 @@ export const RecentsModal: React.FC<RecentsModalProps> = ({
     document.addEventListener("keydown", handleKey, { capture: true });
     return () =>
       document.removeEventListener("keydown", handleKey, { capture: true });
-  });
+  }, [isOpen, onClose, lastIndex, recentFiles, selected, buildPath, navigate]);
 
   // Prevent body scroll when modal is open
   useEffect(() => {

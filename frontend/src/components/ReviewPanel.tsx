@@ -338,6 +338,8 @@ export const ReviewPanel: React.FC<ReviewPanelProps> = ({
               >
                 <div onClick={(e) => e.stopPropagation()}>
                   <button
+                    type="button"
+                    role="menuitem"
                     onClick={handleEndReview}
                     className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-danger hover:bg-danger-wash transition-colors"
                   >

@@ -502,6 +502,7 @@ export const AnsweredRow: React.FC<{
       </div>
       {editing !== null && (
         <ReviewCommentPopover
+          key={editing.comment.id}
           label="Edit Comment"
           selectedText={
             editing.comment.fallback_text ?? editing.comment.comment

@@ -2273,6 +2273,34 @@ describe("the comments already filed on a question", () => {
       expect(screen.getAllByPlaceholderText("Your comment...")).toHaveLength(1);
     });
 
+    it("resets the edit popover when switching from one comment to another", async () => {
+      const first = await takenOn(byId("OQ-M3"));
+      const second = {
+        ...first,
+        id: `${first.id}-2`,
+        comment: "Second comment text",
+      };
+      renderCard(byId("OQ-M3"), {
+        comments: [first, second],
+        cardKey: "m3",
+      });
+
+      const editButtons = screen.getAllByRole("button", { name: /^Edit/ });
+      expect(editButtons).toHaveLength(2);
+
+      fireEvent.click(editButtons[0]);
+      const box1 = screen.getByPlaceholderText(
+        "Your comment...",
+      ) as HTMLTextAreaElement;
+      fireEvent.change(box1, { target: { value: "Unsaved edit on first" } });
+
+      fireEvent.click(editButtons[1]);
+      const box2 = screen.getByPlaceholderText(
+        "Your comment...",
+      ) as HTMLTextAreaElement;
+      expect(box2.value).toBe("Second comment text");
+    });
+
     it("settles a keyboard selection after 300 ms of quiet, and Escape on the button discards it", async () => {
       const { container } = renderCard(byId("OQ-M3"), {
         comments: [],

@@ -458,4 +458,30 @@ describe("the mode the buttons show", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(darkButton()).toHaveClass("bg-slate-700");
   });
+
+  it("supports keyboard navigation across menu items and reaches the color theme select", () => {
+    renderDropdown();
+    const trigger = screen.getByLabelText("Settings");
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const items = screen.getAllByRole("menuitem");
+    const checkboxes = screen.getAllByRole("checkbox");
+    expect(items.length).toBeGreaterThanOrEqual(2);
+    expect(checkboxes.length).toBe(5);
+    expect(document.activeElement).toBe(items[0]);
+
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(items[1]);
+
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(checkboxes[0]);
+
+    // Tabbing inside SettingsDropdown can reach the native <select> without
+    // closing the menu prematurely.
+    const select = screen.getByLabelText("Colors");
+    select.focus();
+    fireEvent.keyDown(select, { key: "ArrowDown" });
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+  });
 });

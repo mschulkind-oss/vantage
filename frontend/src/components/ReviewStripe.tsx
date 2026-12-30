@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   useCallback,
@@ -39,7 +40,7 @@ export function ReviewStripe({ scrollRef, comments }: ReviewStripeProps) {
     flipped: boolean;
   } | null>(null);
 
-  const active = comments.filter((c) => !c.resolved);
+  const active = useMemo(() => comments.filter((c) => !c.resolved), [comments]);
   // "Addressed" on the minimap must mean "the agent has answered the current
   // wording" — not merely "the agent replied at some point". Deriving it from
   // the canonical predicate keeps a replied-to thread showing as still open.

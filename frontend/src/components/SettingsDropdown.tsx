@@ -157,6 +157,8 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
             </div>
             <div className="flex gap-1">
               <button
+                type="button"
+                role="menuitem"
                 onClick={() => chooseColorMode("light")}
                 className={cn(
                   "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors flex-1",
@@ -169,6 +171,8 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
                 Light
               </button>
               <button
+                type="button"
+                role="menuitem"
                 onClick={() => chooseColorMode("dark")}
                 className={cn(
                   "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors flex-1",
@@ -310,6 +314,8 @@ export const SettingsDropdown: React.FC<SettingsDropdownProps> = ({
           <div className="px-3 py-2 flex flex-col gap-1">
             {onOpenStyleGuide && (
               <button
+                type="button"
+                role="menuitem"
                 onClick={() => {
                   onOpenStyleGuide();
                   setOpen(false);

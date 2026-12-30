@@ -27,7 +27,19 @@ interface AnchoredMenuProps {
 
 /** The panel's menuitems, in document order. */
 function menuItems(panel: HTMLElement): HTMLElement[] {
-  return Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  return Array.from(
+    panel.querySelectorAll<HTMLElement>(
+      '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], input[type="checkbox"]',
+    ),
+  );
+}
+
+function focusableElements(panel: HTMLElement): HTMLElement[] {
+  return Array.from(
+    panel.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  );
 }
 
 /**
@@ -97,7 +109,9 @@ export function AnchoredMenu({
       // A menu of menuitems is entered from the keyboard the moment it opens,
       // as a menu button's menu is: left on the trigger, focus had to Tab
       // through the whole page to reach a panel portaled to its end.
-      menuItems(node)[0]?.focus({ preventScroll: true });
+      (menuItems(node)[0] ?? focusableElements(node)[0])?.focus({
+        preventScroll: true,
+      });
     },
     [place],
   );
@@ -109,10 +123,30 @@ export function AnchoredMenu({
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       const items = menuItems(e.currentTarget);
       if (e.key === "Tab") {
+        const all = focusableElements(e.currentTarget);
+        const hasOtherControls = all.some((el) => !items.includes(el));
+        if (hasOtherControls && all.length > 0) {
+          const atAll = all.indexOf(document.activeElement as HTMLElement);
+          const nextAll = e.shiftKey ? atAll - 1 : atAll + 1;
+          if (atAll >= 0 && nextAll >= 0 && nextAll < all.length) {
+            e.preventDefault();
+            all[nextAll].focus();
+            return;
+          }
+        }
         onClose();
         // No preventDefault: focusing the trigger first lets the browser's
         // own Tab carry on from there, to whatever follows it.
         anchorRef.current?.focus();
+        return;
+      }
+      if (
+        e.target instanceof HTMLSelectElement &&
+        (e.key === "ArrowDown" ||
+          e.key === "ArrowUp" ||
+          e.key === "Home" ||
+          e.key === "End")
+      ) {
         return;
       }
       if (!items.length) return;

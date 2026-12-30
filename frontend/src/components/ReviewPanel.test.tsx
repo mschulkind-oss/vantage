@@ -451,10 +451,12 @@ describe("ReviewPanel — closing disarms the destructive confirms", () => {
 
     fireEvent.click(screen.getByTitle("More actions"));
     fireEvent.click(
-      screen.getByRole("button", { name: /^End review \(delete all data\)$/ }),
+      screen.getByRole("menuitem", {
+        name: /^End review \(delete all data\)$/,
+      }),
     );
     expect(
-      screen.getByRole("button", { name: /^Confirm end & delete data\?$/ }),
+      screen.getByRole("menuitem", { name: /^Confirm end & delete data\?$/ }),
     ).toBeTruthy();
 
     rerender(<ReviewPanel isOpen={false} onClose={() => {}} />);
@@ -462,14 +464,16 @@ describe("ReviewPanel — closing disarms the destructive confirms", () => {
 
     // The menu is shut, so the armed item is not sitting under the cursor.
     expect(
-      screen.queryByRole("button", { name: /^Confirm end & delete data\?$/ }),
+      screen.queryByRole("menuitem", { name: /^Confirm end & delete data\?$/ }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: /^End review/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /^End review/ })).toBeNull();
 
     // And reopening the menu offers the unarmed label — it asks again.
     fireEvent.click(screen.getByTitle("More actions"));
     expect(
-      screen.getByRole("button", { name: /^End review \(delete all data\)$/ }),
+      screen.getByRole("menuitem", {
+        name: /^End review \(delete all data\)$/,
+      }),
     ).toBeTruthy();
     expect(useReviewStore.getState().comments).toHaveLength(1);
   });
@@ -811,5 +815,28 @@ describe("ReviewPanel — ownership cue", () => {
     expect(cues).toHaveLength(1);
     expect(cues[0]).toHaveTextContent("(anchor moved)");
     expect(cues[0].parentElement).toHaveTextContent("not tied");
+  });
+
+  it("focuses the End review menuitem when More actions opens and closes on Escape", () => {
+    setComments([
+      baseComment({
+        id: "c1",
+        comment: "one",
+        reactions: [],
+      }),
+    ]);
+    render(<ReviewPanel isOpen onClose={() => {}} />);
+    const trigger = screen.getByTitle("More actions");
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const endItem = screen.getByRole("menuitem", {
+      name: /End review/,
+    });
+    expect(document.activeElement).toBe(endItem);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 });

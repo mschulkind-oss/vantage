@@ -281,6 +281,22 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [sidebarCollapsed, setSidebarCollapsed] = usePersistentFlag(
     "vantage:sidebarCollapsed",
   );
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.("(min-width: 768px)");
+    const update = () =>
+      setIsDesktop(mq ? mq.matches : window.innerWidth >= 768);
+    update();
+    mq?.addEventListener("change", update);
+    window.addEventListener("resize", update);
+    return () => {
+      mq?.removeEventListener("change", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+  const sidebarInert = isDesktop ? sidebarCollapsed : !sidebarOpen;
   const [sidebarWidth, setSidebarWidth] = usePersistentValue(
     "vantage:sidebarWidth",
     parseSidebarWidth,
@@ -515,6 +531,7 @@ const ShellFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         {showSidebar && (
           <div
             data-testid="sidebar"
+            inert={sidebarInert}
             style={{ width: `${sidebarWidth}px` }}
             className={cn(
               "flex-shrink-0 border-r border-default flex flex-col bg-surface-chrome shadow-sm relative",
