@@ -1041,6 +1041,37 @@ describe("quotes", () => {
     });
     expect(quotes).toEqual({ "plans/a.md": { 1: "---", 5: "# A" } });
   });
+
+  it("skips entries whose content hash does not match", async () => {
+    const { core } = setup();
+    const quotes = await core.quotes({
+      repo: "",
+      apiBase: "/api",
+      want: [{ path: "plans/a.md", hash: "0".repeat(32), lines: [1, 5] }],
+    });
+    expect(quotes).toEqual({});
+  });
+
+  it("returns fulfilled quotes when another file fetch rejects", async () => {
+    const { core, server } = setup();
+    const origFetch = server.fetch;
+    server.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("gone.md")) {
+        return new Response("boom", { status: 500 });
+      }
+      return origFetch(input, init);
+    };
+    const quotes = await core.quotes({
+      repo: "",
+      apiBase: "/api",
+      want: [
+        { path: "plans/a.md", hash: hashOf("plans/a.md"), lines: [5] },
+        { path: "gone.md", hash: "0".repeat(32), lines: [1] },
+      ],
+    });
+    expect(quotes).toEqual({ "plans/a.md": { 5: "# A" } });
+  });
 });
 
 /* ------------------------------------------------------------------ *

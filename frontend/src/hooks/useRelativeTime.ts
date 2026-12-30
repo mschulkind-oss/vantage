@@ -22,6 +22,12 @@ function getDelay(d: Date | null): number {
   return 3_600_000; // older: every hour
 }
 
+function parseDate(date: Date | string | null | undefined): Date | null {
+  if (!date) return null;
+  const d = typeof date === "string" ? new Date(date) : date;
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 /**
  * Returns a relative time string that auto-updates as time passes.
  * Uses recursive setTimeout so the interval adapts as the age increases.
@@ -33,8 +39,8 @@ export function useRelativeTime(
   const addSuffix = options?.addSuffix ?? true;
 
   const format = (): string => {
-    if (!date) return "";
-    const d = typeof date === "string" ? new Date(date) : date;
+    const d = parseDate(date);
+    if (!d) return "";
     const text = formatAge(d);
     return addSuffix ? `${text} ago` : text;
   };
@@ -52,11 +58,8 @@ export function useRelativeTime(
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const parsed = date
-      ? typeof date === "string"
-        ? new Date(date)
-        : date
-      : null;
+    const parsed = parseDate(date);
+    if (!parsed) return;
 
     const tick = () => {
       forceTick((n) => n + 1);

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { diffArrays } from "diff";
+import { REVIEW_UI_SELECTOR } from "../lib/reviewAnchor";
 
 const FLASH_CLASS = "animate-flash-update";
 
@@ -51,13 +52,52 @@ export function applyDeltaFlash(
  * taken with them would differ from its predecessor whenever an index update
  * and a content change met, and flash a block whose text never changed.
  */
-const NOT_CONTENT = "[data-vantage-planning-badge]";
+const VIEWER_CLASSES = [
+  FLASH_CLASS,
+  "line-anchor-highlight",
+  "review-highlight-block",
+  "review-highlight-block-divergent",
+];
 
-/** A block's markup without `NOT_CONTENT`, for the diff below. */
+const VIEWER_ATTRS = [
+  "data-vantage-collapse-armed",
+  "data-vantage-collapse-id",
+  "data-vantage-collapsed",
+];
+
+const VIEWER_DECORATED_SELECTOR = [
+  ...VIEWER_CLASSES.map((c) => `.${c}`),
+  ...VIEWER_ATTRS.map((a) => `[${a}]`),
+].join(", ");
+
+function stripViewerAttrs(node: HTMLElement): void {
+  for (const cls of VIEWER_CLASSES) node.classList.remove(cls);
+  if (node.getAttribute("class") === "") node.removeAttribute("class");
+  for (const attr of VIEWER_ATTRS) node.removeAttribute(attr);
+}
+
+/** A block's markup without viewer-injected UI nodes or attributes, for the diff below. */
 export function snapshotOf(el: HTMLElement): string {
-  if (el.querySelector(NOT_CONTENT) === null) return el.outerHTML;
+  if (el.matches(REVIEW_UI_SELECTOR)) return "";
+  const hasUiNodes = el.querySelector(REVIEW_UI_SELECTOR) !== null;
+  const hasViewerAttrs =
+    el.matches(VIEWER_DECORATED_SELECTOR) ||
+    el.querySelector(VIEWER_DECORATED_SELECTOR) !== null;
+  if (!hasUiNodes && !hasViewerAttrs) return el.outerHTML;
+
   const clone = el.cloneNode(true) as HTMLElement;
-  for (const node of clone.querySelectorAll(NOT_CONTENT)) node.remove();
+  if (hasUiNodes) {
+    for (const node of clone.querySelectorAll(REVIEW_UI_SELECTOR))
+      node.remove();
+  }
+  if (hasViewerAttrs) {
+    stripViewerAttrs(clone);
+    for (const node of clone.querySelectorAll<HTMLElement>(
+      VIEWER_DECORATED_SELECTOR,
+    )) {
+      stripViewerAttrs(node);
+    }
+  }
   return clone.outerHTML;
 }
 
@@ -96,5 +136,5 @@ export function useDeltaFlash(
     prevSnapshotsRef.current = newSnapshots;
     prevPathRef.current = path;
     prevContentRef.current = content;
-  });
+  }, [containerRef, content, path, enabled]);
 }

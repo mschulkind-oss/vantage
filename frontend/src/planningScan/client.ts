@@ -310,8 +310,9 @@ export function workerScannerClient(
   };
 
   const receive = (from: WorkerLike, reply: WorkerReply): void => {
+    if (from !== worker) return;
     if (reply.type === "hello") {
-      if (from === worker) loaded = true;
+      loaded = true;
       return;
     }
     if (reply.type === "build") {

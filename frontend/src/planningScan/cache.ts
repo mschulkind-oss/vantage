@@ -241,15 +241,20 @@ export function scanCache(
     },
 
     bind(serverId) {
-      if (store === null || !enabled || serverId === bound) return opened;
+      if (serverId === bound) return opened;
       bound = serverId;
       // Nothing one server's scans left here serves another's.
       memory.clear();
       memoryChars = 0;
-      if (serverId === null) return opened;
+      if (store === null || !enabled || serverId === null) return opened;
       const owner = { scanner: scannerId, server: serverId };
       // After the open before it, so the two never interleave.
-      opened = opened.then(() => store.open(owner)).catch(fail);
+      opened = opened
+        .then(() => {
+          if (!enabled || bound !== serverId) return;
+          return store.open(owner);
+        })
+        .catch(fail);
       return opened;
     },
 

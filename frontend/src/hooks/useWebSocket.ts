@@ -202,28 +202,29 @@ export const useWebSocket = (options: UseWebSocketOptions = {}) => {
     // Everything below refreshes the viewer, which a page that is not the
     // viewer has not got. Its planning index follows each push as it arrives,
     // in handleMessage, rather than here.
-    if (!viewer) {
-      pendingRef.current = new Map();
-      return;
-    }
+    pendingRef.current = new Map();
+    if (!viewer) return;
 
     // Guard: don't fire API calls before the repo store is initialized
     const { reposLoaded, isMultiRepo, currentRepo } = useRepoStore.getState();
     if (!reposLoaded) return;
     if (isMultiRepo && !currentRepo) return;
 
-    pendingRef.current = new Map();
     processingRef.current = true;
 
-    // Every repository's paths, as the viewer has always compared them with
-    // the open document's; the removed directories only of the repository on
-    // screen, since following one elsewhere would take the reader to a path
-    // of another repository's.
-    const changedPaths = new Set<string>();
-    for (const change of pending.values()) {
-      for (const p of change.paths) changedPaths.add(p);
-    }
+    // In multi-repo mode, scope changedPaths and removedDirs to the repository
+    // on screen so a push in another repo does not reload a same-named path here.
     const here = pending.get(isMultiRepo ? (currentRepo ?? "") : "");
+    const changedPaths = new Set<string>();
+    if (isMultiRepo) {
+      if (here) {
+        for (const p of here.paths) changedPaths.add(p);
+      }
+    } else {
+      for (const change of pending.values()) {
+        for (const p of change.paths) changedPaths.add(p);
+      }
+    }
     const removedDirs = here ? [...here.removedDirs] : [];
 
     wsLog.log(
@@ -333,7 +334,9 @@ export const useWebSocket = (options: UseWebSocketOptions = {}) => {
         promises.push(useReviewStore.getState().loadReview(path));
       }
     } else if (path && !isDocument) {
-      promises.push(viewDirectory(path));
+      if (changedPaths.size > 0 || removedDirs.length > 0) {
+        promises.push(viewDirectory(path));
+      }
     }
 
     // A push from another repository changes nothing of this one's tree or
@@ -348,9 +351,11 @@ export const useWebSocket = (options: UseWebSocketOptions = {}) => {
       promises.push(fetchRecentFiles());
     }
 
-    Promise.all(promises).then(() => {
-      processingRef.current = false;
-    });
+    Promise.all(promises)
+      .catch(() => {})
+      .finally(() => {
+        processingRef.current = false;
+      });
   }, [
     viewer,
     loadFile,

@@ -411,3 +411,43 @@ describe("the in-memory store", () => {
     expect((await store.cards("", "a.md"))?.blocks[0]?.markdown).toBe("x");
   });
 });
+
+describe("bind hardening", () => {
+  it("clears in-memory blocks on server change even when store is null", async () => {
+    const cache = scanCache(null, "id");
+    await cache.bind("server-a");
+    cache.remember("", "a.md", "h1", [block(1, "hello")]);
+    expect(await cache.cards("", "a.md")).toBeDefined();
+
+    await cache.bind("server-b");
+    expect(await cache.cards("", "a.md")).toBeUndefined();
+  });
+
+  it("does not call store.open for a superseded serverId", async () => {
+    const openCalls: string[] = [];
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((r) => {
+      releaseFirst = r;
+    });
+    const store: ScanStore = {
+      open: async (owner) => {
+        openCalls.push(owner.server);
+        if (owner.server === "server-a") await firstGate;
+      },
+      stamps: async () => [],
+      documents: async () => [],
+      cards: async () => undefined,
+      write: async () => {},
+      collect: async () => {},
+      close: () => {},
+    };
+    const cache = scanCache(store, "id");
+    const p1 = cache.bind("server-a");
+    await Promise.resolve();
+    const p2 = cache.bind("server-b");
+    const p3 = cache.bind(null);
+    releaseFirst();
+    await Promise.all([p1, p2, p3]);
+    expect(openCalls).toEqual(["server-a"]);
+  });
+});

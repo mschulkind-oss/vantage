@@ -156,4 +156,39 @@ describe("useLineAnchor", () => {
     expect(highlighted()).toBe(0);
     expect(screen.getByTestId("loc").textContent).not.toContain("#");
   });
+
+  it("cancels scheduled requestAnimationFrame on unmount", () => {
+    const cancelSpy = vi.spyOn(window, "cancelAnimationFrame");
+    const rafSpy = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation(() => 42);
+    try {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={["/doc.md#L40"]}>
+          <Harness to="/other.md" doc="v1" />
+        </MemoryRouter>,
+      );
+      expect(rafSpy).toHaveBeenCalledTimes(1);
+      unmount();
+      expect(cancelSpy).toHaveBeenCalledWith(42);
+    } finally {
+      rafSpy.mockRestore();
+      cancelSpy.mockRestore();
+    }
+  });
+
+  it("ignores Escape when defaultPrevented is true", () => {
+    const { highlighted } = renderAt("/doc.md#L1-L10");
+    expect(highlighted()).toBe(3);
+
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      cancelable: true,
+    });
+    event.preventDefault();
+    document.dispatchEvent(event);
+
+    expect(highlighted()).toBe(3);
+    expect(screen.getByTestId("loc").textContent).toContain("#L1-L10");
+  });
 });

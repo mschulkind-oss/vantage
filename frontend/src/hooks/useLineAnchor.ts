@@ -1,4 +1,10 @@
-import { useEffect, useCallback, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useCallback,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { revealCollapsedBlock } from "../lib/collapseSections";
 
@@ -61,7 +67,22 @@ export function useLineAnchor(
   }
   const showing = arrivedAt === location.pathname;
 
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
+
   const clearHighlights = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     const el = containerRef.current;
     if (!el) return;
     el.querySelectorAll(`.${HIGHLIGHT_CLASS}`).forEach((node) => {
@@ -162,7 +183,9 @@ export function useLineAnchor(
     if (firstMatch) {
       const scrollContainer = scrollContainerRef.current;
       if (scrollContainer) {
-        requestAnimationFrame(() => {
+        if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+        rafRef.current = requestAnimationFrame(() => {
+          rafRef.current = null;
           const offset =
             firstMatch!.getBoundingClientRect().top -
             scrollContainer.getBoundingClientRect().top +
@@ -196,20 +219,28 @@ export function useLineAnchor(
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
     // `location.pathname` is a dependency because switching documents has to
     // re-run this even when the hash string is unchanged, and `showing` because
     // the document it names arrives later still.
   }, [location.hash, location.pathname, showing, applyAnchor, clearHighlights]);
 
   // Dismiss on Escape
+  const hasLineAnchor = parseLineAnchor(location.hash) !== null;
   useEffect(() => {
+    if (!hasLineAnchor) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismiss();
+      if (e.key === "Escape" && !e.defaultPrevented) dismiss();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [dismiss]);
+  }, [hasLineAnchor, dismiss]);
 
   // Dismiss on click anywhere in the highlighted area
   useEffect(() => {

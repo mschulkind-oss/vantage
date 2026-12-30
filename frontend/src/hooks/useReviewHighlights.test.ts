@@ -1363,4 +1363,28 @@ describe("useReviewHighlights — bound comment question_id scope", () => {
       blockFor("c1")!.classList.contains("review-inline-comment--outdated"),
     ).toBe(true);
   });
+
+  it("cleans up the last attached container even when ref becomes null before unmount", () => {
+    const refObj = { current: null as HTMLDivElement | null };
+    const { rerender, unmount } = renderHook(
+      ({ cs }: { cs: ReviewComment[] }) =>
+        useReviewHighlights(refObj, cs, "doc content", actions),
+      { initialProps: { cs: [] as ReviewComment[] } },
+    );
+
+    // Attach container after initial mount and render a comment
+    refObj.current = container;
+    rerender({ cs: [baseComment()] });
+    const editBtn = blockFor("c1")?.querySelector<HTMLButtonElement>(
+      ".review-inline-comment-edit",
+    );
+    expect(editBtn).not.toBeNull();
+    fireEvent.click(editBtn!);
+    expect(container.querySelector(".review-inline-box")).not.toBeNull();
+
+    // Simulate React nulling ref.current before unmount cleanup runs
+    refObj.current = null;
+    unmount();
+    expect(container.querySelector(".review-inline-box")).toBeNull();
+  });
 });

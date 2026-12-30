@@ -93,4 +93,19 @@ describe("useRelativeTime", () => {
     });
     expect(result.current).toBe("less than a minute");
   });
+
+  it("returns empty string for invalid date without throwing", () => {
+    const { result } = renderHook(() => useRelativeTime("not-a-valid-date"));
+    expect(result.current).toBe("");
+  });
+
+  it("does not schedule timers for null or invalid dates", () => {
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
+    renderHook(() => useRelativeTime(null));
+    expect(setTimeoutSpy).not.toHaveBeenCalled();
+
+    renderHook(() => useRelativeTime("invalid-date"));
+    expect(setTimeoutSpy).not.toHaveBeenCalled();
+    setTimeoutSpy.mockRestore();
+  });
 });

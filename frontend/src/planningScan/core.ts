@@ -1361,10 +1361,11 @@ export function scannerCore(options: ScannerCoreOptions): ScannerCore {
     async quotes({ apiBase, want }) {
       // The text is fetched, its asked lines kept, and the rest dropped: the
       // main thread never holds a document's text (§6.7).
-      const picked = await Promise.all(
-        want.map(async ({ path, lines }) => {
+      const settled = await Promise.allSettled(
+        want.map(async ({ path, hash, lines }) => {
           const entry = await fetchEntry(apiBase, path);
           if (entry.kind !== "file") return null;
+          if (hash && entry.hash !== hash) return null;
           const text = entry.content.split("\n");
           const out: Record<number, string> = {};
           for (const line of lines) {
@@ -1374,7 +1375,16 @@ export function scannerCore(options: ScannerCoreOptions): ScannerCore {
           return [path, out] as const;
         }),
       );
-      return Object.fromEntries(picked.filter((entry) => entry !== null));
+      if (want.length > 0 && settled.every((r) => r.status === "rejected")) {
+        throw (settled[0] as PromiseRejectedResult).reason;
+      }
+      const picked: (readonly [string, Record<number, string>])[] = [];
+      for (const result of settled) {
+        if (result.status === "fulfilled" && result.value !== null) {
+          picked.push(result.value);
+        }
+      }
+      return Object.fromEntries(picked);
     },
 
     idle: () => background,

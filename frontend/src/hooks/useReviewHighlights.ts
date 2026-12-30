@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import type { ReviewComment } from "../types";
 import { renderCommentMarkdown } from "../lib/commentMarkdown";
 import {
@@ -172,11 +172,15 @@ export function useReviewHighlights(
   actions: InlineReviewActions,
   publishDrift = true,
 ) {
+  const lastElRef = useRef<HTMLDivElement | null>(null);
+
   // Leaving the document — a navigation, or the viewer going away — closes
   // every box open in it, which saves what each holds.
   useEffect(() => {
-    const el = containerRef.current;
+    const mountEl = containerRef.current;
+    const holder = lastElRef;
     return () => {
+      const el = holder.current ?? mountEl;
       if (!el) return;
       for (const open of boxesIn(el)) closeInlineBox(open);
       clearCommentRanges(el);
@@ -194,6 +198,7 @@ export function useReviewHighlights(
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+    lastElRef.current = el;
     el.setAttribute(LAYER_ATTR, "");
 
     // The whole inline layer is torn down and rebuilt on every store write,

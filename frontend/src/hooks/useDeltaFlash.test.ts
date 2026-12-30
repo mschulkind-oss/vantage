@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyDeltaFlash } from "./useDeltaFlash";
+import { applyDeltaFlash, snapshotOf } from "./useDeltaFlash";
 
 // Helper: create mock HTMLElements with outerHTML and classList
 function mockElement(html: string): HTMLElement {
@@ -110,5 +110,31 @@ describe("applyDeltaFlash", () => {
     children.forEach((child) => {
       expect(child.classList.contains("animate-flash-update")).toBe(true);
     });
+  });
+});
+
+describe("snapshotOf", () => {
+  it("strips viewer-injected nodes and attributes", () => {
+    const clean = document.createElement("p");
+    clean.textContent = "Hello world";
+
+    const decorated = document.createElement("p");
+    decorated.textContent = "Hello world";
+    decorated.classList.add(
+      "animate-flash-update",
+      "line-anchor-highlight",
+      "review-highlight-block",
+    );
+    decorated.setAttribute("data-vantage-collapse-armed", "true");
+    decorated.setAttribute("data-vantage-collapse-id", "1");
+    const badge = document.createElement("span");
+    badge.setAttribute("data-vantage-planning-badge", "true");
+    badge.textContent = "DECIDED";
+    const oqBtn = document.createElement("button");
+    oqBtn.setAttribute("data-vantage-oq-button", "take");
+    oqBtn.textContent = "Take";
+    decorated.append(badge, oqBtn);
+
+    expect(snapshotOf(decorated)).toBe(snapshotOf(clean));
   });
 });

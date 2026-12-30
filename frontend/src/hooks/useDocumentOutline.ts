@@ -523,15 +523,14 @@ export function useDocumentOutline(
     const el = containerRef.current;
     if (!enabled || !el || entries.length === 0) return;
 
-    let ticking = false;
+    let rafId: number | null = null;
     const measure = () => {
-      ticking = false;
+      rafId = null;
       setActiveId(activeEntryId(measureEntryOffsets(el, entries)));
     };
     const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(measure);
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(measure);
     };
 
     measure();
@@ -544,6 +543,7 @@ export function useDocumentOutline(
     return () => {
       el.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      if (rafId !== null) cancelAnimationFrame(rafId);
     };
   }, [containerRef, enabled, entries]);
 

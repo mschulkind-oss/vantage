@@ -857,3 +857,64 @@ describe("the tab's scanner client", () => {
     expect(planningScanner()).toBe(first);
   });
 });
+
+describe("receive worker identity check", () => {
+  it("ignores non-hello messages from a replaced worker", async () => {
+    const dispatched: {
+      emit: (type: string, event: Event) => void;
+    }[] = [];
+    const client = workerScannerClient(
+      () => {
+        const listeners = new Map<
+          string,
+          EventListenerOrEventListenerObject[]
+        >();
+        const emit = (type: string, event: Event) => {
+          for (const listener of listeners.get(type) ?? []) {
+            if (typeof listener === "function") listener(event);
+            else listener.handleEvent(event);
+          }
+        };
+        dispatched.push({ emit });
+        return {
+          postMessage() {},
+          addEventListener(type, listener) {
+            listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+          },
+          terminate() {},
+        };
+      },
+      () => inlineScannerClient({ store: null, scannerId: "" }),
+    );
+
+    const events: string[] = [];
+    client.build({ repo: "", seq: 1, bypassCache: false }, (ev) => {
+      events.push(ev.type);
+    });
+    const first = dispatched[0]!;
+    first.emit(
+      "message",
+      new MessageEvent("message", { data: { type: "hello" } }),
+    );
+    first.emit("error", new Event("error"));
+
+    client.build({ repo: "", seq: 2, bypassCache: false }, (ev) => {
+      events.push(`second:${ev.type}`);
+    });
+    expect(dispatched.length).toBe(2);
+
+    // Late message from the replaced first worker for seq 2 must be ignored
+    first.emit(
+      "message",
+      new MessageEvent("message", {
+        data: {
+          type: "build",
+          repo: "",
+          seq: 2,
+          event: { type: "ready" },
+        },
+      }),
+    );
+    expect(events).not.toContain("second:ready");
+  });
+});

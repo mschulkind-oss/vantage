@@ -1445,6 +1445,61 @@ describe("useWebSocket", () => {
       expect(mockLoadFile).not.toHaveBeenCalled();
       expect(mockRefreshExpandedTree).not.toHaveBeenCalled();
     });
+
+    describe("processBatch hardening", () => {
+      it("resets processingRef even when a batch request rejects", async () => {
+        viewing("docs/a.md");
+        mockLoadFile.mockRejectedValueOnce(new Error("network error"));
+        renderHook(() => useWebSocket());
+
+        send({ type: "files_changed", paths: ["docs/a.md"] });
+        await settled();
+
+        mockLoadFile.mockResolvedValueOnce(undefined);
+        send({ type: "files_changed", paths: ["docs/a.md"] });
+        await settled();
+
+        expect(mockLoadFile).toHaveBeenCalledTimes(2);
+      });
+
+      it("clears pendingRef when returning early before reposLoaded", async () => {
+        viewing("docs/a.md");
+        useRepoStore.setState({ reposLoaded: false });
+        renderHook(() => useWebSocket());
+
+        send({ type: "files_changed", paths: ["test.md"] });
+        await settled();
+        expect(mockLoadFile).not.toHaveBeenCalled();
+
+        // Once repos finish loading, the stale batch from before load must not fire
+        useRepoStore.setState({ reposLoaded: true });
+        send({ type: "files_changed", paths: ["other.md"] });
+        await settled();
+
+        expect(mockLoadFile).not.toHaveBeenCalledWith("test.md");
+      });
+
+      it("scopes changedPaths to currentRepo in multi-repo mode and gates viewDirectory", async () => {
+        viewing("docs/a.md", { isMultiRepo: true, currentRepo: "alpha" });
+        renderHook(() => useWebSocket());
+
+        // Another repo changed the same relative path: must not reload alpha's file
+        send({ type: "files_changed", repo: "beta", paths: ["docs/a.md"] });
+        await settled();
+        expect(mockLoadFile).not.toHaveBeenCalled();
+
+        // Viewing a directory in alpha must not refetch on beta's changes
+        viewing("docs", { isMultiRepo: true, currentRepo: "alpha" });
+        send({ type: "files_changed", repo: "beta", paths: ["docs/b.md"] });
+        await settled();
+        expect(mockViewDirectory).not.toHaveBeenCalled();
+
+        // Changes in alpha itself do refetch the directory
+        send({ type: "files_changed", repo: "alpha", paths: ["docs/b.md"] });
+        await settled();
+        expect(mockViewDirectory).toHaveBeenCalledWith("docs");
+      });
+    });
   });
 
   describe("{ viewer: false }", () => {
