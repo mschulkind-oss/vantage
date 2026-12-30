@@ -165,7 +165,14 @@ function checkFragment(
       );
     }
 
-    if (range.end > lineCount) {
+    if (range.start < 1) {
+      const name = collectorRelative(collector, targetPath);
+      collector.report(
+        "link/line-anchor-range",
+        at,
+        `\`#${fragment}\` names line 0, and lines in \`${name}\` are 1-based (1–${lineCount}).`,
+      );
+    } else if (range.end > lineCount) {
       const name = collectorRelative(collector, targetPath);
       collector.report(
         "link/line-anchor-range",

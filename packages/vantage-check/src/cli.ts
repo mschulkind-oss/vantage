@@ -123,19 +123,31 @@ function parseCheck(argv: string[]): Invocation {
         options.format = value;
         break;
       }
-      case "--strict":
-        options.strict = true;
+      case "--strict": {
+        const parsed = parseBooleanFlag("--strict", inlineValue);
+        if (!parsed.ok) return { kind: "usage-error", message: parsed.message };
+        options.strict = parsed.value;
         break;
+      }
       case "-q":
-      case "--quiet":
-        options.quiet = true;
+      case "--quiet": {
+        const parsed = parseBooleanFlag(name, inlineValue);
+        if (!parsed.ok) return { kind: "usage-error", message: parsed.message };
+        options.quiet = parsed.value;
         break;
-      case "--color":
-        options.color = true;
+      }
+      case "--color": {
+        const parsed = parseBooleanFlag("--color", inlineValue);
+        if (!parsed.ok) return { kind: "usage-error", message: parsed.message };
+        options.color = parsed.value;
         break;
-      case "--no-color":
-        options.color = false;
+      }
+      case "--no-color": {
+        const parsed = parseBooleanFlag("--no-color", inlineValue);
+        if (!parsed.ok) return { kind: "usage-error", message: parsed.message };
+        options.color = !parsed.value;
         break;
+      }
       case "--config": {
         const value = takeValue();
         if (value === undefined) {
@@ -144,12 +156,18 @@ function parseCheck(argv: string[]): Invocation {
         options.configPath = value;
         break;
       }
-      case "--no-config":
-        options.noConfig = true;
+      case "--no-config": {
+        const parsed = parseBooleanFlag("--no-config", inlineValue);
+        if (!parsed.ok) return { kind: "usage-error", message: parsed.message };
+        options.noConfig = parsed.value;
         break;
-      case "--include-hidden":
-        options.includeHidden = true;
+      }
+      case "--include-hidden": {
+        const parsed = parseBooleanFlag("--include-hidden", inlineValue);
+        if (!parsed.ok) return { kind: "usage-error", message: parsed.message };
+        options.includeHidden = parsed.value;
         break;
+      }
       case "-j":
       case "--jobs": {
         const value = takeValue();
@@ -260,9 +278,12 @@ function parseIndex(argv: string[]): Invocation {
         options.configPath = value;
         break;
       }
-      case "--no-config":
-        options.noConfig = true;
+      case "--no-config": {
+        const parsed = parseBooleanFlag("--no-config", inlineValue);
+        if (!parsed.ok) return { kind: "usage-error", message: parsed.message };
+        options.noConfig = parsed.value;
         break;
+      }
       case "--request": {
         options.request ??= [];
         requesting = true;
@@ -396,6 +417,22 @@ function parseInit(argv: string[]): Invocation {
   }
 
   return { kind: "init", options };
+}
+
+function parseBooleanFlag(
+  name: string,
+  inlineValue: string | undefined,
+): { ok: true; value: boolean } | { ok: false; message: string } {
+  if (inlineValue === undefined || inlineValue === "true") {
+    return { ok: true, value: true };
+  }
+  if (inlineValue === "false") {
+    return { ok: true, value: false };
+  }
+  return {
+    ok: false,
+    message: `${name} takes true or false (got ${inlineValue})`,
+  };
 }
 
 /** Run one invocation and return the process exit code. */

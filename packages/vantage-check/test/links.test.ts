@@ -397,6 +397,18 @@ describe("link/dead-section-anchor", () => {
 
     expect(ruleIds(await checkTree(root))).toEqual([]);
   });
+
+  it("rejects #L0 and #L0-L5 as out-of-range line anchors", async () => {
+    const root = makeTree({
+      "index.md": "[Zero](./target.md#L0) and [Range](./target.md#L0-L5)\n",
+      "target.md": "1\n2\n3\n4\n5\n6\n",
+    });
+
+    expect(ruleIds(await checkTree(root))).toEqual([
+      "link/line-anchor-range",
+      "link/line-anchor-range",
+    ]);
+  });
 });
 
 describe("positions", () => {

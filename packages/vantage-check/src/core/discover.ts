@@ -78,7 +78,10 @@ function walk(
     if (entry.isDirectory()) {
       if (SKIP_DIRECTORIES.has(entry.name)) continue;
       walk(path, files, errors, includeHidden);
-    } else if (entry.isFile() && MARKDOWN_EXTENSIONS.has(extname(entry.name))) {
+    } else if (
+      entry.isFile() &&
+      MARKDOWN_EXTENSIONS.has(extname(entry.name).toLowerCase())
+    ) {
       files.add(path);
     }
   }

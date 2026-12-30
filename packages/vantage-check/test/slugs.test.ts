@@ -289,4 +289,29 @@ describe("open question anchors", () => {
     expect(dead).toHaveLength(1);
     expect(dead[0]?.message).toContain("#OQ-1");
   });
+
+  it("does not count an id declared inside an unterminated comment", async () => {
+    const root = makeTree({
+      "docs/index.md":
+        '# Anchors\n\nSee [OQ-4](#OQ-4).\n\n<!-- vantage: question id=OQ-4 leaning="Yes."\n',
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toContain("link/dead-section-anchor");
+  });
+
+  it("skips id and name attributes inside HTML comments", async () => {
+    const root = makeTree({
+      "docs/index.md":
+        '# Anchors\n\n<!-- <a id="commented-id"></a> <span name="commented-name"></span> -->\n\nSee [id](#commented-id) and [name](#commented-name).\n',
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([
+      "link/dead-section-anchor",
+      "link/dead-section-anchor",
+    ]);
+  });
 });

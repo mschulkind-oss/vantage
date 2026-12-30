@@ -5,6 +5,7 @@ import { EXIT_OK, EXIT_USAGE } from "../src/exit.js";
 import { STYLE_GUIDE } from "../../vantage-md/src/styleGuide.js";
 import { parsePlanningFilter } from "../../vantage-md/src/planning/index.js";
 import { styleGuideHeader } from "../src/commands/styleGuide.js";
+import { makeTree } from "./helpers.js";
 
 describe("parseArgs", () => {
   it("shows help when given nothing", () => {
@@ -580,5 +581,47 @@ describe("run", () => {
 
     expect(code).toBe(EXIT_OK);
     expect(io.stdout).toBe("vantage-check development build\n");
+  });
+
+  it("supports =<value> on boolean flags and rejects invalid values", () => {
+    expect(parseArgs(["--strict=false", "docs/"])).toEqual({
+      kind: "check",
+      options: {
+        paths: ["docs/"],
+        format: "text",
+        strict: false,
+        quiet: false,
+      },
+    });
+    expect(parseArgs(["--strict=true", "docs/"])).toEqual({
+      kind: "check",
+      options: { paths: ["docs/"], format: "text", strict: true, quiet: false },
+    });
+    expect(parseArgs(["--quiet=false", "--color=false", "docs/"])).toEqual({
+      kind: "check",
+      options: {
+        paths: ["docs/"],
+        format: "text",
+        strict: false,
+        quiet: false,
+        color: false,
+      },
+    });
+    expect(parseArgs(["--strict=maybe", "docs/"])).toMatchObject({
+      kind: "usage-error",
+      message: expect.stringContaining("--strict"),
+    });
+    expect(parseArgs(["index", "--no-config=maybe"])).toMatchObject({
+      kind: "usage-error",
+      message: expect.stringContaining("--no-config"),
+    });
+  });
+
+  it("gives a clear hint when `check index` is run without an index file", async () => {
+    const io = bufferIo(makeTree({ "docs/a.md": "# A\n" }));
+    const code = await run(["check", "index"], io);
+
+    expect(code).toBe(EXIT_USAGE);
+    expect(io.stderr).toContain("vantage-check index");
   });
 });

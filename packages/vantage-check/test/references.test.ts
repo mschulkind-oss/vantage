@@ -210,6 +210,25 @@ describe("ref/unlinked-oq", () => {
     expect(ruleIds(report)).toEqual([]);
   });
 
+  it("does not fire on OQ-like substrings or OQ ids in headings", async () => {
+    const root = makeTree({
+      "docs/index.md": [
+        "# Q",
+        "",
+        "## OQ-4: Should we do X?",
+        "",
+        "### OQ-5",
+        "",
+        "FOO-OQ-1, my_OQ-2, OQ-3a, and OQ-6-bar are not standalone OQ ids.",
+        "",
+      ].join("\n"),
+    });
+
+    const report = await checkTree(root);
+
+    expect(ruleIds(report)).toEqual([]);
+  });
+
   it("accepts a reference-style question link", async () => {
     const root = makeTree({
       "docs/index.md": `# Q\n\n${OQ}\n\nA question.\n\nSee [OQ-4][q].\n\n[q]: #OQ-4\n`,

@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   PLANNING_NOTICES,
@@ -495,7 +495,15 @@ function spaceHint(root: string, space: Space): string | null {
  */
 function isLinkedWorktree(root: string): boolean {
   try {
-    return statSync(join(root, ".git")).isFile();
+    const dotGit = join(root, ".git");
+    if (!statSync(dotGit).isFile()) return false;
+    const match = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, "utf8"));
+    if (match?.[1] === undefined) return false;
+    const gitDir = resolve(root, match[1].trim());
+    return (
+      existsSync(join(gitDir, "commondir")) ||
+      /[\\/]worktrees(?:[\\/]|$)/.test(gitDir)
+    );
   } catch {
     return false;
   }
@@ -517,11 +525,12 @@ function unmatchedHelp(terms: readonly string[], root: string): string {
     "The term matched none of the documents the scan indexed, skipped or could not read, and several `path:` terms combine in one filter.",
   ];
   for (const term of terms) {
-    const path = term
-      .replace(/^-/, "")
-      .replace(/^path:/, "")
-      .replace(/^"(.*)"$/, "$1");
-    if (!path.startsWith("/") || /[*?]/.test(path)) {
+    const rawValue = term.replace(/^-/, "").replace(/^path:/, "");
+    const quoted = rawValue.startsWith('"') && rawValue.endsWith('"');
+    const path = quoted
+      ? rawValue.slice(1, -1).replace(/\\(.)/g, "$1")
+      : rawValue;
+    if (!path.startsWith("/") || (!quoted && /[*?]/.test(path))) {
       lines.push(
         `${codeSpan(term)} is a pattern that matched nothing, not a missing file.`,
       );

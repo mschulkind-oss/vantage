@@ -121,16 +121,48 @@ export function checkDirectives(collector: Collector): void {
       seedRunKeys(parent.children, index, seenStyle, seenOq);
 
     /** Names that survived the grammar and the vocabulary, in written order. */
-    const names: string[] = [];
+    let names: string[] = [];
     /** The segment index of the last directive, where its run continues from. */
     let lastDirective = -1;
     /** Where a placement finding points: the first directive in the node. */
     let firstOffset = 0;
+    /** Whether we are still in the run that may continue from the previous sibling. */
+    let inFirstRun = true;
     let wrecked = false;
 
     for (let i = 0; i < segments.length; i++) {
       const segment = segments[i];
-      if (segment === undefined || segment.kind !== "comment") continue;
+      if (segment === undefined) continue;
+      if (segment.kind === "text") {
+        if (segment.value.trim() !== "") {
+          if (
+            !wrecked &&
+            names.length > 0 &&
+            parent !== undefined &&
+            index !== undefined &&
+            (!inFirstRun || startsRun(parent.children, index))
+          ) {
+            const orphan = orphanReason(
+              segments,
+              lastDirective,
+              parent,
+              index,
+              names,
+              listHolding,
+            );
+            if (orphan !== undefined) {
+              collector.report("vantage/orphan", at(firstOffset), orphan);
+            }
+          }
+          seenStyle.clear();
+          seenOq.clear();
+          names = [];
+          lastDirective = -1;
+          firstOffset = 0;
+          inFirstRun = false;
+        }
+        continue;
+      }
       if (!hasVantageSentinel(segment.value)) continue;
 
       const swallow = swallowedTail(node.value, segment);
@@ -224,16 +256,18 @@ export function checkDirectives(collector: Collector): void {
     // answers for all of them, with every name in the run in hand. Otherwise two
     // directives above one missing block are two findings about one mistake, and
     // the second one would not know the first one's names.
-    if (!startsRun(parent.children, index)) return;
+    if (inFirstRun && !startsRun(parent.children, index)) return;
     const runNames = [...names, ...namesAfter(parent.children, index)];
 
     // A directive that split a list has already changed the document, and the
     // fix ("indent it inside the item") is also the fix for whatever it failed
     // to attach to, so one finding is enough there too.
-    const split = splitList(collector, parent, index);
-    if (split !== undefined) {
-      collector.report("vantage/list-split", at(firstOffset), split);
-      return;
+    if (inFirstRun) {
+      const split = splitList(collector, parent, index);
+      if (split !== undefined) {
+        collector.report("vantage/list-split", at(firstOffset), split);
+        return;
+      }
     }
 
     const orphan = orphanReason(
@@ -257,7 +291,7 @@ export function checkDirectives(collector: Collector): void {
     // Gated on the rule, unlike every other check here: this is the only one
     // that costs real time, so switching it off has to actually buy the time
     // back rather than run the experiment and drop the answer.
-    if (collector.enabled("vantage/block-split")) {
+    if (inFirstRun && collector.enabled("vantage/block-split")) {
       const restructured = blockSplit(collector, root, parent, index, shapes);
       if (restructured !== undefined) {
         collector.report("vantage/block-split", at(firstOffset), restructured);
@@ -574,7 +608,7 @@ function startsRun(children: RootContent[], index: number): boolean {
     if (sibling.type === "footnoteDefinition") continue;
     if (sibling.type !== "html") return true;
     if (!isCommentOnly(sibling.value)) return true;
-    return directiveNames(sibling.value).length === 0;
+    if (directiveNames(sibling.value).length > 0) return false;
   }
   return true;
 }
@@ -1203,7 +1237,7 @@ export function questionDirectiveScopes(root: Root): Set<Parents | Root> {
     // majority of html nodes in a document carry no directive at all.
     if (!node.value.includes(VANTAGE_SENTINEL) || !parent) return;
     for (const segment of scanComments(node.value)) {
-      if (segment.kind !== "comment") continue;
+      if (segment.kind !== "comment" || segment.terminator === null) continue;
       if (!hasVantageSentinel(segment.value)) continue;
       const parsed = parseVantageDirective(segment.value);
       if (parsed?.kind === "directive" && isQuestionDirective(parsed.name)) {

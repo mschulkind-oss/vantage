@@ -8,7 +8,7 @@ import { ANSWER, textOf, unitBlocks } from "./questionLength.js";
  * punctuation/whitespace and collapsing internal spaces to single spaces.
  */
 const PLACEHOLDER =
-  /^(?:empty(?:\b|$)|fill in(?:\b|$)|to be (?:filled in|decided|determined)(?:\b|$)|tbd|todo|pending|none(?: yet)?|n\/a|unanswered|not yet (?:answered|decided)|open|awaiting (?:ruling|decision|owner|input)|leave blank(?:\b|$))/i;
+  /^(?:empty(?:\s*[—–-]\s*fill in when decided)?|fill in(?:\s+when decided)?|to be (?:filled in|decided|determined)|tbd|todo|pending|none(?: yet)?|n\/a|unanswered|not yet (?:answered|decided)|open|awaiting (?:ruling|decision|owner|input)|leave blank)$/i;
 
 const EDGE_NOISE =
   /^[\s()[\]{}—–\-_*~:`"'.,;…]+|[\s()[\]{}—–\-_*~:`"'.,;…]+$/gu;

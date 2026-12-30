@@ -67,7 +67,7 @@ export function collectOqIds(mdast: Root): DeclaredOq[] {
         : runStart(parent.children, index);
 
     for (const segment of scanComments(node.value)) {
-      if (segment.kind !== "comment") continue;
+      if (segment.kind !== "comment" || segment.terminator === null) continue;
       if (!hasVantageSentinel(segment.value)) continue;
 
       const parsed = parseVantageDirective(segment.value);

@@ -890,4 +890,11 @@ describe("check with configuration", () => {
     expect(await run(["check", "."], io)).toBe(EXIT_OK);
     expect(io.stdout).toContain("link/missing-target");
   });
+
+  it("rejects a TOML Date where a table is expected", () => {
+    expect(() => parseConfig("check = 2026-01-01\n")).toThrow(ConfigError);
+    expect(() => parseConfig("check = 2026-01-01\n")).toThrow(
+      "must be a table",
+    );
+  });
 });

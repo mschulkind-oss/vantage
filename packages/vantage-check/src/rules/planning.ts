@@ -34,6 +34,7 @@ import {
   matchesPatterns,
   readCandidate,
 } from "../core/candidates.js";
+import { ConfigError } from "../core/config.js";
 import { displayPath, parseMarkdown } from "../core/document.js";
 import { repositoryRoot } from "../core/projectRoot.js";
 import type { Settings } from "../core/settings.js";
@@ -146,6 +147,7 @@ export function checkPlanning(
       pass.run();
       findings.push(...pass.findings);
     } catch (error) {
+      if (error instanceof ConfigError) throw error;
       // A bug here has not judged anything, so it must not read as clean.
       failures.push({
         rule: "planning",

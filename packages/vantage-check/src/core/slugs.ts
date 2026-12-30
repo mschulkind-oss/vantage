@@ -2,6 +2,7 @@ import type { Root } from "mdast";
 import { toString as mdastToString } from "mdast-util-to-string";
 import GithubSlugger from "github-slugger";
 import { visit } from "unist-util-visit";
+import { scanComments } from "./comments.js";
 import { resolveOqAnchors } from "./openQuestions.js";
 import {
   ledgerIds,
@@ -100,9 +101,12 @@ export function htmlAnchors(mdast: Root): string[] {
   const ids: string[] = [];
 
   visit(mdast, "html", (node) => {
-    for (const match of node.value.matchAll(ID_ATTRIBUTE)) {
-      const id = match[1];
-      if (id) ids.push(id);
+    for (const segment of scanComments(node.value)) {
+      if (segment.kind === "comment") continue;
+      for (const match of segment.value.matchAll(ID_ATTRIBUTE)) {
+        const id = match[1];
+        if (id) ids.push(id);
+      }
     }
   });
 

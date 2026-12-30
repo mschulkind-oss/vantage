@@ -76,6 +76,11 @@ export async function checkCommand(
 
   if (errors.length > 0) {
     for (const error of errors) io.err(`vantage-check: ${error}\n`);
+    if (options.paths.includes("index")) {
+      io.err(
+        "vantage-check: did you mean `vantage-check index` (without `check`)? To check a file named `index`, pass `./index`.\n",
+      );
+    }
     return EXIT_USAGE;
   }
 
@@ -146,9 +151,17 @@ export async function checkCommand(
   // report after the files', and every renderer sorts, so when they ran
   // changes nothing in the output.
   const loaded = config;
-  const planning = checkPlanning(files, io.cwd, config.settings, (root) =>
-    planningConfigFor(loaded, explicit, root, warn, io.cwd),
-  );
+  let planning;
+  try {
+    planning = checkPlanning(files, io.cwd, config.settings, (root) =>
+      planningConfigFor(loaded, explicit, root, warn, io.cwd),
+    );
+  } catch (error) {
+    if (parallel !== null) await parallel.catch(() => {});
+    if (!(error instanceof ConfigError)) throw error;
+    io.err(`vantage-check: ${error.message}\n`);
+    return EXIT_USAGE;
+  }
   const perFile =
     parallel === null
       ? await checkFiles(files, io.cwd, config.settings)

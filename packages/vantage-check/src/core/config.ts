@@ -715,7 +715,12 @@ function asTable(
   path: string,
   where: string,
 ): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value) ||
+    value instanceof Date
+  ) {
     throw new ConfigError(
       `${path}: ${where === "" ? "the file" : where} must be a table`,
     );

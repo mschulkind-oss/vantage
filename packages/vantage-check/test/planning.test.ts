@@ -7,9 +7,10 @@ import { parseConfig } from "../src/core/config.js";
 import { checkFiles } from "../src/core/runner.js";
 import type { RunShard } from "../src/core/parallel.js";
 import type { Finding } from "../src/core/types.js";
-import { EXIT_FINDINGS, EXIT_OK } from "../src/exit.js";
+import { EXIT_FINDINGS, EXIT_OK, EXIT_USAGE } from "../src/exit.js";
 import { bufferIo } from "../src/io.js";
 import { RULES, ruleMeta } from "../src/rules/registry.js";
+import { isPlaceholderAnswer } from "../src/rules/openWithAnswer.js";
 import { PLANNING_RULES } from "../src/rules/planning.js";
 import { QUESTION_WORDS_DEFAULT } from "../src/rules/questionLength.js";
 import type { PlanningSections } from "../../vantage-md/src/planning/index.js";
@@ -211,7 +212,7 @@ describe("the [planning] table each file is judged by", () => {
     ]);
   });
 
-  it("says it could not run for a root whose own config is malformed", async () => {
+  it("exits 2 for a root whose own config is malformed", async () => {
     const outer = makeTree({
       "one/.git/HEAD": "ref: refs/heads/main\n",
       "one/a.md": doc("status: draft\nstage: Foo"),
@@ -219,9 +220,15 @@ describe("the [planning] table each file is judged by", () => {
       "two/.vantage.toml": "[planning]\nroadmap = 3\n",
       "two/b.md": doc("status: draft\nstage: Foo"),
     });
-    const { payload } = await check(outer, "one/a.md", "two/b.md");
+    const io = bufferIo(outer);
+    const code = await run(
+      ["one/a.md", "two/b.md"],
+      io,
+      async (paths, cwd, settings) => checkFiles(paths, cwd, settings),
+    );
 
-    expect(JSON.stringify(payload.failures)).toContain("two/.vantage.toml");
+    expect(code).toBe(EXIT_USAGE);
+    expect(io.stderr).toContain("two/.vantage.toml");
   });
 
   // With no root there is no repository to anchor the patterns to, so they
@@ -1456,6 +1463,15 @@ describe("planning/open-with-answer", () => {
     expect(hits[0]?.message).toContain("Decision Ledger");
   });
 
+  it("does not treat real answers starting with a placeholder word as placeholders", () => {
+    expect(isPlaceholderAnswer("TBD")).toBe(true);
+    expect(isPlaceholderAnswer("_(empty — fill in when decided)_")).toBe(true);
+    expect(isPlaceholderAnswer("TBD: use option A.")).toBe(false);
+    expect(isPlaceholderAnswer("Open to either approach.")).toBe(false);
+    expect(isPlaceholderAnswer("None of the above; use X.")).toBe(false);
+    expect(isPlaceholderAnswer("Pending review, we chose Y.")).toBe(false);
+  });
+
   it("flags a blocked question with a populated Answer", async () => {
     const root = repo({
       ".vantage.toml": STAGES_TOML,
@@ -1831,5 +1847,24 @@ describe("planning/roadmap-entry-unlinked", () => {
       "roadmap.md:4 planning/roadmap-entry-unlinked",
       "roadmap.md:5 planning/roadmap-entry-unlinked",
     ]);
+  });
+
+  it("exits 2 when a secondary project root has a malformed .vantage.toml", async () => {
+    const primary = repo({
+      ".vantage.toml": STAGES_TOML,
+      "a.md": doc("stage: DESIGN"),
+    });
+    const secondary = repo({
+      ".vantage.toml": "not valid toml =\n",
+      "b.md": doc("stage: DESIGN"),
+    });
+    const io = bufferIo(primary);
+    const code = await run(
+      [join(primary, "a.md"), join(secondary, "b.md")],
+      io,
+      async (paths, cwd, settings) => checkFiles(paths, cwd, settings),
+    );
+    expect(code).toBe(EXIT_USAGE);
+    expect(io.stderr).toContain(".vantage.toml");
   });
 });

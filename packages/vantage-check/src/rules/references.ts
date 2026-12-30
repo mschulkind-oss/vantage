@@ -37,7 +37,8 @@ import { cleanPath } from "./links.js";
  */
 
 /** `OQ-` then an optional short uppercase prefix then digits. */
-const OQ_REFERENCE = /OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+/g;
+const OQ_REFERENCE =
+  /(?<![A-Za-z0-9_-])OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+(?![A-Za-z0-9_-])/g;
 
 /** The same, anchored — for asking whether a whole cell *is* an id. */
 const OQ_EXACT = /^OQ-(?:[A-Z][A-Z0-9]{0,5})?[0-9]+$/;
@@ -104,6 +105,7 @@ function walkText(
     node: RootContent,
     link: ResolvedLink | undefined,
     bold: boolean,
+    inHeading: boolean,
   ) => void,
   skipSubtrees: ReadonlySet<unknown> = new Set(),
 ): void {
@@ -121,10 +123,11 @@ function walkText(
     node: RootContent | Root,
     link: ResolvedLink | undefined,
     bold: boolean,
+    inHeading: boolean,
   ): void => {
     if (skipSubtrees.has(node)) return;
     if (node.type === "text" || node.type === "inlineCode") {
-      visitor(node as RootContent, link, bold);
+      visitor(node as RootContent, link, bold, inHeading);
       return;
     }
     // `code` (fenced) is deliberately absent: a fenced block is a specimen, not
@@ -133,12 +136,14 @@ function walkText(
 
     const enclosing = resolveLink(node) ?? link;
     const emphasized = bold || node.type === "strong";
+    const heading = inHeading || node.type === "heading";
     const children = (node as { children?: RootContent[] }).children;
     if (!children) return;
-    for (const child of children) descend(child, enclosing, emphasized);
+    for (const child of children)
+      descend(child, enclosing, emphasized, heading);
   };
 
-  descend(root, inLink, false);
+  descend(root, inLink, false, false);
 }
 
 /**
@@ -203,6 +208,7 @@ function collectReferences(
     node: RootContent,
     link: ResolvedLink | undefined,
     bold: boolean,
+    inHeading: boolean,
   ) => {
     const value = (node as { value?: string }).value;
     if (typeof value !== "string") return;
@@ -214,8 +220,9 @@ function collectReferences(
         text: match[0],
         at: positionIn(collector, node, value, offset),
         link,
-        // The convention's title form: a bold `OQ-4:` opening the question.
-        isTitle: bold && value[offset + match[0].length] === ":",
+        // The convention's title form: a bold `OQ-4:` opening the question,
+        // or a heading naming the question.
+        isTitle: inHeading || (bold && value[offset + match[0].length] === ":"),
       });
     }
   };

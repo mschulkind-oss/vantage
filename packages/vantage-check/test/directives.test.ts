@@ -2135,4 +2135,65 @@ describe("vantage/oq-id-duplicate", () => {
       "vantage/oq-id-format",
     ]);
   });
+
+  it("does not let a foreign HTML comment break startsRun in a directive run", async () => {
+    const report = await one(
+      [
+        "<!-- vantage: section tone=note -->",
+        "",
+        "<!-- TODO: unrelated -->",
+        "",
+        "<!-- vantage: question id=OQ-1 -->",
+        "",
+        "1. First item",
+        "",
+      ].join("\n"),
+    );
+    expect(ruleIds(report)).toEqual(["vantage/orphan"]);
+  });
+
+  it("resets directive run keys and checks placement across raw HTML in one node", async () => {
+    const report = await one(
+      [
+        "<!-- vantage: section tone=note -->",
+        "<div>hello</div>",
+        "<!-- vantage: section tone=warning -->",
+        "",
+        "Paragraph.",
+        "",
+      ].join("\n"),
+    );
+    expect(ruleIds(report)).toEqual([]);
+  });
+
+  it("does not suppress vantage/oq-missing when a question directive is in an unterminated comment", async () => {
+    const report = await one(
+      [
+        "- 💬 **OQ-1: Question?**",
+        "",
+        "  _Leaning:_ Yes.",
+        "",
+        '  <!-- vantage: question id=OQ-1 leaning="Yes."',
+        "",
+      ].join("\n"),
+    );
+    expect(ruleIds(report)).toContain("vantage/unterminated");
+    expect(ruleIds(report)).toContain("vantage/oq-missing");
+  });
+
+  it("does not count an id in an unterminated comment as a duplicate", async () => {
+    const report = await one(
+      [
+        "# Q",
+        "",
+        '<!-- vantage: question id=OQ-4 leaning="One." -->',
+        "",
+        "First.",
+        "",
+        '<!-- vantage: question id=OQ-4 leaning="Two."',
+        "",
+      ].join("\n"),
+    );
+    expect(ruleIds(report)).toEqual(["vantage/unterminated"]);
+  });
 });

@@ -2725,4 +2725,34 @@ describe("index --request compact", () => {
     expect(code).toBe(EXIT_USAGE);
     expect(stderr).toContain("compact (Compact)");
   });
+
+  it("does not treat a git submodule .git file as a linked worktree", async () => {
+    const root = makeTree({
+      ".git": "gitdir: ../.git/modules/sub\n",
+      ".vantage.toml": STAGES_TOML,
+      "roadmap.md": "# Roadmap\n\n- [A](a.md)\n",
+      "a.md": doc("status: draft\nstage: DESIGN", questions("A", OPEN)),
+    });
+    const { code, stdout } = await index(root, "--filter", "is:open");
+
+    expect(code).toBe(EXIT_OK);
+    expect(stdout).not.toContain("worktree");
+  });
+
+  it("treats a quoted literal path: with * as a file path in unmatchedHelp", async () => {
+    const root = makeTree({
+      ".git/HEAD": "ref: refs/heads/main\n",
+      ".vantage.toml": STAGES_TOML,
+      "roadmap.md": "# Roadmap\n\n- [A](a.md)\n",
+      "a.md": doc("status: draft\nstage: DESIGN", questions("A", OPEN)),
+    });
+    const { code, stderr } = await index(
+      root,
+      "--filter",
+      'path:"/docs/a*b.md"',
+    );
+
+    expect(code).toBe(EXIT_USAGE);
+    expect(stderr).toContain("No file exists at `docs/a*b.md`.");
+  });
 });

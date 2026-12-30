@@ -3,7 +3,7 @@ import { extname } from "node:path";
 import { indexDocument, type DocumentIndex } from "./slugs.js";
 import { parseMarkdown, type Document } from "./document.js";
 import { parseFrontmatter } from "../../../vantage-md/src/frontmatter.js";
-import { gitIgnoredPaths } from "./gitIgnore.js";
+import { gitIgnoredPaths, gitWorkTreeRoot } from "./gitIgnore.js";
 
 /** What a link can point at. */
 export type TargetKind = "file" | "directory" | "missing";
@@ -59,8 +59,10 @@ export class Workspace {
   ignoredPaths(paths: readonly string[], from: string): Set<string> {
     const result = new Set<string>();
     const unknown: string[] = [];
+    const root = gitWorkTreeRoot(from) ?? from;
     for (const path of new Set(paths)) {
-      const cached = this.ignored.get(path);
+      const key = `${root}\0${path}`;
+      const cached = this.ignored.get(key);
       if (cached === undefined) unknown.push(path);
       else if (cached) result.add(path);
     }
@@ -69,7 +71,7 @@ export class Workspace {
       const ignored = gitIgnoredPaths(unknown, from);
       for (const path of unknown) {
         const isIgnored = ignored.has(path);
-        this.ignored.set(path, isIgnored);
+        this.ignored.set(`${root}\0${path}`, isIgnored);
         if (isIgnored) result.add(path);
       }
     }

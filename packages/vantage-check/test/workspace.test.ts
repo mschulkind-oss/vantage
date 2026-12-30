@@ -1,8 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { discover } from "../src/core/discover.js";
 import { loadDocument } from "../src/core/document.js";
 import { Workspace } from "../src/core/workspace.js";
-import { checkTree, makeTree, ruleIds } from "./helpers.js";
+import { checkTree, gitEnvScrubbed, makeTree, ruleIds } from "./helpers.js";
 
 /**
  * `Workspace.offer` is an optimization, so every test here is the same
@@ -86,5 +88,39 @@ describe("Workspace.offer", () => {
 
     expect(ruleIds(report)).toEqual(["link/dead-section-anchor"]);
     expect(report.findings[0]?.file).toBe("c.md");
+  });
+
+  it("keys ignoredPaths by repository root as well as path", () => {
+    const initRepo = (root: string) => {
+      execFileSync("git", ["-c", "core.excludesFile=/dev/null", "init", "-q"], {
+        cwd: root,
+        env: { ...gitEnvScrubbed(), GIT_CONFIG_NOSYSTEM: "1" },
+      });
+    };
+    const outer = makeTree({
+      ".gitignore": "local.md\n",
+      "sub/local.md": "# Sub\n",
+    });
+    initRepo(outer);
+    const sub = join(outer, "sub");
+    initRepo(sub);
+    const target = join(sub, "local.md");
+
+    const workspace = new Workspace();
+    expect(workspace.ignoredPaths([target], outer)).toEqual(new Set([target]));
+    expect(workspace.ignoredPaths([target], sub)).toEqual(new Set());
+  });
+
+  it("discovers .MD and .Markdown files case-insensitively", () => {
+    const root = makeTree({
+      "README.MD": "# Readme\n",
+      "NOTES.Markdown": "# Notes\n",
+    });
+    const { files, errors } = discover(["."], root);
+    expect(errors).toEqual([]);
+    expect(files).toEqual([
+      join(root, "NOTES.Markdown"),
+      join(root, "README.MD"),
+    ]);
   });
 });
